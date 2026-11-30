@@ -5,7 +5,7 @@ use super::{DISABLED_OPACITY, PADDING, SUBMENU_OVERLAP, TRAILING_SIZE, WINDOW_MA
 use super::{Kind, Leading, Menu, MenuItem, highlight, row as menu_row, separator};
 use crate::sidebar::ICON_SIZE;
 use crate::tokens::color;
-use crate::{Level, Surface, faded};
+use crate::{Level, Surface, Text, faded};
 use crate::{icon, icon_color, tooltip};
 use gpui_kit::base::{Align, Placement, Positioner, TestSupportExt};
 use gpui_kit::component::ActiveTheme;
@@ -219,6 +219,10 @@ impl Menu {
                     .min_w_0()
                     .truncate()
                     .child(item.label.clone()),
+            )
+            .children(
+                item.count
+                    .map(|count| Text::labeled_count("count", count).flex_shrink_0()),
             )
             .children(
                 check

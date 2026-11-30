@@ -2,6 +2,7 @@ use super::super::super::skill_picker::{Place, Resolved};
 use super::super::fixture::{places, preset_id};
 use super::super::{ActiveFilter, LibraryFilter, Places};
 use super::*;
+use super::{PlaceFilter, PlaceStatus};
 use skillbinder_proto::{AppSnapshot, Folder};
 
 /// The profile of `place`'s page, an agent's or Universal's.
@@ -28,7 +29,16 @@ fn query(search: &str) -> ListQuery<'_> {
     ListQuery {
         search,
         library: LibraryFilter::default(),
+        place: PlaceFilter::default(),
         keep: None,
+    }
+}
+
+/// `search` with the place pages' filter set to `status`, Updates on when `updates`.
+fn placed(search: &str, status: PlaceStatus, updates: bool) -> ListQuery<'_> {
+    ListQuery {
+        place: PlaceFilter { status, updates },
+        ..query(search)
     }
 }
 
@@ -61,10 +71,31 @@ fn shown(model: &ListModel<'_>) -> Vec<String> {
         .collect()
 }
 
-fn on_here(model: &ListModel<'_>) -> usize {
+fn counts(model: &ListModel<'_>) -> PlaceCounts {
     match model.counts {
-        ListCounts::Place(counts) => counts.on_here,
+        ListCounts::Place(counts) => counts,
         ListCounts::Library(_) => unreachable!("a place page counts its own"),
+    }
+}
+
+fn on_here(model: &ListModel<'_>) -> usize {
+    counts(model).on_here
+}
+
+/// A place page's counts: All, On here, Not in library, Ignored, then Updates.
+fn place_counts(
+    all: usize,
+    on: usize,
+    not_in: usize,
+    ignored: usize,
+    updates: usize,
+) -> PlaceCounts {
+    PlaceCounts {
+        all,
+        on_here: on,
+        not_in_library: not_in,
+        ignored,
+        updates,
     }
 }
 
@@ -100,6 +131,7 @@ fn librarys_filters_and_search_narrow_it_and_its_counts_follow_the_search() {
             active: ActiveFilter::Inactive,
             updates: false,
         },
+        place: PlaceFilter::default(),
         keep: None,
     };
     let model = list(&snapshot, &ListProfile::Library { folder: None }, inactive);
@@ -197,7 +229,7 @@ fn search_narrows_a_place_pages_skills_and_found_ones_and_its_count() {
 }
 
 #[test]
-fn librarys_filters_never_narrow_a_place_page() {
+fn each_pages_filters_never_narrow_the_others() {
     let snapshot = places().build();
     let filtered = ListQuery {
         search: "",
@@ -205,10 +237,18 @@ fn librarys_filters_never_narrow_a_place_page() {
             active: ActiveFilter::Inactive,
             updates: true,
         },
+        place: PlaceFilter::default(),
         keep: None,
     };
     let model = list(&snapshot, &workspace(&snapshot, "atlas-web"), filtered);
     assert_eq!(shown(&model).len(), 3);
+    let placed = placed("", PlaceStatus::Ignored, true);
+    let model = list(&snapshot, &ListProfile::Library { folder: None }, placed);
+    assert_eq!(
+        shown(&model).len(),
+        5,
+        "and the place pages' never narrows Library"
+    );
 }
 
 #[test]
@@ -222,6 +262,7 @@ fn an_empty_list_is_no_match_when_narrowed_and_nothing_otherwise() {
             active: ActiveFilter::Active,
             updates: false,
         },
+        place: PlaceFilter::default(),
         keep: None,
     };
     let cases = [
@@ -257,4 +298,113 @@ fn a_place_page_says_nothing_is_on_only_without_a_search() {
         let model = list(&snapshot, profile, query(search));
         assert_eq!(model.nothing_on(), expected, "searching {search:?}");
     }
+}
+
+#[test]
+fn a_place_pages_segments_count_each_kind_of_entry() {
+    let snapshot = places().build();
+    let claude = agents_page(&snapshot, Place::Agent("claude-code".to_owned()));
+    let universal = agents_page(&snapshot, Place::Universal);
+    let cases = [
+        (
+            workspace(&snapshot, "atlas-web"),
+            place_counts(3, 1, 1, 1, 0),
+        ),
+        (
+            workspace(&snapshot, "orbit-api"),
+            place_counts(1, 0, 1, 0, 0),
+        ),
+        (claude, place_counts(4, 3, 1, 0, 0)),
+        (universal, place_counts(1, 1, 0, 0, 1)),
+    ];
+    for (at, (profile, expected)) in cases.into_iter().enumerate() {
+        assert_eq!(
+            counts(&list(&snapshot, &profile, query(""))),
+            expected,
+            "case {at}"
+        );
+    }
+}
+
+#[test]
+fn each_segment_keeps_its_kind_of_entry() {
+    let snapshot = places().build();
+    let atlas = workspace(&snapshot, "atlas-web");
+    let cases = [
+        (
+            PlaceStatus::All,
+            vec![
+                "found:component-patterns",
+                "ignored:legacy-lint",
+                "library:release-notes",
+            ],
+        ),
+        (PlaceStatus::OnHere, vec!["library:release-notes"]),
+        (PlaceStatus::NotInLibrary, vec!["found:component-patterns"]),
+        (PlaceStatus::Ignored, vec!["ignored:legacy-lint"]),
+    ];
+    for (status, expected) in cases {
+        let model = list(&snapshot, &atlas, placed("", status, false));
+        assert_eq!(shown(&model), expected, "{status:?}");
+    }
+}
+
+#[test]
+fn updates_combines_with_a_segment_and_the_search_and_the_counts_apply_the_other_filter() {
+    let snapshot = places().build();
+    let universal = agents_page(&snapshot, Place::Universal);
+    let model = list(&snapshot, &universal, placed("", PlaceStatus::OnHere, true));
+    assert_eq!(shown(&model), ["library:api-design"]);
+    assert_eq!(counts(&model), place_counts(1, 1, 0, 0, 1));
+    let model = list(
+        &snapshot,
+        &universal,
+        placed("http", PlaceStatus::Ignored, false),
+    );
+    assert_eq!(shown(&model), Vec::<String>::new());
+    assert_eq!(
+        counts(&model),
+        place_counts(1, 1, 0, 0, 0),
+        "Updates counts what the segment keeps"
+    );
+    let atlas = workspace(&snapshot, "atlas-web");
+    let model = list(&snapshot, &atlas, placed("react", PlaceStatus::All, false));
+    assert_eq!(
+        counts(&model),
+        place_counts(1, 0, 1, 0, 0),
+        "the counts follow the search"
+    );
+    let model = list(
+        &snapshot,
+        &atlas,
+        placed("", PlaceStatus::NotInLibrary, true),
+    );
+    assert_eq!(
+        model.blank(),
+        Some(Blank::NoMatch),
+        "a found skill has no update"
+    );
+}
+
+#[test]
+fn a_place_page_with_nothing_to_list_keeps_its_empty_state_under_a_carried_filter() {
+    let snapshot = places().build();
+    let docs = workspace(&snapshot, "docs-site");
+    let orbit = workspace(&snapshot, "orbit-api");
+    let carried = placed("", PlaceStatus::NotInLibrary, true);
+    assert_eq!(
+        list(&snapshot, &docs, carried).blank(),
+        Some(Blank::Nothing)
+    );
+    let on_here = list(&snapshot, &orbit, placed("", PlaceStatus::OnHere, false));
+    assert_eq!(on_here.blank(), Some(Blank::NoMatch));
+    let not_in = list(
+        &snapshot,
+        &orbit,
+        placed("", PlaceStatus::NotInLibrary, false),
+    );
+    assert!(
+        !not_in.nothing_on(),
+        "the nothing-on line shows only under All"
+    );
 }

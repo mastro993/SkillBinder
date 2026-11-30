@@ -220,6 +220,9 @@ pub struct NativeView {
     library_folder: Option<FolderId>,
     /// Library's Active and Updates filters; like the folder, not kept across restarts.
     library_filter: snapshot_query::LibraryFilter,
+    /// The status and Updates filters every place page shares, carried from page to page; like
+    /// Library's, not kept across restarts.
+    place_filter: snapshot_query::PlaceFilter,
     /// The skill Library scrolls to once it lays out, after Show in Library.
     library_reveal: Option<SkillId>,
     /// The Library skill whose popover, or the workspace page's skill whose agents menu, is open.
