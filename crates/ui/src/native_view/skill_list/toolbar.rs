@@ -1,11 +1,12 @@
-//! Library's toolbar and empty results. The toolbar reads: the search field, then the All,
-//! Active, and Inactive segments with their counts and the Updates chip, a flexible gap, and
-//! the List and Grid segments. The segments are Kit's segmented tab bars. The filters last the
-//! session, like the folder tab, and combine with it and the search; "Clear filters" resets them
-//! and the search but keeps the folder tab.
+//! A skill list's toolbar: the search field, sharing the free width with a flexible gap, then
+//! what the page offers. On Library: the All, Active, and Inactive segments with their counts and the Updates
+//! chip, a flexible gap, and the List and Grid segments. The segments are Kit's segmented tab
+//! bars. The filters last the session, like the folder tab, and combine with it and the search.
+//! On a place page: the gap, then the found skills' tools.
 
-use super::NativeView;
-use super::snapshot_query::{ActiveFilter, FilterCounts, LibraryFilter};
+use super::super::NativeView;
+use super::super::snapshot_query::{ActiveFilter, FilterCounts, ListCounts, ListModel};
+use super::ListProfile;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Sizable, h_flex};
 use gpui_kit::{
@@ -15,8 +16,7 @@ use gpui_kit::{
 use skillbinder_design::library::TOOLBAR_HEIGHT;
 use skillbinder_design::tokens::space;
 use skillbinder_design::{
-    Button, EmptyState, IconSize, SearchField, SegmentedFilter, Text, TextTone, ToggleChip,
-    focus_ring, icon, tooltip,
+    IconSize, SearchField, SegmentedFilter, Text, TextTone, ToggleChip, focus_ring, icon, tooltip,
 };
 use skillbinder_proto::LibraryView;
 
@@ -39,27 +39,34 @@ const SEARCH_BASIS: f32 = 120.;
 const SEARCH_MIN: f32 = 100.;
 
 impl NativeView {
-    /// The toolbar, its filters with their `counts`.
-    pub(super) fn library_toolbar(
+    /// `profile`'s toolbar, its filters with `model`'s counts.
+    pub(super) fn list_toolbar(
         &self,
-        counts: FilterCounts,
+        profile: &ListProfile<'_>,
+        model: &ListModel<'_>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let search = SearchField::new("library-search", &self.search)
+        let search = SearchField::new("skill-list-search", &self.search)
             .flex_basis(px(SEARCH_BASIS))
             .flex_grow(1.)
             .flex_shrink(1.)
             .min_w(px(SEARCH_MIN));
-        h_flex()
+        let toolbar = h_flex()
             .flex_none()
             .h(px(TOOLBAR_HEIGHT))
             .gap(px(space::MD))
-            .child(search)
-            .child(self.library_filters(counts, window, cx))
-            .child(div().flex_1())
-            .child(self.view_segments(cx))
-            .into_any_element()
+            .child(search);
+        match model.counts {
+            ListCounts::Library(counts) => toolbar
+                .child(self.library_filters(counts, window, cx))
+                .child(div().flex_1())
+                .child(self.view_segments(cx)),
+            ListCounts::Place(_) => toolbar
+                .child(div().flex_1())
+                .children(profile.here().and_then(|here| self.found_tools(here, cx))),
+        }
+        .into_any_element()
     }
 
     /// The All, Active, and Inactive segments, each with its count, then the Updates chip.
@@ -164,33 +171,5 @@ impl NativeView {
                 cx.notify();
             }))
             .into_any_element()
-    }
-
-    /// Why nothing is listed: a filter or the search matches nothing, with Clear filters, or the
-    /// chosen folder holds no skill.
-    pub(super) fn empty_results(&self, typed: &str, cx: &mut Context<Self>) -> AnyElement {
-        if self.library_filter.narrows() || !typed.is_empty() {
-            let clear = Button::new("library-clear-filters")
-                .label("Clear filters")
-                .small()
-                .on_click(cx.listener(|view, _, window, cx| {
-                    view.library_filter = LibraryFilter::default();
-                    view.search
-                        .update(cx, |input, cx| input.set_value("", window, cx));
-                    cx.notify();
-                }));
-            return EmptyState::new("library-empty", "No skills match")
-                .icon("search")
-                .action(clear)
-                .into_any_element();
-        }
-        match self.shown_folder() {
-            Some(folder) => {
-                EmptyState::new("library-empty", format!("No skills in {}", folder.name))
-                    .icon("folder")
-                    .into_any_element()
-            }
-            None => self.library_empty(cx),
-        }
     }
 }

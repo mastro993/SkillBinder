@@ -9,7 +9,7 @@ use super::super::ignore_actions::flash_overlay;
 use super::super::library_items::row_frame;
 use super::super::library_validation::found_glyph;
 use super::super::snapshot_query::FoundRow;
-use super::{FoundPage, ROW_GROUP};
+use super::ROW_GROUP;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, div,
@@ -17,15 +17,16 @@ use gpui_kit::{
 };
 use skillbinder_design::tokens::{opacity, space, text};
 use skillbinder_design::{Button, Chip, ChipVariant, Text};
+use skillbinder_proto::Workspace;
 use std::collections::BTreeSet;
 
 impl NativeView {
-    /// `row` at `index` of the card: on a workspace's page its line names the directories holding
-    /// the skill, then on every page the other places it was found in. It flashes once when Stop
-    /// ignoring brought it back.
-    pub(super) fn found_row(
+    /// `row` at `index` of the card: on a `workspace`'s page its line names the directories
+    /// holding the skill, then on every page the other places it was found in. It flashes once
+    /// when Stop ignoring brought it back.
+    pub(in crate::native_view) fn found_row(
         &self,
-        page: &FoundPage<'_>,
+        workspace: Option<&Workspace>,
         row: &FoundRow<'_>,
         index: usize,
         last: bool,
@@ -48,8 +49,7 @@ impl NativeView {
             .children(found_glyph(row.shown))
             .child(Chip::new(variant).child(Text::labeled("tag", label)));
         let also = row.also_in(&self.snapshot);
-        let line: Vec<String> = page
-            .workspace
+        let line: Vec<String> = workspace
             .map(|workspace| row.dirs_in(workspace).join(", "))
             .filter(|dirs| !dirs.is_empty())
             .into_iter()

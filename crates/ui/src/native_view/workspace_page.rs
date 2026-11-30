@@ -1,8 +1,8 @@
-//! A workspace's page: only the library skills it holds, as Library rows in one card under the
-//! search shared with Library, each with the agents it is held for there and Delete, then the
-//! skills found in its folder that are not in library (ADR 0036). The header draws the
-//! workspace's head and Add skill. With no skill on or found it shows its empty state, and while
-//! its folder is missing a note, with every control inactive.
+//! A workspace's page on the shared skill list: only the library skills it holds, as Library rows,
+//! each with the agents it is held for there and Delete, among the skills found in its folder that
+//! are not in library (ADR 0036). The header draws the workspace's head and Add skill. With no
+//! skill on or found it shows its empty state, and while its folder is missing a note, with every
+//! control inactive.
 
 mod agents;
 mod removal;
@@ -10,22 +10,22 @@ mod removal;
 pub(super) use removal::remove_button;
 
 use super::NativeView;
-use super::found_rows::FoundPage;
-use super::library_copies::{agent_rows, placements};
-use super::library_items::{RowEnd, SkillItem};
+use super::library_copies::agent_rows;
 use super::library_targets::{held, sharing};
+use super::skill_list::ListProfile;
 use super::skill_picker::Place;
-use super::snapshot_query::{Entry, Here, found_here, has_update, workspace_skills};
+use super::snapshot_query::Entry;
 use super::workspace_icons::sized_icon;
-use super::workspace_targets::folders;
 use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::{
     AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use skillbinder_design::tokens::radius;
 use skillbinder_design::{EmptyState, IconSize, Notice, NoticeSize, Status, tooltip};
-use skillbinder_proto::{CopyState, Overlap, SkillId, Targets, Workspace, WorkspaceId};
+use skillbinder_proto::{
+    CopyState, ManagedCopy, Overlap, Skill, SkillId, Targets, Workspace, WorkspaceId,
+};
 
 /// What a workspace page's row shows beyond a Library row.
 pub(super) struct WorkspaceRow<'a> {
@@ -40,70 +40,36 @@ pub(super) struct WorkspaceRow<'a> {
 }
 
 impl NativeView {
-    pub(super) fn render_workspace(&self, id: &WorkspaceId, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_workspace(
+        &self,
+        id: &WorkspaceId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(workspace) = self.workspace(id) else {
             return div().into_any_element();
         };
-        let held = workspace_skills(&self.snapshot, workspace);
-        let found = FoundPage {
-            found: found_here(&self.snapshot, Here::Workspace(&workspace.id)),
-            workspace: Some(workspace),
-            nothing_on: nothing_on(workspace),
-        };
-        let page = self
-            .scoped_page()
-            .when(workspace.missing, |page| page.child(missing_note()))
-            .children(self.render_update_outcome(cx));
-        if held.is_empty() && found.found.is_empty() {
-            return page
-                .child(self.empty_workspace(workspace, cx))
-                .into_any_element();
-        }
-        self.scoped_list(
-            page,
-            held,
-            &found,
-            |view, shown, search, cx| view.workspace_list(workspace, shown, &found, search, cx),
-            cx,
-        )
+        self.render_skill_list(&ListProfile::Workspace(workspace), window, cx)
     }
 
-    /// The rows of `skills` in one card.
-    fn workspace_list(
+    /// What `skill`'s row on `workspace`'s page shows beyond a Library row, with the `folders` its
+    /// directories resolve to and the library's `copies`.
+    pub(super) fn workspace_row<'a>(
         &self,
-        workspace: &Workspace,
-        skills: &[&skillbinder_proto::Skill],
-        page: &FoundPage<'_>,
-        search: &str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(library) = &self.snapshot.library else {
-            return div().into_any_element();
-        };
-        let folders = folders(&self.snapshot.agents, workspace, &self.snapshot.home);
-        // The review glyph counts the copies that need review in every scope.
-        let placed = placements(&library.copies, &[]);
-        let items: Vec<SkillItem<'_>> = skills
-            .iter()
-            .map(|skill| SkillItem {
-                skill,
-                details: library.details.get(&skill.id),
-                folder: None,
-                update: has_update(&self.snapshot, &skill.id),
-                drifted: skill.drift.is_some(),
-                placement: placed.get(&skill.id),
-                end: RowEnd::Workspace(WorkspaceRow {
-                    workspace,
-                    folders: &folders,
-                    overlap: workspace
-                        .overlaps
-                        .get(&skill.id)
-                        .map(|overlap| (*overlap, self.your_agents(&skill.id))),
-                    edited: edited_in(&library.copies, &skill.id, &folders),
-                }),
-            })
-            .collect();
-        self.page_list(&items, page, search, cx)
+        workspace: &'a Workspace,
+        folders: &'a [Entry],
+        skill: &Skill,
+        copies: &[ManagedCopy],
+    ) -> WorkspaceRow<'a> {
+        WorkspaceRow {
+            workspace,
+            folders,
+            overlap: workspace
+                .overlaps
+                .get(&skill.id)
+                .map(|overlap| (*overlap, self.your_agents(&skill.id))),
+            edited: edited_in(copies, &skill.id, folders),
+        }
     }
 
     /// "All agents", or the names of your agents the active preset holds `skill` for.
@@ -122,7 +88,11 @@ impl NativeView {
 
     /// The workspace's glyph, "No skills in <workspace>", "No agents here yet" while it uses none,
     /// and Add skill.
-    fn empty_workspace(&self, workspace: &Workspace, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn empty_workspace(
+        &self,
+        workspace: &Workspace,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let add = self.add_skill_button(
             Place::Workspace(workspace.id.clone()),
             "add-skill-empty",
@@ -148,23 +118,8 @@ impl NativeView {
     }
 }
 
-/// The card's line while nothing is on in `workspace`: "No skills on in <workspace>", and "No
-/// agents here yet" while it uses none (U9).
-fn nothing_on(workspace: &Workspace) -> String {
-    let line = format!("No skills on in {}", workspace.name);
-    if workspace.dirs.is_empty() {
-        format!("{line} · No agents here yet")
-    } else {
-        line
-    }
-}
-
 /// The names of the `folders` holding a copy of `skill` edited in place, if any.
-fn edited_in(
-    copies: &[skillbinder_proto::ManagedCopy],
-    skill: &SkillId,
-    folders: &[Entry],
-) -> Option<String> {
+fn edited_in(copies: &[ManagedCopy], skill: &SkillId, folders: &[Entry]) -> Option<String> {
     let names: Vec<&str> = folders
         .iter()
         .filter(|folder| {
@@ -180,7 +135,7 @@ fn edited_in(
 }
 
 /// The note under the header while the workspace folder is missing.
-fn missing_note() -> AnyElement {
+pub(super) fn missing_note() -> AnyElement {
     Notice::new("workspace-missing", "The workspace folder is missing.")
         .status(Status::Warning)
         .size(NoticeSize::Md)

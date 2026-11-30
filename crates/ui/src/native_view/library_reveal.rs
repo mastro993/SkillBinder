@@ -5,7 +5,7 @@ use super::NativeView;
 use super::route::Route;
 use super::snapshot_query::LibraryFilter;
 use gpui_kit::{App, Bounds, Context, Pixels, Window, point, px};
-use skillbinder_proto::{Skill, SkillId};
+use skillbinder_proto::SkillId;
 
 /// What a list or grid calls once its children are laid out, with their bounds in order.
 pub(super) type Reveal = Box<dyn Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App)>;
@@ -27,12 +27,17 @@ impl NativeView {
         cx.notify();
     }
 
-    /// For the element whose children are `shown`'s rows or tiles, in order: scrolls the page so
-    /// the revealed skill's comes to the top, or as near as the page scrolls, then forgets it.
-    /// A skill not shown yet stays revealed until it is, or the page changes.
-    pub(super) fn reveal(&self, shown: &[&Skill], cx: &mut Context<Self>) -> Option<Reveal> {
+    /// For the element whose children are `shown`, the library skill each one draws or `None`, in
+    /// order: scrolls the page so the revealed skill's comes to the top, or as near as the page
+    /// scrolls, then forgets it. A skill not shown yet stays revealed until it is, or the page
+    /// changes.
+    pub(super) fn reveal<'a>(
+        &self,
+        mut shown: impl Iterator<Item = Option<&'a SkillId>>,
+        cx: &mut Context<Self>,
+    ) -> Option<Reveal> {
         let id = self.library_reveal.as_ref()?;
-        let index = shown.iter().position(|skill| &skill.id == id)?;
+        let index = shown.position(|skill| skill == Some(id))?;
         let handle = self.content_scroll.handle.clone();
         let view = cx.entity().downgrade();
         Some(Box::new(move |children, window, cx| {

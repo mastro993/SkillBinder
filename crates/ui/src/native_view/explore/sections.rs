@@ -2,7 +2,7 @@
 //! first loads, or one line with Retry when there is no catalog to show; then Your repositories.
 
 use super::super::NativeView;
-use super::super::library::grid_columns;
+use super::super::skill_list::grid_columns;
 use super::cards::{skeleton_card, skeleton_chip};
 use super::query::{TRENDING, popular_creators, trending};
 use gpui_kit::component::{Sizable, h_flex, v_flex};

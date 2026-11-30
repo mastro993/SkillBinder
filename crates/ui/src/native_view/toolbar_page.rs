@@ -1,16 +1,18 @@
-//! The frame of Library and Explore: a fixed toolbar over the page's scrolling content.
+//! The frame of Explore and the pages on the skill list: a fixed toolbar over the page's scrolling
+//! content.
 
 use super::NativeView;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::{
     AnyElement, Context, IntoElement, ParentElement, Stateful, StatefulInteractiveElement, Styled,
-    Window, div, px,
+    Window, div, prelude::FluentBuilder, px,
 };
 use skillbinder_design::ScrollFades;
 use skillbinder_design::page::{COLUMN, GAP, GUTTER};
 
 impl NativeView {
-    /// `toolbar` stays put while `content` scrolls under it, fading at an edge it continues past.
+    /// `toolbar`, if any, stays put while `content` scrolls under it, fading at an edge it
+    /// continues past.
     /// The scroll area spans the page column, so its scrollbar sits at the column's edge, and the
     /// gutter pads the content inside it, widened to center content [`COLUMN`] wide.
     pub(super) fn toolbar_page(
@@ -22,17 +24,20 @@ impl NativeView {
         cx: &Context<Self>,
     ) -> AnyElement {
         let inset = GUTTER + (self.page_width(window) - self.content_width(window)) / 2.;
+        let toolbar: Vec<AnyElement> = toolbar.into_iter().collect();
         v_flex()
             .size_full()
             .pt(px(GUTTER))
             .gap(px(GAP))
-            .child(
-                v_flex()
-                    .flex_none()
-                    .px(px(inset))
-                    .gap(px(GAP))
-                    .children(toolbar),
-            )
+            .when(!toolbar.is_empty(), |page| {
+                page.child(
+                    v_flex()
+                        .flex_none()
+                        .px(px(inset))
+                        .gap(px(GAP))
+                        .children(toolbar),
+                )
+            })
             .child(
                 div()
                     .relative()

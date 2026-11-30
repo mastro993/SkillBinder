@@ -23,7 +23,6 @@ mod library;
 mod library_copies;
 mod library_dates;
 mod library_drift;
-mod library_filters;
 mod library_folders;
 mod library_items;
 mod library_places;
@@ -55,6 +54,7 @@ mod sidebar_reorder;
 mod sidebar_row;
 mod sidebar_scroll;
 mod sidebar_workspaces;
+mod skill_list;
 mod skill_page;
 mod skill_picker;
 mod snapshot_query;
@@ -330,9 +330,9 @@ impl Render for NativeView {
                 Route::Explore => self.render_explore(window, cx),
                 Route::Library => self.render_library(window, cx),
                 Route::Skill(id) => self.render_skill(&id.clone(), cx),
-                Route::Workspace(id) => self.render_workspace(&id.clone(), cx),
-                Route::Agent(id) => self.render_agent(&id.clone(), cx),
-                Route::Universal => self.render_universal(cx),
+                Route::Workspace(id) => self.render_workspace(&id.clone(), window, cx),
+                Route::Agent(id) => self.render_agent(&id.clone(), window, cx),
+                Route::Universal => self.render_universal(window, cx),
                 Route::Sync => self.render_sync(cx).into_any_element(),
                 Route::Settings => self.render_settings(cx),
             };
