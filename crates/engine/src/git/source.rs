@@ -13,6 +13,15 @@ use std::{fs, path::Path, time::Duration};
 const SOURCE_REF: &str = "refs/skillbinder/source";
 /// Fetches and lazy blob reads cross the network.
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
+/// The maintenance Git runs after a fetch stays in the command's process group instead of
+/// detaching, so it ends, or is stopped, with the command, and never holds a lock in the cache
+/// once the command is done.
+const ATTACHED_MAINTENANCE: [&str; 4] = [
+    "-c",
+    "maintenance.autoDetach=false",
+    "-c",
+    "gc.autoDetach=false",
+];
 
 /// One file or folder of a fetched tree, as `git ls-tree` lists it.
 #[derive(Clone, Debug)]
@@ -31,8 +40,9 @@ impl Git {
     /// Fetches the commit `source` follows into the cache `cache`, creating the cache first.
     /// Blobs are fetched later, only for the folders that are checked out.
     ///
-    /// A cache has one user at a time, so a Git lock in it was left by a process killed while
-    /// working there; the cache is discarded, logged to `log`, and cloned again.
+    /// A cache has one user at a time and no Git process outlives its command, so a Git lock in
+    /// it was left by a process killed while working there; the cache is discarded, logged to
+    /// `log`, and cloned again.
     pub fn fetch_source(&self, cache: &Path, source: &SkillSource, log: &Logger) -> AppResult<()> {
         validate(source)?;
         let locks = stale_locks(cache);
@@ -42,7 +52,12 @@ impl Git {
                 .field("locks", locks.join(","));
         }
         if !locks.is_empty() || !cache.join("HEAD").is_file() {
-            let _ = fs::remove_dir_all(cache);
+            match fs::remove_dir_all(cache) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(storage::error_at("removing the source cache", cache)(error));
+                }
+                _ => {}
+            }
             let parent = cache.parent().ok_or_else(AppError::storage)?;
             fs::create_dir_all(parent).map_err(storage::error_at("creating", parent))?;
             let path = cache.to_str().ok_or_else(AppError::storage)?;
@@ -204,7 +219,7 @@ impl Git {
         let output = process::run(
             &self.program,
             repo,
-            args,
+            &[ATTACHED_MAINTENANCE.as_slice(), args].concat(),
             NETWORK_TIMEOUT,
             Some(&self.shutdown),
         )
