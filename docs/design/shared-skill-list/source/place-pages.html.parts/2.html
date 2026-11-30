@@ -1,0 +1,101 @@
+<script>
+(function () {
+  'use strict';
+  const D = window.DATA;
+  // Retained Hugeicons this page needs beyond the kit's generated set (assets/hugeicons).
+  Object.assign(window.ICONS, {
+    puzzle: '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12.828 6.001C12.939 5.688 12.999 5.351 12.999 5C12.999 3.343 11.656 2 9.999 2C8.342 2 6.999 3.343 6.999 5C6.999 5.351 7.059 5.688 7.17 6.001C4.885 6.009 3.666 6.09 2.878 6.879C2.09 7.667 2.008 8.886 2 11.17C2.313 11.06 2.649 11 2.999 11C4.656 11 5.999 12.343 5.999 14C5.999 15.657 4.656 17 2.999 17C2.649 17 2.313 16.94 2 16.83C2.008 19.114 2.09 20.333 2.878 21.121C3.666 21.91 4.885 21.991 7.169 21.999C7.059 21.687 6.999 21.35 6.999 21C6.999 19.343 8.342 18 9.999 18C11.656 18 12.999 19.343 12.999 21C12.999 21.35 12.939 21.687 12.829 21.999C15.113 21.991 16.332 21.91 17.12 21.121C17.909 20.333 17.99 19.114 17.998 16.829C18.311 16.94 18.648 17 18.999 17C20.656 17 21.999 15.657 21.999 14C21.999 12.343 20.656 11 18.999 11C18.648 11 18.311 11.06 17.998 11.171C17.99 8.886 17.909 7.667 17.12 6.879C16.332 6.09 15.113 6.009 12.828 6.001Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5"/></svg>',
+    'more-horizontal': '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M6 12.5V12M18 12.5V12M12 12.5V12M7 12.5C7 11.948 6.552 11.5 6 11.5C5.448 11.5 5 11.948 5 12.5C5 13.052 5.448 13.5 6 13.5C6.552 13.5 7 13.052 7 12.5ZM19 12.5C19 11.948 18.552 11.5 18 11.5C17.448 11.5 17 11.948 17 12.5C17 13.052 17.448 13.5 18 13.5C18.552 13.5 19 13.052 19 12.5ZM13 12.5C13 11.948 12.552 11.5 12 11.5C11.448 11.5 11 11.948 11 12.5C11 13.052 11.448 13.5 12 13.5C12.552 13.5 13 13.052 13 12.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>',
+  });
+
+  const win = document.getElementById('win');
+  const side = document.getElementById('side');
+  const hdr = document.getElementById('hdr');
+  const page = document.getElementById('page');
+
+  // D5: one List/Grid for every page; Library keeps its filter, place pages share one; search carries everywhere.
+  const ui = {
+    view: 'ws:acme-web', variant: 'C', layout: 'list', query: '', flash: new Set(),
+    lib: { status: 'all', updates: false }, place: { status: 'all', updates: false }, menu: null, dirty: false,
+  };
+
+  // Found skills not in library, from the latest scan. `at` = [place, dir?]; dir only in a workspace.
+  const FOUND = [
+    { slug: 'vitest-runner', desc: 'Run and fix failing Vitest suites.', at: [['ws:acme-web', 'claude']] },
+    { slug: 'acme-deploy', desc: 'Deploy acme-web previews to Vercel.', at: [['ws:acme-web', 'agents']] },
+    { slug: 'figma-sync', desc: '', invalid: 'No description in SKILL.md', at: [['ws:acme-web', 'claude']] },
+    { slug: 'vendor-lint', desc: "The vendor SDK's lint rules, shipped with the SDK.", at: [['ws:acme-web', 'agents'], ['agent:universal']] },
+    { slug: 'pg-migrate', desc: 'Write reversible Postgres migrations.', at: [['ws:api-server', 'claude'], ['agent:claude']] },
+    { slug: 'skill-creator', desc: 'Create and test new agent skills.', at: [['agent:claude']] },
+    { slug: 'anthropic-docs', desc: 'Look up the Claude API docs.', at: [['agent:claude']] },
+    { slug: 'find-skills', desc: 'Search skills.sh for a skill.', at: [['agent:universal']] },
+  ];
+  // Plugin skills an agent loads (ADR 0041): read-only, counted under On here (assumption).
+  const PLUGIN = [
+    { slug: 'caveman', desc: 'Compressed replies at three levels.', plugin: 'caveman', agents: ['claude'] },
+  ];
+  const INITIAL_IGNORED = ['anthropic-docs', 'figma-sync'];
+  const S = { ignored: new Set(INITIAL_IGNORED) };
+
+  const found = (slug) => FOUND.find((f) => f.slug === slug);
+  const here = (f, view) => f.at.filter(([p]) => p === view);
+  const nameOf = (view) => {
+    const [kind, id] = view.split(':');
+    return kind === 'ws' ? D.workspace(id).name : D.target(id).name;
+  };
+  const placeLabel = ([p, dir]) => (dir ? `${nameOf(p)} · ${D.wsDir(dir).path}` : nameOf(p));
+
+  // ---- model: one profile per page → entries, counts, and the parts it shows ---------------
+  function entries(view) {
+    const [kind, id] = view.split(':');
+    const lib = (kind === 'ws' ? D.workspaceSkills(id) : D.agentSkills(id)).map((slug) => ({ kind: 'on', slug, s: D.skill(slug) }));
+    const plugins = kind === 'agent' ? PLUGIN.filter((p) => p.agents.includes(id)).map((p) => ({ kind: 'plugin', slug: p.slug, p })) : [];
+    const mine = FOUND.filter((f) => here(f, view).length)
+      .map((f) => ({ kind: S.ignored.has(f.slug) ? 'ignored' : 'notIn', slug: f.slug, f }));
+    return [...lib, ...plugins, ...mine].sort((a, b) => a.slug.localeCompare(b.slug) || a.kind.localeCompare(b.kind));
+  }
+  const descOf = (e) => (e.s || e.p || e.f).desc;
+  const matches = (e) => {
+    const q = ui.query.trim().toLowerCase();
+    return !q || e.slug.includes(q) || descOf(e).toLowerCase().includes(q);
+  };
+  const isOn = (e) => e.kind === 'on' || e.kind === 'plugin';
+
+  function placeModel(view) {
+    const all = entries(view);
+    const q = all.filter(matches);
+    const counts = {
+      all: q.length, on: q.filter(isOn).length, notIn: q.filter((e) => e.kind === 'notIn').length,
+      ignored: q.filter((e) => e.kind === 'ignored').length, updates: q.filter((e) => e.s && e.s.hasUpdate).length,
+    };
+    const f = ui.place;
+    const shown = q.filter((e) => (!f.updates || (e.s && e.s.hasUpdate)) && (f.status === 'all' || (f.status === 'on' ? isOn(e) : e.kind === f.status)));
+    return { all, shown, counts, offered: all.filter((e) => e.kind === 'notIn') };
+  }
+
+  // ---- marks and shared row parts ------------------------------------------------------------
+  const updMark = (s) => (s && s.hasUpdate ? h('span', { class: 'sp-mark sp-mark-update', 'data-tip': 'Update available', html: icon('upload-circle', 14) }) : null);
+  const tag = (label, cls = '') => h('span', { class: `sb-tag pp-tag ${cls}` }, label);
+  const btn = (label, cls, onclick, tip, aria) => h('button', { class: `sb-btn sb-btn-xs ${cls}`, 'data-tip': tip || null, 'aria-label': aria || null,
+    onclick: (e) => { e.stopPropagation(); onclick(); } }, label);
+  const trash = (tip, onclick) => h('button', { class: 'sb-btn sb-btn-icon sb-btn-sm', 'data-tip': tip, 'aria-label': tip,
+    onclick: (e) => { e.stopPropagation(); onclick(); } }, ic('delete', 15));
+  const pluginChip = (p) => h('button', { class: 'sb-chip pp-plugin', 'data-tip': `From plugin ${p.plugin}`,
+    onclick: (e) => { e.stopPropagation(); toast(win, `Opens the <b>${p.plugin}</b> plugin`); } }, ic('puzzle', 11), p.plugin);
+
+  function title(e) {
+    const f = e.f;
+    return h('div', { class: 'sb-row-title' }, h('span', { class: 'sb-slug' }, e.slug), updMark(e.s),
+      f && f.invalid ? h('span', { class: 'sp-mark sp-mark-warn', 'data-tip': f.invalid, html: icon('alert-circle', 14) }) : null,
+      e.kind === 'notIn' ? tag('Not in library', 'sb-tag-outline') : null,
+      e.kind === 'ignored' ? tag('Ignored') : null,
+      e.kind === 'plugin' ? pluginChip(e.p) : null,
+      e.libFolder ? h('span', { class: 'sb-tag pp-ftag' }, e.libFolder) : null);
+  }
+  function whereLine(e, view) {
+    if (!e.f) return null;
+    const paths = view.startsWith('ws:') ? here(e.f, view).map(([, d]) => D.wsDir(d).path) : [];
+    const also = e.f.at.filter(([p]) => p !== view).map(placeLabel);
+    const text = [paths.join(', '), also.length ? `Also found in ${also.join(', ')}` : ''].filter(Boolean).join(' · ');
+    return text ? h('div', { class: 'pp-where' }, text) : null;
+  }

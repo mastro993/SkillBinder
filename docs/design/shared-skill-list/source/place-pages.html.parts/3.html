@@ -1,0 +1,137 @@
+
+  // ---- row ends: what each page personalizes ------------------------------------------------
+  // Library: where the skill is on (unchanged). Workspace: Library's trigger, scoped to its agents
+  // (D3), and Delete. Agent: Delete only (D6). Found and plugin rows: their own ends.
+  function libPlacement(slug, { trigger = true } = {}) {
+    const w = D.whereActive(slug);
+    const out = [];
+    if (w.agents.length) {
+      const names = D.presetRaw(slug) === 'all' ? 'All agents' : w.agents.map((id) => D.target(id).name).join(', ');
+      out.push(h('span', { class: 'sb-avatar-stack', 'data-tip': `Your agents\n${names}` }, w.agents.map((id) => avatar(id, { tip: false }))));
+    }
+    if (w.agents.length && w.workspaces.length) out.push(h('span', { class: 'lib-place-sep' }));
+    if (w.workspaces.length) {
+      const x = w.workspaces;
+      out.push(h('span', { class: 'sb-chip lib-wschip', 'data-tip': x.map((y) => y.id).join('\n') }, ic('code-folder', 13), x.length === 1 ? x[0].id : String(x.length)));
+    }
+    if (!out.length) out.push(ic('plus', 14));
+    if (trigger) out.push(h('span', { class: 'pp-chev', html: icon('arrow-down', 12) }));
+    return out;
+  }
+  function libTrigger(slug) {
+    const el = h('button', { class: 'lib-place', 'aria-label': `Change where ${slug} is on`, onclick: (e) => {
+      e.stopPropagation();
+      popover(win, el, h('div', { class: 'pp-libpop' }, "Library's placement popover · unchanged"), { align: 'end' });
+    } }, libPlacement(slug));
+    return el;
+  }
+
+  function wsTrigger(ws, slug) {
+    const el = h('button', { class: 'lib-place', 'data-place': slug, 'aria-haspopup': 'menu', 'aria-label': `Change where ${slug} is on in ${ws.name}`,
+      onclick: (e) => { e.stopPropagation(); openAgentsMenu(ws, slug, el); } });
+    fillWsTrigger(el, ws, slug);
+    return el;
+  }
+  function fillWsTrigger(el, ws, slug) {
+    const holds = D.workspaceHolds(ws.id, slug);
+    el.setAttribute('data-tip', `${D.targetsLabel(D.wsRaw(ws.id, slug), 'ws') || 'No agents'}\n${holds.map((d) => D.wsDir(d).name).join('\n')}`);
+    el.replaceChildren(holds.length ? avatarStack(holds.map(D.wsDir), { size: 18 }) : ic('plus', 14), h('span', { class: 'pp-chev', html: icon('arrow-down', 12) }));
+  }
+
+  function end(e, view) {
+    const [kind, id] = view.split(':');
+    if (kind === 'library') return [libTrigger(e.slug)];
+    if (e.kind === 'on' && kind === 'ws') {
+      const ws = D.workspace(id);
+      return [wsTrigger(ws, e.slug), trash(`Remove from ${ws.name}`, () => removeFromWorkspace(ws, e.slug))];
+    }
+    if (e.kind === 'on') return [trash(`Remove from ${D.target(id).name}`, () => removedToast(e.slug, D.removeAgent(e.slug, id)))];
+    if (e.kind === 'plugin') {
+      return [h('span', { class: 'lib-place is-static', 'data-tip': `Has the ${e.p.plugin} plugin\n${e.p.agents.map((a) => D.target(a).name).join(', ')}` },
+        h('span', { class: 'sb-avatar-stack' }, e.p.agents.map((a) => avatar(a, { tip: false }))))];
+    }
+    if (e.kind === 'notIn') {
+      return [h('div', { class: 'pp-end pp-hover' },
+        btn('Ignore', 'pp-ghost', () => ignore([e.slug]), 'Ignore everywhere: never offered for import', `Ignore ${e.slug}`),
+        btn('Import…', 'sb-btn-outline', () => openImport(view, [e]), null, `Import ${e.slug}`))];
+    }
+    return [h('div', { class: 'pp-end pp-hover' }, btn('Stop ignoring', 'sb-btn-outline', () => { S.ignored.delete(e.slug); ui.flash.add(e.slug); draw(); }, null, `Stop ignoring ${e.slug}`))];
+  }
+
+  // A row in the card or a tile in the grid; the same parts in both (D1).
+  function item(e, view) {
+    const grid = ui.layout === 'grid';
+    const opens = e.kind === 'on' || e.kind === 'plugin';
+    const cls = `${e.kind === 'ignored' ? ' is-ignored' : ''}${e.dim ? ' is-dim' : ''}${ui.flash.has(e.slug) ? ' is-new' : ''}`;
+    const open = opens ? () => toast(win, e.kind === 'plugin' ? `Opens <b>${e.slug}</b> (read-only)` : `Opens <b>${e.slug}</b>`) : null;
+    const desc = h('div', { class: 'sb-desc' }, descOf(e) || 'No description');
+    const el = grid
+      ? h('div', { class: `pp-tile${cls}` }, title(e), desc, h('div', { class: 'pp-foot' }, whereLine(e, view), h('div', { class: 'pp-end' }, end(e, view))))
+      : h('div', { class: `sb-row${opens ? ' pp-row' : ''}${cls}` },
+        h('div', { class: 'sb-row-main' }, title(e), desc, whereLine(e, view)), h('div', { class: 'sb-row-end' }, end(e, view)));
+    if (open) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', e.slug);
+      el.addEventListener('click', open);
+    } else if (grid) el.style.cursor = 'default';
+    return el;
+  }
+
+  // ---- actions --------------------------------------------------------------------------------
+  function ignore(slugs) { slugs.forEach((s) => S.ignored.add(s)); draw(); }
+  function openImport(view, list) {
+    toast(win, `Import skills · <b>${list.length}</b> from ${nameOf(view)}`, { icon: 'import' });
+  }
+  function removedToast(slug, undo) {
+    toast(win, `Removed <b>${slug}</b>`, { action: 'Undo', ms: 5000, onAction: () => { ui.flash.add(slug); undo(); } });
+  }
+  async function removeFromWorkspace(ws, slug) {
+    const edited = D.workspaceHolds(ws.id, slug).find((d) => D.isEdited(slug, d, ws.id));
+    if (edited && !(await confirmDialog(win, { title: 'You changed this skill here', body: `${slug} · ${ws.name} · ${D.wsDir(edited).name}`, confirm: 'Remove', cancel: 'Keep' }))) return;
+    removedToast(slug, D.setWorkspaceDirs(ws.id, slug, null));
+  }
+  async function toggleDir(ws, slug, dirId) {
+    const holds = D.workspaceHolds(ws.id, slug);
+    if (!holds.includes(dirId)) { D.setWorkspaceDirs(ws.id, slug, [...holds, dirId]); return; }
+    const last = holds.length === 1;
+    const ok = D.isEdited(slug, dirId, ws.id)
+      ? await confirmDialog(win, { title: 'You changed this skill here', body: `${slug} · ${ws.name} · ${D.wsDir(dirId).name}`, confirm: 'Remove', cancel: 'Keep' })
+      : !last || await confirmDialog(win, { title: `Remove ${slug} from ${ws.name}?` });
+    if (!ok) return;
+    const undo = D.removeWorkspaceDir(ws.id, slug, dirId);
+    if (last) removedToast(slug, undo);
+  }
+
+  // The workspace's agents menu (scoped-pages C), now behind Library's trigger: only this place's directories.
+  function openAgentsMenu(ws, slug, anchor) {
+    const content = h('div', { class: 'sp-agmenu', role: 'menu' });
+    const api = popover(win, anchor, content, {
+      align: 'end',
+      onClose: () => { anchor.classList.remove('is-open'); ui.menu = null; if (ui.dirty) { ui.dirty = false; draw(); } },
+    });
+    if (!api) return;
+    anchor.classList.add('is-open');
+    const row = ({ checked, lead, label, tip, onSelect }) => h('button', {
+      class: 'sb-menu-item', role: 'menuitemcheckbox', 'aria-checked': String(checked), 'data-tip': tip || null, onclick: onSelect,
+    }, h('input', { type: 'checkbox', class: 'sb-checkbox', tabindex: '-1', checked }), lead || null, h('span', { class: 'sb-ellipsis' }, label));
+    const build = () => {
+      const raw = D.wsRaw(ws.id, slug);
+      const holds = D.workspaceHolds(ws.id, slug);
+      content.replaceChildren(
+        row({ checked: raw === 'all', label: 'All agents', tip: 'Includes agents added later',
+          onSelect: () => D.setWorkspaceDirs(ws.id, slug, raw === 'all' ? [...holds] : 'all') }),
+        h('div', { class: 'sb-menu-sep' }),
+        ...D.workspaceDirs(ws.id).map((d) => row({
+          checked: holds.includes(d.id), lead: avatar(d, { size: 18, tip: false }), label: d.name,
+          tip: [d.path, d.tip].filter(Boolean).join('\n'),
+          onSelect: () => {
+            if (holds.includes(d.id) && (holds.length === 1 || D.isEdited(slug, d.id, ws.id))) api.close();
+            toggleDir(ws, slug, d.id);
+          },
+        })));
+      api.reposition();
+    };
+    ui.menu = { refresh: () => { build(); fillWsTrigger(anchor, ws, slug); } };
+    build();
+  }

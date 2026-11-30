@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared skill list</title>
+<!-- Prototype: workspace, agent, and Universal pages built from Library's list: Library's frame
+     (fixed toolbar over a scrolling list), its toolbar parts, List/Grid, and empty state. Variants
+     differ only in where Add skill and the found skills' tools (Ignore all, Import…) go.
+     Build: python3 -I ../../scoped-pages/source/kit/inline.py place-pages.html ../prototypes/place-pages.html -->
+<link rel="stylesheet" href="../../scoped-pages/source/kit/kit.css">
+<style>
+.sb-nav-row[data-nav="discovery"] { display: none; }
+.sb-window { --sb-sidebar-w: 150px; }
+.sb-toast { left: auto; right: 12px; transform: none; }
+.sb-toast.is-leaving { transform: translateY(6px); }
+
+/* header */
+.sp-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.sp-head-ic { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
+.sp-path { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 11.5px var(--sb-mono, ui-monospace, monospace); color: var(--sb-muted-fg); }
+.pp-split { display: inline-flex; }
+.pp-split > .sb-btn:first-child { border-radius: 6px 0 0 6px; }
+.pp-split > .sb-btn + .sb-btn { width: 22px; padding: 0; border-radius: 0 6px 6px 0; box-shadow: inset 1px 0 0 color-mix(in srgb, var(--sb-primary-fg) 30%, transparent); }
+
+/* frame: fixed toolbar, scrolling list (Library's, now on every page) */
+.sb-page.pp-page { overflow: hidden; padding-bottom: 0; }
+.pp-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
+.pp-toolbar .sb-search { flex: 1 1 120px; width: auto; min-width: 90px; }
+.pp-slot { display: flex; align-items: center; gap: 6px; flex: none; }
+.pp-slot:empty { display: none; }
+.pp-fill { flex: 1 1 0; min-width: 0; }
+.pp-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 16px; scrollbar-width: thin; container-type: inline-size; }
+.pp-status { height: 28px; gap: 6px; padding: 0 8px; }
+.pp-upd { height: 28px; gap: 5px; padding: 0 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.pp-upd .sb-ic { color: var(--sb-info); }
+.pp-upd.is-on { background: var(--sb-fg); border-color: var(--sb-fg); color: var(--sb-bg); }
+.pp-upd.is-on .sb-ic { color: inherit; }
+
+/* B: context line above the list */
+.pp-context { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 8px; padding: 0 2px; }
+.pp-context-text { margin-right: auto; font-size: 12px; color: var(--sb-muted-fg); font-variant-numeric: tabular-nums; }
+
+/* rows and tiles */
+.pp-row { cursor: pointer; }
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+.pp-tile {
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 118px; padding: 12px;
+  border: 1px solid var(--sb-border); border-radius: 10px; background: var(--sb-card); --sb-ring-bg: var(--sb-card); cursor: pointer;
+}
+.pp-tile:hover { background: var(--sb-hover); --sb-ring-bg: var(--sb-hover); }
+.pp-tile .sb-desc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pp-foot { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 6px; min-height: 30px; min-width: 0; }
+.pp-foot .pp-where { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pp-foot .pp-end { margin-left: auto; }
+.pp-end { flex: none; display: flex; align-items: center; gap: 6px; }
+.pp-hover { opacity: 0; transition: opacity .1s; }
+.sb-row:hover .pp-hover, .sb-row:focus-within .pp-hover, .pp-tile:hover .pp-hover, .pp-tile:focus-within .pp-hover { opacity: 1; }
+.pp-where { margin-top: 2px; font: 11.5px/1.4 var(--sb-mono, ui-monospace, monospace); color: var(--sb-muted-fg); }
+.is-ignored .sb-slug, .is-ignored .sb-desc, .is-dim .sb-slug, .is-dim .sb-desc, .is-dim .pp-ftag { opacity: .5; }
+.pp-ghost { color: var(--sb-muted-fg); }
+.pp-ghost:hover { color: var(--sb-fg); }
+.pp-tag { flex: none; }
+.pp-plugin { height: 20px; gap: 4px; padding: 0 7px 0 5px; }
+.pp-line { display: flex; align-items: center; gap: 10px; padding: 14px; font-size: 13px; color: var(--sb-muted-fg); }
+.pp-line + .sb-row { border-top: 1px solid var(--sb-border); }
+@keyframes pp-flash { from { background: color-mix(in srgb, var(--sb-info) 16%, transparent); } }
+.sb-row.is-new, .pp-tile.is-new { animation: pp-flash 1.8s ease-out; }
+@container (max-width: 440px) { .pp-ftag { display: none; } }
+
+/* marks */
+.sp-mark { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; border-radius: 5px; color: var(--sb-muted-fg); }
+.sp-mark-update { color: var(--sb-info); }
+.sp-mark-warn { color: var(--sb-warning); }
+
+/* placement trigger: Library's avatar stack and chevron, on every page that has one */
+.lib-place {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 26px; padding: 0 4px 0 6px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--sb-muted-fg); cursor: pointer;
+}
+.lib-place:hover, .lib-place[aria-expanded="true"], .lib-place.is-open { background: var(--sb-highlight); color: var(--sb-fg); }
+.lib-place:hover .sb-avatar, .lib-place.is-open .sb-avatar { box-shadow: 0 0 0 2px var(--sb-highlight), 0 0 0 2px var(--sb-ring-bg, var(--sb-bg)); }
+.lib-place.is-static { cursor: inherit; padding: 0 2px; }
+.lib-place.is-static:hover { background: transparent; color: var(--sb-muted-fg); }
+.lib-place-sep { width: 1px; height: 14px; flex: none; background: var(--sb-border); }
+.lib-wschip { height: 20px; gap: 4px; padding: 0 7px 0 5px; }
+.lib-wschip .sb-ic { color: var(--sb-muted-fg); }
+.pp-chev { display: grid; opacity: .7; }
+
+/* the workspace's agents menu (scoped-pages C), opened from the trigger */
+.sp-agmenu { min-width: 200px; }
+.sp-agmenu .sb-checkbox { pointer-events: none; }
+.sp-agmenu .sb-menu-item { gap: 9px; }
+.pp-libpop { width: 230px; padding: 10px 12px; font-size: 12px; color: var(--sb-muted-fg); }
+
+/* demo: states */
+.pp-states { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; font: 12px var(--sb-font); color: var(--sb-muted-fg); }
+.pp-states .sb-seg button { font-size: 12px; }
+.sb-window .sb-dialog:focus-visible { outline: none; }
+</style>
+</head>
+<body>
+<div id="proto">
+  <div class="pp-states" id="states"></div>
+  <div class="sb-window" id="win" style="--sb-h:620px">
+    <aside id="side"></aside>
+    <main class="sb-main">
+      <header class="sb-header" id="hdr"></header>
+      <div class="sb-page pp-page" id="page"></div>
+    </main>
+  </div>
+</div>
+<script src="../../scoped-pages/source/kit/icons.js"></script>
+<script src="../../scoped-pages/source/kit/data.js"></script>
+<script src="../../scoped-pages/source/kit/shell.js"></script>

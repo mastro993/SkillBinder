@@ -55,7 +55,7 @@ Decisions of 2026-11-27 ([decisions.md](../design/plugins/decisions.md#plugins-i
 15. **L1:** a plugin skill row's trailing area shows the agents that have its plugin, read-only; it and the plugin chip open the plugin, where Install, Update, and Uninstall are. No skill-level control turns a plugin on or off.
 16. **L2:** a slug in the library and in a plugin is two rows, side by side: the library skill with its usual controls and "Also in <plugin>", and the plugin skill with its chip and no second mark.
 17. **L3:** All, Active, and Inactive count plugin skills: Active while its plugin is installed and on in at least one of your agents, Inactive when it is Off everywhere.
-18. **L4:** an agent's page lists the plugin skills that agent loads, read-only, in its one list.
+18. **L4:** an agent's page lists the plugin skills that agent loads, read-only, in its one list. On the shared skill list (ADR 0042), they are `ListEntry::Plugin` and count under On here.
 19. **L5:** Library layout variant A, "Mixed + Plugins tab" (`docs/design/plugins/prototypes/library.html`).
 
 ### Plugins tab

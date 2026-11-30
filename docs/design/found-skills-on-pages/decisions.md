@@ -1,5 +1,7 @@
 # Found skills on pages: design decisions
 
+Partly superseded on 2026-11-30 by [shared-skill-list](../shared-skill-list/decisions.md) (ADR 0042): U2's "<N> not in library" text is now the Not in library segment's count (L4), U5's Ignore all and Import… move into Add skill's menu (L7), and U8's empty state is "No skills match" with Clear filters (L2).
+
 The user settled these on 2026-11-26. Behavior comes from [the spec](../../specs/found-skills-on-pages.md) and [ADR 0036](../../adr/0036-pages-list-their-found-and-ignored-skills.md). They add to [scoped-pages' decisions](../scoped-pages/decisions.md) and [ignore-skills' decisions](../ignore-skills/decisions.md), whose ids stay valid. Ids are stable; cite them from issues.
 
 - **U1** Layout is variant A "Flat" of `prototypes/one-list.html` (user's pick, 2026-11-26), replacing variant A "Sections" of `place-pages.html`. The page keeps its search field and one card: the skills on here and the found skills not in library, ignored ones included, in one list sorted by slug. There is no section or group header.
