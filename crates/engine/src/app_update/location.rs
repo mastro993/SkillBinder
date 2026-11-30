@@ -1,12 +1,17 @@
-//! Where the running app sits (spec rules 13, 21, 22, 23, ADR 0019): on macOS, the
-//! `SkillBinder.app` that holds the executable, and whether it is in an Applications folder an app
-//! update can write; on Windows, whether the setup program installed the executable; on Linux, the
+//! Where the running app sits (spec rules 7, 13, 21, 22, 23, ADR 0018, ADR 0019): on macOS, the
+//! `SkillBinder.app` that holds the executable, and whether an app update can replace it, as a
+//! whole in an Applications folder the user can write, or by its `Contents` in a bundle the user
+//! can write; on Windows, whether the setup program installed the executable; on Linux, the
 //! AppImage at `$APPIMAGE`, and whether its folder can be written.
 
-use crate::persistence;
+use crate::{
+    logging::{Area, Level, Logger},
+    persistence,
+};
 use skillbinder_proto::CannotInstall;
 use std::{
     collections::BTreeMap,
+    fs,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -96,11 +101,11 @@ pub(crate) enum Location {
     NotInstalled,
     /// Outside both Applications folders, so the app offers to move itself there.
     OutsideApplications(Original),
-    /// In an Applications folder, or an AppImage in a folder, the user can't write.
-    NotWritable,
-    /// The bundle in an Applications folder, or the AppImage, which an app update replaces; it
-    /// stages beside it.
-    Installed(PathBuf),
+    /// The bundle in an Applications folder, or the AppImage in a folder, that the user can't
+    /// write.
+    NotWritable(PathBuf),
+    /// The bundle in an Applications folder, or the AppImage, which an app update replaces.
+    Installed(Install),
     /// On Windows, the executable the setup program installed. An app update is the newer setup
     /// program, staged in `staging` in application data, which reinstalls the app at quit.
     SetUp {
@@ -113,13 +118,66 @@ impl Location {
     /// The folder an app update stages in, or why none installs here (spec rule 13).
     pub(crate) fn staging(&self) -> Result<&Path, CannotInstall> {
         match self {
-            Self::Installed(bundle) => bundle.parent().ok_or(CannotInstall::NotInstalled),
-            Self::SetUp { staging, .. } => Ok(staging),
+            Self::Installed(Install {
+                unit,
+                swap: Swap::Whole,
+            }) => unit.parent().ok_or(CannotInstall::NotInstalled),
+            Self::Installed(Install {
+                swap: Swap::Contents { staging },
+                ..
+            })
+            | Self::SetUp { staging, .. } => Ok(staging),
             Self::NotInstalled => Err(CannotInstall::NotInstalled),
             Self::OutsideApplications(_) => Err(CannotInstall::OutsideApplications),
-            Self::NotWritable => Err(CannotInstall::NotWritable),
+            Self::NotWritable(_) => Err(CannotInstall::NotWritable),
         }
     }
+
+    /// Logs where the app sits, which decides whether it can update itself.
+    pub(crate) fn log(&self, log: &Logger) {
+        let (class, path) = match self {
+            Self::NotInstalled => ("not_installed", None),
+            Self::OutsideApplications(original) => ("outside_applications", Some(&original.bundle)),
+            Self::NotWritable(unit) => ("not_writable", Some(unit)),
+            Self::Installed(install) => ("installed", Some(&install.unit)),
+            Self::SetUp { executable, .. } => ("set_up", Some(executable)),
+        };
+        let mut event = log
+            .event(Level::Info, Area::AppUpdate, "located")
+            .field("location", class);
+        if let Self::Installed(Install { swap, .. }) = self {
+            event = event.field(
+                "swap",
+                match swap {
+                    Swap::Whole => "whole",
+                    Swap::Contents { .. } => "contents",
+                },
+            );
+        }
+        match path {
+            Some(path) => event.path(path),
+            None => event,
+        };
+    }
+}
+
+/// An installed bundle or AppImage, and how an app update takes its place.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Install {
+    /// The bundle or AppImage.
+    pub(crate) unit: PathBuf,
+    pub(crate) swap: Swap,
+}
+
+/// What an app update renames into place at quit (ADR 0018).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Swap {
+    /// The whole bundle or AppImage, staged beside it.
+    Whole,
+    /// Only the bundle's `Contents`, where the user can write the bundle but not the folder
+    /// holding it, as in a non-administrator's `/Applications`. The update stages in `staging`,
+    /// in application data on the bundle's volume, which keeps the running bundle sealed.
+    Contents { staging: PathBuf },
 }
 
 /// A bundle outside Applications, and what Move does with it once copied.
@@ -172,15 +230,16 @@ impl Mounts {
 }
 
 /// Finds where the running app sits, reading the mounts only for a bundle outside Applications.
-/// A Windows app update stages in `downloads`.
-pub(crate) fn locate(placement: &AppPlacement, downloads: &Path) -> Location {
+/// A Windows app update stages in `downloads`, and a macOS update of a bundle's `Contents` in
+/// `staging`.
+pub(crate) fn locate(placement: &AppPlacement, downloads: &Path, staging: &Path) -> Location {
     match (
         &placement.bundle,
         &placement.appimage,
         placement.set_up_executable(),
     ) {
-        (Some(bundle), _, _) => classify(bundle, placement, Mounts::read),
-        (None, Some(appimage), _) => installed(appimage),
+        (Some(bundle), _, _) => classify(bundle, placement, staging, Mounts::read),
+        (None, Some(appimage), _) => installed(appimage, None),
         (None, None, Some(executable)) => Location::SetUp {
             executable: executable.to_path_buf(),
             staging: downloads.to_path_buf(),
@@ -189,21 +248,60 @@ pub(crate) fn locate(placement: &AppPlacement, downloads: &Path) -> Location {
     }
 }
 
-/// The bundle or AppImage `unit`, installed when the folder holding it can be written, which is
-/// proven by creating a file there.
-fn installed(unit: &Path) -> Location {
+/// The bundle or AppImage `unit`, installed as a whole when the folder holding it can be written,
+/// which is proven by creating a file there. Otherwise a bundle, given its `staging` folder, is
+/// installed by its `Contents` when the bundle itself can be written and `staging` is on its
+/// volume, so the swap stays a rename.
+fn installed(unit: &Path, staging: Option<&Path>) -> Location {
+    let install = |swap| {
+        Location::Installed(Install {
+            unit: unit.to_path_buf(),
+            swap,
+        })
+    };
     if persistence::writable(unit.parent().unwrap_or(unit)) {
-        Location::Installed(unit.to_path_buf())
-    } else {
-        Location::NotWritable
+        return install(Swap::Whole);
+    }
+    match staging {
+        Some(staging)
+            if persistence::writable(unit)
+                && fs::create_dir_all(staging).is_ok()
+                && same_volume(unit, staging) =>
+        {
+            install(Swap::Contents {
+                staging: staging.to_path_buf(),
+            })
+        }
+        _ => Location::NotWritable(unit.to_path_buf()),
     }
 }
 
+/// Whether `a` and `b` are on one volume, so a rename moves between them.
+#[cfg(unix)]
+fn same_volume(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn same_volume(_: &Path, _: &Path) -> bool {
+    false
+}
+
 /// Where `bundle` sits. A bundle anywhere in either Applications folder, a subfolder such as
-/// Utilities included, is [`installed`] there.
-fn classify(bundle: &Path, placement: &AppPlacement, mounts: impl FnOnce() -> Mounts) -> Location {
+/// Utilities included, is [`installed`] there, staging its `Contents` in `staging` when only the
+/// bundle can be written.
+fn classify(
+    bundle: &Path,
+    placement: &AppPlacement,
+    staging: &Path,
+    mounts: impl FnOnce() -> Mounts,
+) -> Location {
     if in_applications(bundle, placement) {
-        return installed(bundle);
+        return installed(bundle, Some(staging));
     }
     let mounts = mounts();
     let origin = if let Some(volume) = mounts.images.iter().find(|v| bundle.starts_with(v)) {

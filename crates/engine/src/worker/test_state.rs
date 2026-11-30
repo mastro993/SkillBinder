@@ -50,7 +50,7 @@ impl State {
                 None,
                 running_version(),
                 config.placement.clone(),
-                data_dir.join("updates"),
+                &data_dir,
                 log.clone(),
             ),
             config,

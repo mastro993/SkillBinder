@@ -30,6 +30,8 @@ async fn a_copy_without_the_uninstaller_is_download_only() {
         }
     );
     assert!(!fixture.data.join("updates").exists(), "nothing downloads");
+    engine.shutdown().await.unwrap();
+    assert!(fixture.log().contains("located location=not_installed\n"));
 }
 
 #[tokio::test]

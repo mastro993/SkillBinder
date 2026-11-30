@@ -170,7 +170,7 @@ impl Engine {
             config.app_update.clone(),
             config.app_version,
             config.placement.clone(),
-            config.data_dir.join("updates"),
+            &config.data_dir,
             log.clone(),
         );
         let command_line = CommandLine::platform(&config, log.clone());
