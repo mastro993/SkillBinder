@@ -1,7 +1,7 @@
 //! App updates (ADR 0017, ADR 0018): reads the channel's signed manifest from the catalog's site
 //! on a thread of its own, never the worker. Where the app can replace itself, a newer version is
-//! downloaded, verified, and staged beside it, and installs at quit; elsewhere it is offered as
-//! download-only. A build without the release stamp never checks. The channel, the
+//! downloaded, verified, and staged beside it, or in application data when only the macOS bundle
+//! itself can be written, and installs at quit; elsewhere it is offered as download-only. A build without the release stamp never checks. The channel, the
 //! automatic-check switch, the last check, and the staged version are device settings; this
 //! module holds them in memory for snapshots. It also finds where the app sits, and on macOS
 //! moves it into Applications (ADR 0019). On Windows the update is the setup program, run
@@ -34,13 +34,16 @@ use skillbinder_proto::{
 };
 pub use stage::UpdatePayload;
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
 };
 
 /// The public key release manifests are signed with, `skillbinder-update.pub` (docs/release.md),
 /// key id 41973E438186A81C.
 pub(crate) const RELEASE_KEY: &str = "RWQcqIaBQz6XQfXzvvT6bIWtRbew0/txY9K20zqsnVXm3aodwyH+fIws";
+/// Where, in application data, a macOS update of the bundle's `Contents` stages. Not in
+/// `updates`, whose folders are removed at every launch.
+const CONTENTS_STAGING: &str = "app-update";
 /// Whether `build.yml` stamped this build as a release; only a stamped build checks.
 pub(crate) const STAMPED: bool = match option_env!("SKILLBINDER_RELEASE") {
     Some(stamp) => !stamp.is_empty(),
@@ -78,8 +81,8 @@ pub enum QuitCause {
     SessionEnd,
 }
 
-/// A verified update staged beside the installed app, or the Windows setup program staged in
-/// application data.
+/// A verified update staged beside the installed app or in application data, or the Windows
+/// setup program staged in application data.
 #[derive(Clone, Debug)]
 struct Staged {
     offer: Offer,
@@ -138,14 +141,17 @@ pub(crate) struct AppUpdates {
 impl AppUpdates {
     /// Off without a source; otherwise idle on the build's channel with automatic checks on,
     /// until [`crate::worker::State::restore_app_updates`] reads the saved settings. Finds where
-    /// the app sits.
+    /// the app sits, and logs it. Downloads go to `<data>/updates`.
     pub(crate) fn new(
         source: Option<UpdateSource>,
         current: AppVersion,
         placement: AppPlacement,
-        downloads: PathBuf,
+        data: &Path,
         log: Logger,
     ) -> Self {
+        let downloads = data.join("updates");
+        let location = location::locate(&placement, &downloads, &data.join(CONTENTS_STAGING));
+        location.log(&log);
         let shared = Shared {
             channel: Channel::of(&current),
             auto_check: true,
@@ -159,7 +165,7 @@ impl AppUpdates {
             staged: None,
             restart: false,
             updated: None,
-            location: location::locate(&placement, &downloads),
+            location,
             relaunch: None,
             offer_menu: false,
         };

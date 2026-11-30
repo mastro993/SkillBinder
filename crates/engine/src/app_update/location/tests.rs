@@ -21,7 +21,8 @@ fn placement(root: &Path) -> AppPlacement {
 
 fn outside(bundle: &str, mounts: Mounts) -> Origin {
     let placement = placement(Path::new("/"));
-    match classify(Path::new(bundle), &placement, || mounts) {
+    let staging = Path::new("/data/app-update");
+    match classify(Path::new(bundle), &placement, staging, || mounts) {
         Location::OutsideApplications(original) => {
             assert_eq!(original.bundle, Path::new(bundle));
             original.origin
@@ -101,28 +102,107 @@ fn a_bundle_anywhere_in_either_applications_folder_is_installed() {
     ] {
         fs::create_dir_all(folder).unwrap();
         let bundle = folder.join("SkillBinder.app");
-        let location = classify(&bundle, &placement, || panic!("mounts are not read"));
-        assert_eq!(location, Location::Installed(bundle));
+        let staging = root.path().join("data/app-update");
+        let location = classify(&bundle, &placement, &staging, || {
+            panic!("mounts are not read")
+        });
+        assert_eq!(location, whole(&bundle));
+        assert_eq!(location.staging(), Ok(folder.as_path()));
+    }
+}
+
+fn whole(unit: &Path) -> Location {
+    Location::Installed(Install {
+        unit: unit.to_path_buf(),
+        swap: Swap::Whole,
+    })
+}
+
+/// Makes `folder` read-only until dropped, or returns `None` when permissions don't bind this
+/// user, such as root in a container.
+#[cfg(unix)]
+struct ReadOnly<'a>(&'a Path);
+
+#[cfg(unix)]
+impl<'a> ReadOnly<'a> {
+    fn new(folder: &'a Path) -> Option<Self> {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+        let read_only = Self(folder);
+        (!persistence::writable(folder)).then_some(read_only)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for ReadOnly<'_> {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(self.0, fs::Permissions::from_mode(0o755));
     }
 }
 
 #[cfg(unix)]
 #[test]
-fn a_bundle_in_a_read_only_applications_folder_is_not_writable() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_writable_bundle_in_a_read_only_applications_folder_swaps_its_contents() {
     let root = tempfile::tempdir().unwrap();
     let placement = placement(root.path());
-    fs::create_dir_all(&placement.applications).unwrap();
-    let read_only = fs::Permissions::from_mode(0o555);
-    fs::set_permissions(&placement.applications, read_only).unwrap();
-    if persistence::writable(&placement.applications) {
-        // Permissions don't bind this user, such as root in a container.
-        return;
-    }
     let bundle = placement.applications.join("SkillBinder.app");
-    let location = classify(&bundle, &placement, Mounts::default);
-    fs::set_permissions(&placement.applications, fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(location, Location::NotWritable);
+    fs::create_dir_all(bundle.join("Contents")).unwrap();
+    let staging = root.path().join("data/app-update");
+    let Some(_applications) = ReadOnly::new(&placement.applications) else {
+        return;
+    };
+    let location = classify(&bundle, &placement, &staging, Mounts::default);
+    assert_eq!(
+        location,
+        Location::Installed(Install {
+            unit: bundle.clone(),
+            swap: Swap::Contents {
+                staging: staging.clone()
+            },
+        })
+    );
+    assert_eq!(location.staging(), Ok(staging.as_path()));
+    assert!(staging.is_dir());
+    let mut entries: Vec<_> = fs::read_dir(&bundle)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    entries.sort();
+    assert_eq!(
+        entries,
+        ["Contents"],
+        "the probe leaves nothing in the bundle"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_only_bundle_in_a_read_only_applications_folder_is_not_writable() {
+    let root = tempfile::tempdir().unwrap();
+    let placement = placement(root.path());
+    let bundle = placement.applications.join("SkillBinder.app");
+    fs::create_dir_all(bundle.join("Contents")).unwrap();
+    let Some(_bundle) = ReadOnly::new(&bundle) else {
+        return;
+    };
+    let Some(_applications) = ReadOnly::new(&placement.applications) else {
+        return;
+    };
+    let staging = root.path().join("data/app-update");
+    let location = classify(&bundle, &placement, &staging, Mounts::default);
+    assert_eq!(location, Location::NotWritable(bundle.clone()));
+    assert_eq!(location.staging(), Err(CannotInstall::NotWritable));
+}
+
+#[cfg(unix)]
+#[test]
+fn staging_on_another_volume_is_not_a_rename_away() {
+    let root = tempfile::tempdir().unwrap();
+    assert!(same_volume(root.path(), &root.path().join("..")));
+    // `/dev` is its own file system on macOS and Linux.
+    assert!(!same_volume(root.path(), Path::new("/dev")));
+    assert!(!same_volume(root.path(), &root.path().join("missing")));
 }
 
 #[test]
@@ -162,14 +242,18 @@ fn a_windows_executable_is_installed_only_beside_its_uninstaller() {
         executable: Some(executable.clone()),
         ..placement(root.path())
     };
-    assert_eq!(locate(&placement, &downloads), Location::NotInstalled);
+    let staging = root.path().join("data/app-update");
+    assert_eq!(
+        locate(&placement, &downloads, &staging),
+        Location::NotInstalled
+    );
     assert_eq!(
         Location::NotInstalled.staging(),
         Err(CannotInstall::NotInstalled)
     );
 
     fs::write(program.join(UNINSTALLER), "uninstaller").unwrap();
-    let location = locate(&placement, &downloads);
+    let location = locate(&placement, &downloads, &staging);
     assert_eq!(
         location,
         Location::SetUp {
@@ -184,8 +268,9 @@ fn a_windows_executable_is_installed_only_beside_its_uninstaller() {
 fn only_an_appimage_is_installed_on_linux() {
     let root = tempfile::tempdir().unwrap();
     let downloads = root.path().join("data/updates");
+    let staging = root.path().join("data/app-update");
     assert_eq!(
-        locate(&placement(root.path()), &downloads),
+        locate(&placement(root.path()), &downloads, &staging),
         Location::NotInstalled,
         "without $APPIMAGE"
     );
@@ -196,31 +281,31 @@ fn only_an_appimage_is_installed_on_linux() {
         appimage: Some(appimage.clone()),
         ..placement(root.path())
     };
-    let location = locate(&placement, &downloads);
-    assert_eq!(location, Location::Installed(appimage));
+    let location = locate(&placement, &downloads, &staging);
+    assert_eq!(location, whole(&appimage));
     assert_eq!(location.staging(), Ok(folder.as_path()));
 }
 
 #[cfg(unix)]
 #[test]
 fn an_appimage_in_a_read_only_folder_is_not_writable() {
-    use std::os::unix::fs::PermissionsExt;
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("opt");
     fs::create_dir(&folder).unwrap();
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
-    if persistence::writable(&folder) {
-        // Permissions don't bind this user, such as root in a container.
+    let appimage = folder.join("skillbinder-0.1.0-x86_64.AppImage");
+    fs::write(&appimage, "build").unwrap();
+    let Some(_folder) = ReadOnly::new(&folder) else {
         return;
-    }
+    };
     let placement = AppPlacement {
-        appimage: Some(folder.join("skillbinder-0.1.0-x86_64.AppImage")),
+        appimage: Some(appimage.clone()),
         ..placement(root.path())
     };
-    let location = locate(&placement, &root.path().join("data/updates"));
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(location, Location::NotWritable);
+    let data = root.path().join("data");
+    let location = locate(&placement, &data.join("updates"), &data.join("app-update"));
+    assert_eq!(location, Location::NotWritable(appimage));
     assert_eq!(location.staging(), Err(CannotInstall::NotWritable));
+    assert!(!data.exists(), "an AppImage never swaps by its contents");
 }
 
 #[test]
