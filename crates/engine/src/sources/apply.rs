@@ -135,7 +135,7 @@ impl State {
             .filter(|source| !source.pinned())
             .ok_or_else(|| AppError::validation("This skill has no source to update from."))?;
         let cache = cache_dir(&self.config.data_dir, CacheUser::Update, &source);
-        git.fetch_source(&cache, &source)?;
+        git.fetch_source(&cache, &source, &self.log, Area::Update)?;
         let fetched = checkout(
             git,
             &cache,
@@ -186,7 +186,7 @@ impl State {
                 .as_ref()
                 .ok_or_else(|| AppError::not_found(LOST))?;
             let cache = cache_dir(&self.config.data_dir, CacheUser::Update, source);
-            git.fetch_source(&cache, source)?;
+            git.fetch_source(&cache, source, &self.log, Area::Update)?;
             checkout(git, &cache, source, &into, slug)?
                 .filter(|fetched| fetched.tree == skill.recorded)
                 .ok_or_else(|| AppError::not_found(LOST))?
