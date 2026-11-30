@@ -43,6 +43,10 @@ async fn a_newer_version_downloads_and_waits_beside_the_app() {
     fs::remove_dir_all(fixture.site.join("downloads")).unwrap();
     engine.check_app_update(true).await.unwrap();
     assert_eq!(state(&engine), ready("0.2.0"));
+    engine.shutdown().await.unwrap();
+    let bundle = fixture.bundle.as_ref().unwrap().display();
+    let located = format!("located location=installed swap=whole path={bundle}");
+    assert!(fixture.log().contains(&located));
 }
 
 #[tokio::test]
@@ -176,7 +180,7 @@ async fn outside_applications_a_newer_version_is_download_only() {
     let mut fixture = Fixture::new("0.1.0");
     let bundle = fixture.root.join("Downloads").join(APP);
     fs::create_dir_all(&bundle).unwrap();
-    fixture.bundle = Some(bundle);
+    fixture.bundle = Some(bundle.clone());
     fixture.publish("stable", "0.2.0");
     let engine = fixture.open();
     engine.check_app_update(false).await.unwrap();
@@ -189,6 +193,12 @@ async fn outside_applications_a_newer_version_is_download_only() {
         }
     );
     assert!(!fixture.data.join("updates").exists(), "nothing downloads");
+    engine.shutdown().await.unwrap();
+    let located = format!(
+        "located location=outside_applications path={}",
+        bundle.display()
+    );
+    assert!(fixture.log().contains(&located));
 }
 
 #[cfg(unix)]

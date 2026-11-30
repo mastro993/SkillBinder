@@ -62,7 +62,7 @@ These are the owner's decisions from the 2026-11-20 design session. Ids are stab
 
 5. A newer version downloads at once, in the background, with no notice. Settings shows "Downloading 0.2.0… 42%".
 6. The download must match the signed SHA-256. On macOS the app inside must also carry SkillBinder's Developer ID signature. A payload that fails either check is discarded and logged, and the next check tries again.
-7. A verified payload is staged: next to the installed app on macOS and Linux, and in application data for the Windows installer (ADR 0018). From then on the update is **ready**, and it stays ready across launches until it is installed or a newer one replaces it.
+7. A verified payload is staged: next to the installed app on macOS and Linux, and in application data for the Windows installer (ADR 0018). On macOS, when the user can write the bundle but not the Applications folder holding it, as a non-administrator in `/Applications`, it is staged in application data instead, and installing it replaces only the bundle's `Contents`, writing nothing in the Applications folder. From then on the update is **ready**, and it stays ready across launches until it is installed or a newer one replaces it.
 8. A newer version that appears while one is ready downloads in turn and replaces the staged one. The notice then names the newer version.
 
 ### Ready notice
@@ -76,7 +76,7 @@ These are the owner's decisions from the 2026-11-20 design session. Ids are stab
 
 13. Where the app cannot replace itself (ADR 0018), nothing is downloaded. The notice reads "SkillBinder 0.2.0 is available" with Dismiss and the primary Download, which opens the release page in the browser. The muted line says why:
     - "Move SkillBinder to Applications to update automatically." on macOS anywhere outside `/Applications` and `~/Applications`, including the disk image, Downloads, and the Desktop, after Not now;
-    - "SkillBinder can't write to its folder." for an AppImage in a folder the user cannot write, or a macOS Applications folder the user cannot write;
+    - "SkillBinder can't write to its folder." for an AppImage in a folder the user cannot write, or a macOS bundle the user cannot write in an Applications folder they cannot write either;
     - "This copy wasn't installed by the SkillBinder installer." for a Windows build not installed by setup.
 
     Dismiss hides it until the next launch.

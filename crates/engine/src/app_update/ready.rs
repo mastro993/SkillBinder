@@ -1,15 +1,15 @@
 //! A ready app update (spec rules 5–8, 12, 17): downloaded into `<data>/updates/<version>/`,
-//! staged beside the installed bundle or AppImage, or for the Windows setup program in
-//! `<data>/updates`, restored at launch while it is newer than the running version, and installed
-//! at quit: by renames, which the next launch cleans up after, or by the setup program run
-//! silently.
+//! staged beside the installed bundle or AppImage, in `<data>/app-update` for a bundle whose
+//! `Contents` it replaces, or for the Windows setup program in `<data>/updates`, restored at launch
+//! while it is newer than the running version, and installed at quit: by renames, which the next
+//! launch cleans up after, or by the setup program run silently.
 
 use super::{
     AppUpdates, Ended, QuitCause, Relaunch, Staged,
     check::{LastCheck, Running, failed},
     download,
     install::{self, swap},
-    location::Location,
+    location::{Install, Location, Swap},
     manifest::{Found, Offer},
     stage::{self, OLD},
 };
@@ -152,11 +152,11 @@ impl AppUpdates {
         let restart = shared.restart;
         let staged = shared.staged.take();
         let relaunch = match (shared.location.clone(), staged) {
-            (Location::Installed(bundle), staged) => {
+            (Location::Installed(install), staged) => {
                 if let Some(staged) = staged {
-                    self.swap_in(&staged, &bundle);
+                    self.swap_in(&staged, &install);
                 }
-                restart.then(|| Relaunch::reopen(bundle))
+                restart.then(|| Relaunch::reopen(install.unit))
             }
             (Location::SetUp { executable, .. }, Some(staged)) => self
                 .start_setup(&staged, cause, restart)
@@ -165,7 +165,7 @@ impl AppUpdates {
                 Location::SetUp { .. }
                 | Location::NotInstalled
                 | Location::OutsideApplications(_)
-                | Location::NotWritable,
+                | Location::NotWritable(_),
                 _,
             ) => None,
         };
@@ -173,16 +173,35 @@ impl AppUpdates {
         relaunch
     }
 
-    /// Puts the staged bundle or AppImage in place of the installed `bundle`, logging how it went.
-    fn swap_in(&self, staged: &Staged, bundle: &Path) {
-        // Set aside under its own extension: `.app` for a bundle, `.AppImage` for an AppImage.
-        let extension = bundle
-            .extension()
-            .map(|extension| format!(".{}", extension.to_string_lossy()))
-            .unwrap_or_default();
-        let old = bundle.with_file_name(format!("{OLD}{}{extension}", self.current));
+    /// Puts the staged bundle or AppImage, or its `Contents`, in place of the installed one,
+    /// logging how it went.
+    fn swap_in(&self, staged: &Staged, install: &Install) {
+        let bundle = &install.unit;
+        let swapped = match &install.swap {
+            Swap::Whole => {
+                // Set aside under its own extension: `.app` for a bundle, `.AppImage` for an
+                // AppImage.
+                let extension = bundle
+                    .extension()
+                    .map(|extension| format!(".{}", extension.to_string_lossy()))
+                    .unwrap_or_default();
+                let old = bundle.with_file_name(format!("{OLD}{}{extension}", self.current));
+                swap(&staged.bundle, bundle, &old)
+            }
+            // Renaming `Contents` into the bundle also updates the bundle's modification time,
+            // which tells Launch Services to read the new `Info.plist`.
+            Swap::Contents { staging } => {
+                let old = staging.join(format!("{OLD}{}.Contents", self.current));
+                swap(
+                    &staged.bundle.join("Contents"),
+                    &bundle.join("Contents"),
+                    &old,
+                )
+                .inspect(|()| stage::remove(&staged.bundle))
+            }
+        };
         let version = staged.offer.version;
-        match swap(&staged.bundle, bundle, &old) {
+        match swapped {
             Ok(()) => {
                 self.log
                     .event(Level::Info, Area::AppUpdate, "update installed")
