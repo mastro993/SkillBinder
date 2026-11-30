@@ -40,14 +40,22 @@ impl Git {
     /// Fetches the commit `source` follows into the cache `cache`, creating the cache first.
     /// Blobs are fetched later, only for the folders that are checked out.
     ///
-    /// A cache has one user at a time and no Git process outlives its command, so a Git lock in
-    /// it was left by a process killed while working there; the cache is discarded, logged to
-    /// `log`, and cloned again.
-    pub fn fetch_source(&self, cache: &Path, source: &SkillSource, log: &Logger) -> AppResult<()> {
+    /// A cache has one user at a time and, on Unix, no Git process outlives its command, so a Git
+    /// lock in it was left by a process killed while working there; the cache is discarded,
+    /// logged to `log` under the caller's `area`, and cloned again. On Windows, a stopped fetch's
+    /// maintenance can outlive it and hold the cache open, so removing it fails until that
+    /// maintenance ends.
+    pub fn fetch_source(
+        &self,
+        cache: &Path,
+        source: &SkillSource,
+        log: &Logger,
+        area: Area,
+    ) -> AppResult<()> {
         validate(source)?;
         let locks = stale_locks(cache);
         if !locks.is_empty() {
-            log.event(Level::Warn, Area::Update, "source cache discarded")
+            log.event(Level::Warn, area, "source cache discarded")
                 .path(cache)
                 .field("locks", locks.join(","));
         }

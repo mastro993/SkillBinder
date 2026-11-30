@@ -105,7 +105,8 @@ impl Listing {
             reference: None,
             path: String::new(),
         };
-        self.git.fetch_source(&self.cache, &source, &self.log)?;
+        self.git
+            .fetch_source(&self.cache, &source, &self.log, Area::Explore)?;
         let Some(root) = self.git.source_tree(&self.cache, "")? else {
             return Ok(Vec::new());
         };
