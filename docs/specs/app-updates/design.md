@@ -84,11 +84,11 @@ A manifest without the running target's asset is treated as up to date.
 
 | Platform | Update file | Unit replaced | Can't install when |
 |---|---|---|---|
-| macOS | disk image | the `SkillBinder.app` that holds `current_exe`, by rename | the bundle is not directly in `/Applications` or `~/Applications` (OutsideApplications), whether in Downloads, on the Desktop, translocated, or on the mounted disk image; Move to Applications fixes it. Or that Applications folder can't be written (NotWritable). |
+| macOS | disk image | the `SkillBinder.app` that holds `current_exe`, by rename; or only its `Contents`, staged in `<data>/app-update/`, when the bundle can be written but its folder can't | the bundle is not directly in `/Applications` or `~/Applications` (OutsideApplications), whether in Downloads, on the Desktop, translocated, or on the mounted disk image; Move to Applications fixes it. Or neither that Applications folder nor the bundle can be written, or `<data>/app-update/` is on another volume (NotWritable). |
 | Windows | setup program | everything, by the installer at quit | no Inno `unins000.exe` beside `current_exe` (NotInstalled). This needs no registry access, so no new crate and no `reg.exe` subprocess. |
 | Linux | AppImage | the file at `$APPIMAGE`, by rename | `$APPIMAGE` is unset (NotInstalled) or its folder can't be written (NotWritable) |
 
-Writability is proven by creating the staging sibling, never assumed from permission bits.
+Writability is proven by creating a probe file, in the folder or in the bundle, never assumed from permission bits. Each launch logs the location class, the swap, and the path.
 
 ## Technical decisions
 
@@ -109,7 +109,7 @@ Writability is proven by creating the staging sibling, never assumed from permis
 
 - **Key loss** stops every future update: losing the minisign key strands every user on their version. Back the key up outside GitHub. Rotation needs one release signed with the old key that carries the new public key.
 - **A compromised CI** can sign anything. The key sits in the same place as the notarization secrets, so this adds no new trust root.
-- **macOS 26 App Management**: replacing another app's bundle can need the App Management permission, but replacing one's own bundle in a folder the user owns does not. Verify on a non-admin account in slice S3 (AC3.6). If it is blocked, that location becomes NotWritable.
+- **macOS 26 App Management**: replacing another app's bundle can need the App Management permission, but replacing one's own bundle, or its `Contents`, signed by the same team does not. Verify on a non-admin account in slice S3 (AC3.6). If it is blocked, that location becomes NotWritable.
 - **A newer build's database migrations** make D4's no-downgrade permanent: a user who wants an older version reinstalls it by hand and may lose machine-local data.
 - **A Pages outage** pauses updates and the catalog together.
 - **Windows SmartScreen** warns at the first install of the unsigned setup program. A setup program the app downloads itself carries no Mark of the Web, so silent updates run without a prompt.

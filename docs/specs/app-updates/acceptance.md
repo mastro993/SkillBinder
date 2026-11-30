@@ -32,7 +32,7 @@ Settings › Updates shows Version, Channel, and Status. Checks run at launch, h
 The disk image opens on the drag-to-Applications window, and the app asks to move itself into Applications. It needs no update code and helps every new user. Depends on nothing; it follows S1 so the move also unlocks updates. Updates `docs/release.md` and the setup feature docs.
 
 - **AC2.1 [packaged]** Opening the disk image shows SkillBinder, the arrow background, and the Applications shortcut, laid out by `dmgbuild` on CI (20).
-- **AC2.2 [domain]** `location` reports OutsideApplications for Downloads, the Desktop, a translocated path, and the disk image; NotWritable for a read-only Applications folder; and the install unit inside `/Applications` and `~/Applications` (13, 21).
+- **AC2.2 [domain]** `location` reports OutsideApplications for Downloads, the Desktop, a translocated path, and the disk image; NotWritable for a read-only bundle in a read-only Applications folder; a `Contents` swap for a writable bundle in one; and the install unit inside `/Applications` and `~/Applications` (13, 21).
 - **AC2.3 [domain]** `relocate` copies a fixture bundle into a fixture Applications folder. It falls back to the user folder when the first can't be written, replaces an older copy, and refuses to replace a newer one (21).
 - **AC2.4 [native]** Outside Applications the dialog shows before onboarding with its copy. Not now continues and the dialog returns at relaunch (21).
 - **AC2.5 [packaged]** Launched from the mounted image: Move copies to `/Applications`, ejects the image, and relaunches with no Gatekeeper prompt. Launched from Downloads: the original goes to the Trash (21).
@@ -46,7 +46,7 @@ Background download, verification, staging, the ready notice, Restart, install a
 - **AC3.3 [domain]** A newer manifest while one is ready replaces the staged payload (8). Switching to Stable discards a ready beta newer than the latest stable (17).
 - **AC3.4 [native]** The ready notice shows the version. Restart is disabled with its tooltip while Sync runs. Dismiss hides it until relaunch (9, 10, 11).
 - **AC3.5 [packaged]** From an older notarized build in `/Applications`, the newer build downloads, the notice appears, and Restart relaunches into it with no Gatekeeper prompt. "Updated to SkillBinder <v>" shows once (10, 14).
-- **AC3.6 [packaged]** The same with Dismiss, then Quit: the next launch is the new version (12). Run on a non-admin account in `~/Applications` too, to confirm macOS 26's App Management permission does not block it.
+- **AC3.6 [packaged]** The same with Dismiss, then Quit: the next launch is the new version (12). Run on a non-admin account in `~/Applications` too, and in a `/Applications` it can't write holding a bundle it owns, which swaps `Contents` and writes nothing in `/Applications`, to confirm macOS 26's App Management permission does not block either.
 - **AC3.7 [packaged]** A bundle re-signed with another team is refused before staging (6). After Not now, the download-only notice says to move SkillBinder to Applications (13).
 
 ### S4 Windows installer and updates
