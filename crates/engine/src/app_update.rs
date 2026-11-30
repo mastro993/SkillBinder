@@ -26,8 +26,8 @@ use crate::{catalog::CatalogSource, logging::Logger, storage};
 pub(crate) use check::Ended;
 use check::Known;
 pub use location::AppPlacement;
-use location::Location;
 pub(crate) use location::bundle_of;
+use location::{Install, Location, Swap};
 use manifest::Offer;
 pub use relocate::Relaunch;
 use skillbinder_proto::{
@@ -142,7 +142,8 @@ pub(crate) struct AppUpdates {
 impl AppUpdates {
     /// Off without a source; otherwise idle on the build's channel with automatic checks on,
     /// until [`crate::worker::State::restore_app_updates`] reads the saved settings. Finds where
-    /// the app sits, and logs it. Downloads go to `<data>/updates`.
+    /// the app sits, and logs it. Downloads go to `<data>/updates`. What an earlier launch staged
+    /// for a `Contents` swap is removed when this one won't swap `Contents`.
     pub(crate) fn new(
         source: Option<UpdateSource>,
         current: AppVersion,
@@ -151,8 +152,18 @@ impl AppUpdates {
         log: Logger,
     ) -> Self {
         let downloads = data.join("updates");
-        let location = location::locate(&placement, &downloads, &data.join(CONTENTS_STAGING));
+        let contents = data.join(CONTENTS_STAGING);
+        let location = location::locate(&placement, &downloads, &contents);
         location.log(&log);
+        if !matches!(
+            location,
+            Location::Installed(Install {
+                swap: Swap::Contents { .. },
+                ..
+            })
+        ) {
+            stage::remove(&contents);
+        }
         let shared = Shared {
             channel: Channel::of(&current),
             auto_check: true,

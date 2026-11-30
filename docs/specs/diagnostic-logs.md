@@ -56,7 +56,7 @@ These are the owner's decisions from the 2026-11-25 design session. Ids are stab
 
 ### Sessions
 
-10. Each launch's first line is `INFO session started version=<v> channel=<stable|beta> os=<name-version> arch=<arch> pid=<n> data=<dir>`. When a filter is set, the next line is `INFO session log filter=<value>`. Git detection writes `INFO session git found version=<v> path=<p>` or `WARN session git missing`. `INFO app-update located location=<class> path=<p>` says where the app sits (ADR 0018).
+10. Each launch's first line is `INFO session started version=<v> channel=<stable|beta> os=<name-version> arch=<arch> pid=<n> data=<dir>`. When a filter is set, the next line is `INFO session log filter=<value>`. Git detection writes `INFO session git found version=<v> path=<p>` or `WARN session git missing`. `INFO app-update located location=<class> [swap=<whole|contents>] [path=<p>]` says where the app sits (ADR 0018).
 11. A clean quit writes `INFO session stopped took=<uptime>` after the engine drains. A session with no stopped line ended abruptly.
 
 ### Errors and the diagnostic id

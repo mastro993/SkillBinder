@@ -170,3 +170,24 @@ async fn a_read_only_bundle_in_a_read_only_applications_folder_is_download_only(
     let located = format!("located location=not_writable path={}", bundle.display());
     assert!(log.contains(&located), "{log}");
 }
+
+#[tokio::test]
+async fn an_update_staged_for_the_contents_goes_once_the_folder_is_writable() {
+    let fixture = Fixture::installed("0.1.0");
+    let applications = ReadOnly::new(&fixture.applications());
+    if applications.is_none() {
+        return;
+    }
+    fixture.publish("stable", "0.2.0");
+    let engine = fixture.open();
+    engine.check_app_update(false).await.unwrap();
+    assert_eq!(state(&engine), ready("0.2.0"));
+    engine.shutdown().await.unwrap();
+    drop(engine);
+
+    // The user is made an administrator: the bundle swaps as a whole from now on.
+    drop(applications);
+    let engine = fixture.open();
+    assert_eq!(state(&engine), UP_TO_DATE);
+    assert!(!staging(&fixture).exists(), "nothing is left behind");
+}
