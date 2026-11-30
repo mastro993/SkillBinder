@@ -1,9 +1,10 @@
 //! App updates (ADR 0017, ADR 0018): reads the channel's signed manifest from the catalog's site
 //! on a thread of its own, never the worker. Where the app can replace itself, a newer version is
 //! downloaded, verified, and staged beside it, or in application data when only the macOS bundle
-//! itself can be written, and installs at quit; elsewhere it is offered as download-only. A build without the release stamp never checks. The channel, the
-//! automatic-check switch, the last check, and the staged version are device settings; this
-//! module holds them in memory for snapshots. It also finds where the app sits, and on macOS
+//! itself can be written, and installs at quit; elsewhere it is offered as download-only. A
+//! build without the release stamp never checks. The channel, the automatic-check switch, the
+//! last check, and the staged version are device settings; this module holds them in memory for
+//! snapshots. It also finds where the app sits, and on macOS
 //! moves it into Applications (ADR 0019). On Windows the update is the setup program, run
 //! silently at quit. On Linux it is the AppImage, and the app offers once to add itself to the
 //! applications menu.
