@@ -116,6 +116,7 @@ impl NativeView {
             [toolbar.into_any_element()],
             content,
             "explore-scrollbar",
+            window,
             cx,
         )
     }

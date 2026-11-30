@@ -2,8 +2,6 @@
 
 use crate::tokens::space;
 
-/// Width of the page's one column, from the sync prototype. No scale token is near it.
-pub const COLUMN: f32 = 720.0;
 /// Width of Not connected's setup column, from the sync prototype.
 pub const SETUP_COLUMN: f32 = 460.0;
 /// The status card's tinted glyph tile: the prototype's 36 points.

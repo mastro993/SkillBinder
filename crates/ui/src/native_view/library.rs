@@ -11,7 +11,7 @@ use gpui_kit::{
     prelude::FluentBuilder, px,
 };
 use skillbinder_design::library::{GRID_GAP, GRID_MIN, NARROW_LIST, NARROW_TILE};
-use skillbinder_design::page::{GAP, GUTTER};
+use skillbinder_design::page::GAP;
 use skillbinder_design::{Notice, NoticeSize};
 use skillbinder_proto::{LibrarySnapshot, LibraryView, PresetId, Skill};
 
@@ -50,7 +50,7 @@ impl NativeView {
             .gap(px(GAP))
             .children(notes)
             .child(results);
-        self.toolbar_page([toolbar], content, "library-scrollbar", cx)
+        self.toolbar_page([toolbar], content, "library-scrollbar", window, cx)
     }
 
     /// A notice under the header while the active preset holds no skills.
@@ -124,16 +124,6 @@ impl NativeView {
         } else {
             self.skill_list(&items, narrow, reveal, cx)
         }
-    }
-
-    /// The list's width: the page column beside the sidebar, less the gutter on each side.
-    pub(super) fn content_width(&self, window: &Window) -> f32 {
-        let sidebar = if self.sidebar_collapsed {
-            0.
-        } else {
-            self.sidebar_width
-        };
-        f32::from(window.viewport_size().width) - sidebar - 2. * GUTTER
     }
 }
 

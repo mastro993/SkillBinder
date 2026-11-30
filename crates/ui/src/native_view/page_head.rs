@@ -15,7 +15,7 @@ use gpui_kit::{
     AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
     px,
 };
-use skillbinder_design::page::{GAP, GUTTER};
+use skillbinder_design::page::GAP;
 use skillbinder_design::tokens::{space, text};
 use skillbinder_design::{EmptyState, IconSize, SearchField, Text};
 use skillbinder_proto::Skill;
@@ -84,9 +84,9 @@ impl NativeView {
             .into_any_element()
     }
 
-    /// A scoped page's column, inside the page's gutter.
+    /// A scoped page's column.
     pub(super) fn scoped_page(&self) -> Div {
-        v_flex().w_full().p(px(GUTTER)).gap(px(GAP))
+        v_flex().w_full().gap(px(GAP))
     }
 
     /// `page` with the search, ending with the `found` skills' tools, then the one card `list`

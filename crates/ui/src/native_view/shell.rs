@@ -12,7 +12,7 @@ use gpui_kit::{
     AnyElement, Context, Div, DragMoveEvent, InteractiveElement, IntoElement, MouseButton,
     ParentElement, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
-use skillbinder_design::page::GUTTER;
+use skillbinder_design::page::{COLUMN, GUTTER};
 use skillbinder_design::tokens::space;
 use skillbinder_design::{Button, HEADER_HEIGHT, IconSize, ScrollFades};
 use skillbinder_proto::{AppError, Preferences};
@@ -206,8 +206,8 @@ impl NativeView {
     }
 
     /// The page under the page header: Library and Explore frame themselves, each with a fixed
-    /// toolbar over its own scrolling content; every other page scrolls whole, a scoped page in
-    /// its own column and the rest inside the page's gutter.
+    /// toolbar over its own scrolling content; every other page scrolls whole inside the page's
+    /// gutter, centered and at most [`COLUMN`] wide.
     fn render_content(&self, page: AnyElement, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if matches!(self.route, Route::Library | Route::Explore) {
             return vec![
@@ -226,8 +226,8 @@ impl NativeView {
                 .size_full()
                 .overflow_y_scroll()
                 .track_scroll(&self.content_scroll.handle)
-                .when(!self.route.is_scoped(), |page| page.p(px(GUTTER)))
-                .child(page)
+                .p(px(GUTTER))
+                .child(div().w_full().max_w(px(COLUMN)).mx_auto().child(page))
                 .into_any_element(),
             ScrollFades::new(&self.content_scroll.handle, cx.theme().background).into_any_element(),
             self.content_scroll
