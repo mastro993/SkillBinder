@@ -1,8 +1,8 @@
-//! A skill list's toolbar: the search field, growing into the free width, then what the page
-//! offers. On Library: the All, Active, and Inactive segments with their counts and the Updates
+//! A skill list's toolbar: the search field, sharing the free width with a flexible gap, then
+//! what the page offers. On Library: the All, Active, and Inactive segments with their counts and the Updates
 //! chip, a flexible gap, and the List and Grid segments. The segments are Kit's segmented tab
 //! bars. The filters last the session, like the folder tab, and combine with it and the search.
-//! On a place page: the found skills' tools.
+//! On a place page: the gap, then the found skills' tools.
 
 use super::super::NativeView;
 use super::super::snapshot_query::{ActiveFilter, FilterCounts, ListCounts, ListModel};
@@ -62,9 +62,9 @@ impl NativeView {
                 .child(self.library_filters(counts, window, cx))
                 .child(div().flex_1())
                 .child(self.view_segments(cx)),
-            ListCounts::Place(_) => {
-                toolbar.children(profile.here().and_then(|here| self.found_tools(here, cx)))
-            }
+            ListCounts::Place(_) => toolbar
+                .child(div().flex_1())
+                .children(profile.here().and_then(|here| self.found_tools(here, cx))),
         }
         .into_any_element()
     }
