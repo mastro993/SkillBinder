@@ -21,7 +21,6 @@ pub(super) use restore::Restoring;
 use super::{Effect, NativeView};
 use gpui_kit::component::v_flex;
 use gpui_kit::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, px};
-use skillbinder_design::sync::COLUMN;
 use skillbinder_design::tokens::space;
 use skillbinder_proto::*;
 
@@ -78,8 +77,6 @@ impl NativeView {
             .collect();
         v_flex()
             .id("sync-page")
-            .w_full()
-            .max_w(px(COLUMN))
             .gap(px(space::MD))
             .children(self.sync_status(cx))
             .child(status::facts(&remote, &self.snapshot.sync.device, cx))

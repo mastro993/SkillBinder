@@ -8,3 +8,6 @@ use crate::tokens::space;
 pub const GUTTER: f32 = space::XL;
 /// Space between a page's blocks, such as Library's toolbar and its list.
 pub const GAP: f32 = space::LG;
+/// Widest every page's content grows, centered in a wider page column; Library's and Explore's
+/// grids keep up to five columns in it.
+pub const COLUMN: f32 = 960.0;
