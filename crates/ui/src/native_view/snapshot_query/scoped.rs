@@ -28,6 +28,16 @@ pub(in crate::native_view) fn agent_skills<'a>(
     })
 }
 
+/// The library skills the page of your agents `ids` lists: those the `active` preset holds for
+/// any of them, by name, and none without one. The sidebar counts the same list.
+pub(in crate::native_view) fn page_skills<'a>(
+    snapshot: &'a AppSnapshot,
+    active: Option<&PresetId>,
+    ids: &[String],
+) -> Vec<&'a Skill> {
+    active.map_or_else(Vec::new, |preset| agent_skills(snapshot, preset, ids))
+}
+
 /// The library skills in `folder`, or all of them, that `search`, lowercase, matches, by name.
 pub(in crate::native_view) fn searched<'a>(
     snapshot: &'a AppSnapshot,

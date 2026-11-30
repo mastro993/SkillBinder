@@ -364,6 +364,67 @@ impl Fixture {
     }
 }
 
+/// The development world's places in small, for the skill list. Your agents are Codex, reading
+/// the universal `~/.agents/skills`, Claude Code, and Cursor. atlas-web uses Claude Code's
+/// directory, holds `release-notes`, and finds `component-patterns` and the ignored
+/// `legacy-lint`; orbit-api uses the universal directory and finds `db-migrations`; docs-site uses
+/// no agent and holds nothing. The Default preset holds `commit-messages`, `release-notes`, and
+/// `sql-review` for Claude Code, `sql-review` for Cursor too, and `api-design` for Codex; the
+/// Frontend preset holds `ui-copy-tone` for Cursor, so it is on nowhere. Claude Code's directory
+/// finds `broken-frontmatter`. `api-design` has an update, and the Web folder files
+/// `release-notes` and `ui-copy-tone`.
+pub(crate) fn places() -> Fixture {
+    let claude: &[&str] = &["claude-code"];
+    Fixture::new()
+        .agent("codex", "Codex", ".agents/skills", ".agents/skills", true)
+        .agent(
+            "claude-code",
+            "Claude Code",
+            ".claude/skills",
+            ".claude/skills",
+            true,
+        )
+        .agent("cursor", "Cursor", ".cursor/skills", ".cursor/skills", true)
+        .preset("frontend", "Frontend")
+        .folder("web", "Web")
+        .workspace("atlas-web", &[".claude/skills"])
+        .workspace("orbit-api", &[".agents/skills"])
+        .workspace("docs-site", &[])
+        .skill("api-design", "Designs HTTP APIs.", None)
+        .skill("commit-messages", "Writes commit messages.", None)
+        .skill("release-notes", "Drafts release notes.", Some("web"))
+        .skill("sql-review", "Reviews SQL migrations.", None)
+        .skill("ui-copy-tone", "Rewrites interface copy.", Some("web"))
+        .hold("api-design", "default", agents(&["codex"]))
+        .hold("commit-messages", "default", agents(claude))
+        .hold("release-notes", "default", agents(claude))
+        .hold("sql-review", "default", agents(&["claude-code", "cursor"]))
+        .hold("ui-copy-tone", "frontend", agents(&["cursor"]))
+        .ws_hold("atlas-web", "release-notes", WorkspaceTargets::AllAgents)
+        .update("api-design", UpdateCheck::Available)
+        .found(
+            "component-patterns",
+            "Describes React components.",
+            &[At::Workspace("atlas-web", ".claude/skills")],
+        )
+        .found(
+            "legacy-lint",
+            "Old lint rules.",
+            &[At::Workspace("atlas-web", ".claude/skills")],
+        )
+        .ignore("legacy-lint")
+        .found(
+            "db-migrations",
+            "Guides schema changes.",
+            &[At::Workspace("orbit-api", ".agents/skills")],
+        )
+        .found(
+            "broken-frontmatter",
+            "",
+            &[At::Global(".claude/skills", claude)],
+        )
+}
+
 /// Where a fixture's found skill sits.
 #[derive(Clone, Copy)]
 pub(crate) enum At<'a> {

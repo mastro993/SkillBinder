@@ -8,7 +8,7 @@ use super::agent_page::AgentPageRow;
 use super::library_copies::Placement;
 use super::library_drift::drift_glyph;
 use super::library_places::Spot;
-use super::library_reveal::Reveal;
+
 use super::library_validation::validation_glyph;
 use super::sidebar_row::{activate, with_menu};
 use super::snapshot_query::SkillPlaces;
@@ -86,28 +86,6 @@ impl SkillItem<'_> {
 }
 
 impl NativeView {
-    /// The list's card: one flat surface holding every row, divided by inset hairlines. A
-    /// `narrow` list has no room for a workspace's name, so one chip counts the workspaces.
-    pub(super) fn skill_list(
-        &self,
-        items: &[SkillItem<'_>],
-        narrow: bool,
-        reveal: Option<Reveal>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let last = items.len().saturating_sub(1);
-        Surface::new(Level::Flat)
-            .apply(v_flex(), cx.theme())
-            .children(
-                items
-                    .iter()
-                    .enumerate()
-                    .map(|(index, item)| self.skill_row(item, index, index == last, narrow, cx)),
-            )
-            .when_some(reveal, |list, reveal| list.on_children_prepainted(reveal))
-            .into_any_element()
-    }
-
     /// A row of the list card: name and one description line, with its end at the trailing
     /// edge.
     pub(super) fn skill_row(
