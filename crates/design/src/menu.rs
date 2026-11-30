@@ -12,11 +12,13 @@ mod input;
 mod levels;
 mod render;
 mod style;
+mod trigger;
 
 pub use style::{
     DISABLED_OPACITY, HIGHLIGHT_INK, MIN_WIDTH, PADDING, RADIUS, SEPARATOR_MARGIN, SUBMENU_OVERLAP,
     TRAILING_SIZE, WINDOW_MARGIN, highlight, row, separator,
 };
+pub(crate) use trigger::{Items, MenuEdge, menu_button};
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -24,8 +26,8 @@ use std::time::Duration;
 
 use gpui_kit::base::POPUP_PRIORITY;
 use gpui_kit::{
-    AnyElement, App, AppContext, Bounds, Context, DismissEvent, Entity, EventEmitter, FocusHandle,
-    IntoElement, Pixels, Point, SharedString, Subscription, Task, Window, deferred,
+    Anchor, AnyElement, App, AppContext, Bounds, Context, DismissEvent, Entity, EventEmitter,
+    FocusHandle, IntoElement, Pixels, Point, SharedString, Subscription, Task, Window, deferred,
 };
 
 /// How long a submenu stays open once the pointer moves onto another row, so a diagonal move
@@ -198,8 +200,11 @@ fn step(items: &[MenuItem], from: Option<usize>, down: bool) -> Option<usize> {
 /// A menu, the submenu or panel open beside it, and the panel a submenu row opens.
 pub(crate) struct Menu {
     items: Vec<MenuItem>,
-    /// Where the menu's top-left corner was asked to be, in window coordinates.
+    /// Where the menu's `corner` was asked to be, in window coordinates.
     position: Point<Pixels>,
+    /// The menu's corner at `position`: its top-left, or its top-right for a menu lined up with
+    /// the trailing edge of what opened it.
+    corner: Anchor,
     focus: FocusHandle,
     /// Where focus returns when the menu closes.
     restore: FocusHandle,
@@ -268,6 +273,7 @@ impl Menu {
             row_bounds: Rc::new(RefCell::new(vec![Bounds::default(); items.len()])),
             items,
             position,
+            corner: Anchor::TopLeft,
             focus,
             restore: window.focused(cx).unwrap_or_else(|| fallback.clone()),
             fallback,
@@ -383,6 +389,12 @@ impl OpenMenu {
             menu,
             _dismiss: dismiss,
         }
+    }
+
+    /// Puts the menu's `corner`, instead of its top-left, at the position it was opened at.
+    pub(crate) fn corner(self, corner: Anchor, cx: &mut App) -> Self {
+        self.menu.update(cx, |menu, _| menu.corner = corner);
+        self
     }
 
     /// Closes the menu and hands focus back, as choosing a row does.

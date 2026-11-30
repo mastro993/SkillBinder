@@ -10,7 +10,7 @@ use crate::{icon, icon_color, tooltip};
 use gpui_kit::base::{Align, Placement, Positioner, TestSupportExt};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{
-    Anchor, Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, InteractiveElement,
+    Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, InteractiveElement,
     IntoElement, ParentElement, Pixels, Render, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Toggled, Window, canvas, div, point,
     prelude::FluentBuilder, px, size,
@@ -56,7 +56,7 @@ impl Render for Menu {
             .occlude()
             .on_any_mouse_down(cx.listener(|menu, _, window, cx| menu.close(window, cx)))
             .child(
-                Positioner::corner(Anchor::TopLeft, self.position)
+                Positioner::corner(self.corner, self.position)
                     .margin(px(WINDOW_MARGIN))
                     .occlude()
                     .child(menu),

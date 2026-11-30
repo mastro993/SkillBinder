@@ -157,6 +157,11 @@ impl Button {
         self.map_base(|base| base.on_click(handler))
     }
 
+    /// Its variant and size, which a split button's menu half takes too.
+    pub(crate) fn kind(&self) -> (ButtonVariant, ButtonSize) {
+        (self.variant, self.size)
+    }
+
     /// Kit's button, styled, for a Kit slot that takes one, such as a notification's action.
     pub fn into_kit(self) -> KitButton {
         let (size, level) = match self.size {

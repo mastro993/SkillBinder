@@ -12,9 +12,7 @@ pub(super) use entries::grid_columns;
 use super::NativeView;
 use super::library_copies::AgentRow;
 use super::skill_picker::Place;
-use super::snapshot_query::{
-    Blank, Here, LibraryFilter, ListQuery, PlaceFilter, Places, skill_list,
-};
+use super::snapshot_query::{Blank, LibraryFilter, ListQuery, PlaceFilter, Places, skill_list};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, px,
@@ -65,15 +63,6 @@ impl ListProfile<'_> {
             Self::Library { .. } | Self::Agents { .. } => None,
         }
     }
-
-    /// Where a place page's found skills are; Library lists none.
-    pub(crate) fn here(&self) -> Option<Here<'_>> {
-        match self {
-            Self::Library { .. } => None,
-            Self::Workspace(workspace) => Some(Here::Workspace(&workspace.id)),
-            Self::Agents { ids, .. } => Some(Here::Agents(ids)),
-        }
-    }
 }
 
 impl NativeView {
@@ -118,7 +107,7 @@ impl NativeView {
                 (false, self.empty_agent(place, row, cx))
             }
         };
-        let toolbar = toolbar.then(|| self.list_toolbar(profile, &model, window, cx));
+        let toolbar = toolbar.then(|| self.list_toolbar(&model, window, cx));
         self.toolbar_page(
             toolbar,
             content.child(body),
