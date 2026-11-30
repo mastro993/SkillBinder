@@ -73,7 +73,8 @@ impl State {
 
 /// Who uses a source cache. Checks and updates keep separate caches, so a slow check never holds
 /// up an update on the worker; each has one user at a time. Previews share one cache per
-/// repository, taking its lock in turn.
+/// repository, taking its lock in turn. One user at a time is what lets fetching discard a cache
+/// that holds a Git lock as stale, so sharing a cache at once needs a guard first.
 #[derive(Clone, Copy)]
 pub(crate) enum CacheUser {
     Check,

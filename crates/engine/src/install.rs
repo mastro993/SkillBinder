@@ -124,7 +124,8 @@ impl Fetch {
         if self.shutdown.cancelled() {
             return Err(Failed::Cancelled);
         }
-        self.git.fetch_source(&self.cache, &self.source)?;
+        self.git
+            .fetch_source(&self.cache, &self.source, &self.log, Area::Install)?;
         let into = self.staging.join("source");
         let fetched = sources::checkout(&self.git, &self.cache, &self.source, &into, &self.slug)?
             .ok_or(InstallFailure::NotFound)?;

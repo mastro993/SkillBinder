@@ -2,7 +2,10 @@
 //! one of its folders. The cache is application data, never the library.
 
 use super::{Git, failure, process, validation};
-use crate::storage;
+use crate::{
+    logging::{Area, Level, Logger},
+    storage,
+};
 use skillbinder_proto::{AppError, AppResult, ErrorCategory, SkillSource};
 use std::{fs, path::Path, time::Duration};
 
@@ -10,6 +13,15 @@ use std::{fs, path::Path, time::Duration};
 const SOURCE_REF: &str = "refs/skillbinder/source";
 /// Fetches and lazy blob reads cross the network.
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
+/// The maintenance Git runs after a fetch stays in the command's process group instead of
+/// detaching, so it ends, or is stopped, with the command, and never holds a lock in the cache
+/// once the command is done.
+const ATTACHED_MAINTENANCE: [&str; 4] = [
+    "-c",
+    "maintenance.autoDetach=false",
+    "-c",
+    "gc.autoDetach=false",
+];
 
 /// One file or folder of a fetched tree, as `git ls-tree` lists it.
 #[derive(Clone, Debug)]
@@ -27,10 +39,33 @@ pub struct TreeEntry {
 impl Git {
     /// Fetches the commit `source` follows into the cache `cache`, creating the cache first.
     /// Blobs are fetched later, only for the folders that are checked out.
-    pub fn fetch_source(&self, cache: &Path, source: &SkillSource) -> AppResult<()> {
+    ///
+    /// A cache has one user at a time and, on Unix, no Git process outlives its command, so a Git
+    /// lock in it was left by a process killed while working there; the cache is discarded,
+    /// logged to `log` under the caller's `area`, and cloned again. On Windows, a stopped fetch's
+    /// maintenance can outlive it and hold the cache open, so removing it fails until that
+    /// maintenance ends.
+    pub fn fetch_source(
+        &self,
+        cache: &Path,
+        source: &SkillSource,
+        log: &Logger,
+        area: Area,
+    ) -> AppResult<()> {
         validate(source)?;
-        if !cache.join("HEAD").is_file() {
-            let _ = fs::remove_dir_all(cache);
+        let locks = stale_locks(cache);
+        if !locks.is_empty() {
+            log.event(Level::Warn, area, "source cache discarded")
+                .path(cache)
+                .field("locks", locks.join(","));
+        }
+        if !locks.is_empty() || !cache.join("HEAD").is_file() {
+            match fs::remove_dir_all(cache) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(storage::error_at("removing the source cache", cache)(error));
+                }
+                _ => {}
+            }
             let parent = cache.parent().ok_or_else(AppError::storage)?;
             fs::create_dir_all(parent).map_err(storage::error_at("creating", parent))?;
             let path = cache.to_str().ok_or_else(AppError::storage)?;
@@ -192,7 +227,7 @@ impl Git {
         let output = process::run(
             &self.program,
             repo,
-            args,
+            &[ATTACHED_MAINTENANCE.as_slice(), args].concat(),
             NETWORK_TIMEOUT,
             Some(&self.shutdown),
         )
@@ -217,6 +252,32 @@ impl Git {
         }
         Ok(output.stdout)
     }
+}
+
+/// The lock files in the cache `cache`, `/`-separated and sorted: those at its top level, such as
+/// `shallow.lock` and `index.lock`, and those of its refs.
+fn stale_locks(cache: &Path) -> Vec<String> {
+    let refs = cache.join("refs");
+    let (mut locks, mut folders) = (Vec::new(), vec![cache.to_path_buf()]);
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.starts_with(&refs) && path.is_dir() {
+                folders.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "lock")
+                && let Ok(relative) = path.strip_prefix(cache)
+            {
+                locks.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    locks.sort();
+    locks
 }
 
 /// Whether Git's error output says the host could not be reached, rather than refusing access.
