@@ -1,6 +1,7 @@
-//! A skill list's entries: one card of rows, which starts with the nothing-on line while a place
-//! page has nothing on there, or Library's grid of tiles. Library skills draw as Library rows and
-//! tiles ending in the profile's [`RowEnd`], and found skills as found rows.
+//! A skill list's entries in the view chosen for every page: one card of rows, which starts with
+//! the nothing-on line while a place page has nothing on there, or a grid of tiles. Library skills
+//! draw as Library rows and tiles ending in the profile's [`RowEnd`], and found skills as found
+//! rows and tiles.
 
 use super::super::NativeView;
 use super::super::agent_page::agent_page_row;
@@ -24,8 +25,7 @@ use skillbinder_proto::{
 use std::collections::BTreeMap;
 
 impl NativeView {
-    /// `model`'s entries as `profile`'s page lists them: Library in its chosen view, and a place
-    /// page as a list.
+    /// `model`'s entries as `profile`'s page lists them, in the chosen view.
     pub(super) fn list_entries(
         &self,
         profile: &ListProfile<'_>,
@@ -39,10 +39,7 @@ impl NativeView {
             return div().into_any_element();
         };
         let width = self.content_width(window);
-        let grid = match profile {
-            ListProfile::Library { .. } => self.library_view == LibraryView::Grid,
-            ListProfile::Workspace(_) | ListProfile::Agents { .. } => false,
-        };
+        let grid = self.library_view == LibraryView::Grid;
         let columns = grid_columns(width);
         let narrow = if grid {
             tile_width(width, columns) < NARROW_TILE
@@ -58,36 +55,34 @@ impl NativeView {
             tags: grid || width >= NARROW_LIST,
         };
         if grid {
-            self.entries_grid(model, &items, columns, narrow, cx)
+            self.entries_grid(profile, model, &items, columns, narrow, cx)
         } else {
             self.entries_card(profile, model, &items, narrow, cx)
         }
     }
 
-    /// Library's grid of tiles, `columns` wide.
+    /// A grid of tiles, `columns` wide, in the list's order.
     fn entries_grid(
         &self,
+        profile: &ListProfile<'_>,
         model: &ListModel<'_>,
         items: &Items<'_>,
         columns: u16,
         narrow: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let skills: Vec<&Skill> = model
+        let workspace = profile.workspace();
+        let tiles: Vec<AnyElement> = model
             .entries
             .iter()
             .filter_map(|entry| match entry {
-                ListEntry::Library(skill) => Some(*skill),
-                // Only Library shows a grid, and it lists no found skill.
-                ListEntry::Found(_) => None,
+                ListEntry::Library(skill) => items
+                    .item(self, skill)
+                    .map(|item| self.skill_card(&item, narrow, cx)),
+                ListEntry::Found(row) => Some(self.found_tile(workspace, row, cx)),
             })
             .collect();
-        let reveal = self.reveal(skills.iter().map(|skill| Some(&skill.id)), cx);
-        let tiles: Vec<AnyElement> = skills
-            .iter()
-            .filter_map(|skill| items.item(self, skill))
-            .map(|item| self.skill_card(&item, narrow, cx))
-            .collect();
+        let reveal = self.reveal(model.entries.iter().map(ListEntry::skill), cx);
         div()
             .grid()
             .grid_cols(columns)
@@ -110,10 +105,7 @@ impl NativeView {
         let nothing_on = profile.nothing_on().filter(|_| model.nothing_on());
         let first = usize::from(nothing_on.is_some());
         let last = (first + model.entries.len()).saturating_sub(1);
-        let workspace = match profile {
-            ListProfile::Workspace(workspace) => Some(*workspace),
-            ListProfile::Library { .. } | ListProfile::Agents { .. } => None,
-        };
+        let workspace = profile.workspace();
         let rows: Vec<AnyElement> = model
             .entries
             .iter()
@@ -133,10 +125,7 @@ impl NativeView {
         let shown = nothing_on
             .iter()
             .map(|_| None)
-            .chain(model.entries.iter().map(|entry| match entry {
-                ListEntry::Library(skill) => Some(&skill.id),
-                ListEntry::Found(_) => None,
-            }));
+            .chain(model.entries.iter().map(ListEntry::skill));
         let reveal = self.reveal(shown, cx);
         Surface::new(Level::Flat)
             .apply(v_flex(), cx.theme())

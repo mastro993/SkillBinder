@@ -140,6 +140,7 @@ impl NativeView {
             settings: settings::Settings::new(window, cx),
             library_folder: None,
             library_filter: snapshot_query::LibraryFilter::default(),
+            place_filter: snapshot_query::PlaceFilter::default(),
             library_reveal: None,
             place_popover: None,
             folder_edit: None,

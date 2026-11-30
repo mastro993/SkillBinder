@@ -64,7 +64,8 @@ impl NativeView {
             .apply(div().id(format!("workspace-agents-{skill}")))
             .relative()
             .flex()
-            .flex_none()
+            .flex_shrink(1.)
+            .min_w_0()
             .items_center()
             .gap(px(space::SM))
             .h(px(space::CONTROL_SM))
@@ -97,8 +98,9 @@ impl NativeView {
                         .hover_ring(ITEM_GROUP, fill),
                 )
             })
-            .child(label)
-            .child(icon("arrow-down").with_size(IconSize::Xs))
+            // A tile narrower than the label truncates it.
+            .child(div().min_w_0().truncate().child(label))
+            .child(icon("arrow-down").with_size(IconSize::Xs).flex_none())
             // Inert, it still takes the click, so the row behind it does not open the skill.
             .on_click(cx.listener(move |view, _, window, cx| {
                 cx.stop_propagation();

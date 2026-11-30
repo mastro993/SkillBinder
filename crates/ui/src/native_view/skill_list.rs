@@ -12,7 +12,9 @@ pub(super) use entries::grid_columns;
 use super::NativeView;
 use super::library_copies::AgentRow;
 use super::skill_picker::Place;
-use super::snapshot_query::{Blank, Here, LibraryFilter, ListQuery, Places, skill_list};
+use super::snapshot_query::{
+    Blank, Here, LibraryFilter, ListQuery, PlaceFilter, Places, skill_list,
+};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, px,
@@ -56,6 +58,14 @@ impl ListProfile<'_> {
         }
     }
 
+    /// The workspace whose page this is.
+    pub(crate) fn workspace(&self) -> Option<&Workspace> {
+        match self {
+            Self::Workspace(workspace) => Some(workspace),
+            Self::Library { .. } | Self::Agents { .. } => None,
+        }
+    }
+
     /// Where a place page's found skills are; Library lists none.
     pub(crate) fn here(&self) -> Option<Here<'_>> {
         match self {
@@ -81,6 +91,7 @@ impl NativeView {
         let query = ListQuery {
             search: &search,
             library: self.library_filter,
+            place: self.place_filter,
             keep: self.place_popover.as_ref().map(|popover| &popover.skill),
         };
         let model = skill_list(&self.snapshot, &places, profile, active.as_ref(), query);
@@ -132,8 +143,8 @@ impl NativeView {
             .collect()
     }
 
-    /// "No skills match" with Clear filters, which clears the search and, on Library, sets All
-    /// and turns Updates off, keeping the folder tab.
+    /// "No skills match" with Clear filters, which clears the search and sets the page's filters
+    /// to All with Updates off, keeping Library's folder tab.
     fn list_no_match(&self, profile: &ListProfile<'_>, cx: &mut Context<Self>) -> AnyElement {
         let library = match profile {
             ListProfile::Library { .. } => true,
@@ -145,6 +156,8 @@ impl NativeView {
             .on_click(cx.listener(move |view, _, window, cx| {
                 if library {
                     view.library_filter = LibraryFilter::default();
+                } else {
+                    view.place_filter = PlaceFilter::default();
                 }
                 view.search
                     .update(cx, |input, cx| input.set_value("", window, cx));

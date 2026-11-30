@@ -437,7 +437,10 @@ mod skill_list;
 pub(crate) use found_here::{FoundRow, Here, found_here};
 pub(crate) use scoped::workspace_skills;
 pub(super) use scoped::{agent_skills, matching, page_skills, searched};
-pub(crate) use skill_list::{Blank, ListCounts, ListEntry, ListModel, ListQuery, skill_list};
+pub(crate) use skill_list::{
+    Blank, ListCounts, ListEntry, ListModel, ListQuery, PlaceCounts, PlaceFilter, PlaceStatus,
+    skill_list,
+};
 
 #[cfg(test)]
 pub(crate) mod fixture;

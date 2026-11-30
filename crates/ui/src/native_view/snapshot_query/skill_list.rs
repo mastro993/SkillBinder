@@ -5,7 +5,7 @@
 use super::super::skill_list::ListProfile;
 use super::{
     FilterCounts, FoundRow, Here, LibraryFilter, Places, Query, filter_counts, found_here,
-    library_skills, matching, page_skills, workspace_skills,
+    has_update, library_skills, matching, page_skills, workspace_skills,
 };
 use skillbinder_proto::{AppSnapshot, PresetId, Skill, SkillId};
 
@@ -27,11 +27,39 @@ pub(crate) enum ListCounts {
     Place(PlaceCounts),
 }
 
-/// A place page's counts, which follow the search.
+/// A place page's counts, which follow the search. A segment's count applies Updates, and
+/// Updates' count applies the segment, as Library's do.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlaceCounts {
+    pub all: usize,
     /// The library skills on there.
     pub on_here: usize,
+    /// The found skills that are not ignored.
+    pub not_in_library: usize,
+    pub ignored: usize,
+    pub updates: usize,
+}
+
+/// Which entries a place page's segment keeps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PlaceStatus {
+    #[default]
+    All,
+    /// The library skills on there.
+    OnHere,
+    /// The found skills that are not ignored.
+    NotInLibrary,
+    /// The ignored found skills.
+    Ignored,
+}
+
+/// The place pages' filters, which every place page shares and which last the session: All with
+/// Updates off at launch (L5, A6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PlaceFilter {
+    pub status: PlaceStatus,
+    /// Only skills whose source has a newer version.
+    pub updates: bool,
 }
 
 /// Why a list shows no entry.
@@ -83,6 +111,8 @@ pub(crate) struct ListQuery<'a> {
     pub search: &'a str,
     /// Library's filters, which only Library applies.
     pub library: LibraryFilter,
+    /// The place pages' filters, which only they apply.
+    pub place: PlaceFilter,
     /// A skill Library lists even when its filters would leave it out: the one whose popover is
     /// open.
     pub keep: Option<&'a SkillId>,
@@ -111,12 +141,14 @@ pub(crate) fn skill_list<'a>(
             workspace_skills(snapshot, workspace),
             Here::Workspace(&workspace.id),
             query.search,
+            query.place,
         ),
         ListProfile::Agents { ids, .. } => place_list(
             snapshot,
             page_skills(snapshot, active, ids),
             Here::Agents(ids),
             query.search,
+            query.place,
         ),
     }
 }
@@ -141,35 +173,97 @@ fn library_list<'a>(
 }
 
 /// A place page's list: the library skills `held` there and the skills found `here` that the
-/// lowercase `search` keeps, by slug.
+/// lowercase `search` and `filter` keep, by slug.
 fn place_list<'a>(
     snapshot: &'a AppSnapshot,
     held: Vec<&'a Skill>,
     here: Here<'_>,
     search: &str,
+    filter: PlaceFilter,
 ) -> ListModel<'a> {
-    let held = matching(snapshot, held, search);
-    let counts = PlaceCounts {
-        on_here: held.len(),
-    };
     let found = found_here(snapshot, here)
         .into_iter()
         .filter(|row| row.matches(search));
-    let mut entries: Vec<ListEntry<'a>> = held
+    let mut entries: Vec<ListEntry<'a>> = matching(snapshot, held, search)
         .into_iter()
         .map(ListEntry::Library)
         .chain(found.map(ListEntry::Found))
         .collect();
     // Stable, so a library skill stays before a found one of the same slug.
     entries.sort_by_cached_key(ListEntry::order);
+    let counts = PlaceCounts::of(snapshot, &entries, filter);
+    // A page with nothing to list keeps its own empty state, whatever filter carried over to it.
+    let narrowed = !search.is_empty() || (filter.narrows() && !entries.is_empty());
+    entries.retain(|entry| filter.keeps(snapshot, entry));
     ListModel {
         entries,
         counts: ListCounts::Place(counts),
-        narrowed: !search.is_empty(),
+        narrowed,
+    }
+}
+
+impl PlaceCounts {
+    /// How many of `entries` each of a place page's filters keeps, with the other one, `filter`'s
+    /// segment or Updates, applied.
+    fn of(snapshot: &AppSnapshot, entries: &[ListEntry<'_>], filter: PlaceFilter) -> Self {
+        let count = |filter: PlaceFilter| {
+            entries
+                .iter()
+                .filter(|entry| filter.keeps(snapshot, entry))
+                .count()
+        };
+        let segment = |status| PlaceFilter {
+            status,
+            updates: filter.updates,
+        };
+        Self {
+            all: count(segment(PlaceStatus::All)),
+            on_here: count(segment(PlaceStatus::OnHere)),
+            not_in_library: count(segment(PlaceStatus::NotInLibrary)),
+            ignored: count(segment(PlaceStatus::Ignored)),
+            updates: count(PlaceFilter {
+                updates: true,
+                ..filter
+            }),
+        }
+    }
+}
+
+impl PlaceFilter {
+    /// A segment or Updates narrows the list.
+    fn narrows(self) -> bool {
+        self.status != PlaceStatus::All || self.updates
+    }
+
+    /// The segment and Updates keep `entry`. A found skill never has an update.
+    fn keeps(self, snapshot: &AppSnapshot, entry: &ListEntry<'_>) -> bool {
+        let segment = match (self.status, entry) {
+            (PlaceStatus::All, _)
+            | (PlaceStatus::OnHere, ListEntry::Library(_))
+            | (PlaceStatus::NotInLibrary, ListEntry::Found(FoundRow { ignored: false, .. }))
+            | (PlaceStatus::Ignored, ListEntry::Found(FoundRow { ignored: true, .. })) => true,
+            (PlaceStatus::OnHere, ListEntry::Found(_))
+            | (PlaceStatus::NotInLibrary | PlaceStatus::Ignored, ListEntry::Library(_))
+            | (PlaceStatus::NotInLibrary, ListEntry::Found(FoundRow { ignored: true, .. }))
+            | (PlaceStatus::Ignored, ListEntry::Found(FoundRow { ignored: false, .. })) => false,
+        };
+        let update = match entry {
+            ListEntry::Library(skill) => has_update(snapshot, &skill.id),
+            ListEntry::Found(_) => false,
+        };
+        segment && (!self.updates || update)
     }
 }
 
 impl ListEntry<'_> {
+    /// The library skill the entry draws; a found skill is none.
+    pub(crate) fn skill(&self) -> Option<&SkillId> {
+        match self {
+            Self::Library(skill) => Some(&skill.id),
+            Self::Found(_) => None,
+        }
+    }
+
     /// The slug a place page's list sorts by, ignoring case.
     fn order(&self) -> String {
         match self {

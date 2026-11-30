@@ -41,6 +41,7 @@ pub struct MenuItem {
     label: SharedString,
     leading: Option<Leading>,
     checked: Option<bool>,
+    count: Option<usize>,
     disabled: bool,
     danger: bool,
     tooltip: Option<SharedString>,
@@ -76,6 +77,7 @@ impl MenuItem {
             label: label.into(),
             leading: None,
             checked: None,
+            count: None,
             disabled: false,
             danger: false,
             tooltip: None,
@@ -106,6 +108,12 @@ impl MenuItem {
     /// Makes the row a checkbox, showing a check at its trailing edge while `checked`.
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = Some(checked);
+        self
+    }
+
+    /// Ends the label with a muted count, such as how many skills a filter keeps.
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = Some(count);
         self
     }
 

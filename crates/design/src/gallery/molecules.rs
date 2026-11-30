@@ -97,6 +97,18 @@ fn headers() -> Div {
             "gallery-filter",
             [("All", 1234), ("Active", 12), ("Inactive", 0)],
         ))
+        .child(
+            SegmentedFilter::new(
+                "gallery-filter-folded",
+                [
+                    ("All", 9),
+                    ("On here", 3),
+                    ("Not in library", 6),
+                    ("Ignored", 0),
+                ],
+            )
+            .folded(true),
+        )
 }
 
 fn notices() -> Div {

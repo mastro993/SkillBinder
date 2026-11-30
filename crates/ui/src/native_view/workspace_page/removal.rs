@@ -6,7 +6,7 @@ use super::super::NativeView;
 use super::super::library_items::SkillItem;
 use super::WorkspaceRow;
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, prelude::FluentBuilder};
+use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, Styled, prelude::FluentBuilder};
 use skillbinder_design::{Button, DialogFooter, DialogHeader, DialogSize, icon, row_end};
 use skillbinder_proto::{SkillId, WorkspaceId};
 
@@ -24,6 +24,8 @@ impl NativeView {
             .placement
             .map_or(0, |placement| placement.unsettled.len());
         row_end(format!("workspace-row-end-{id}"))
+            .flex_shrink(1.)
+            .min_w_0()
             .when(unsettled > 0, |end| {
                 end.child(self.unsettled_glyph(id, unsettled, cx))
             })
