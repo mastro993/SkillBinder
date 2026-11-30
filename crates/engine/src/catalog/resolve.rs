@@ -140,7 +140,7 @@ impl Resolve {
             reference: None,
             path: String::new(),
         };
-        self.git.fetch_source(&self.cache, &root)?;
+        self.git.fetch_source(&self.cache, &root, &self.log)?;
         let Some(tree) = self.git.source_tree(&self.cache, "")? else {
             return Ok(None);
         };

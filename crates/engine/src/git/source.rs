@@ -2,7 +2,10 @@
 //! one of its folders. The cache is application data, never the library.
 
 use super::{Git, failure, process, validation};
-use crate::storage;
+use crate::{
+    logging::{Area, Level, Logger},
+    storage,
+};
 use skillbinder_proto::{AppError, AppResult, ErrorCategory, SkillSource};
 use std::{fs, path::Path, time::Duration};
 
@@ -27,9 +30,18 @@ pub struct TreeEntry {
 impl Git {
     /// Fetches the commit `source` follows into the cache `cache`, creating the cache first.
     /// Blobs are fetched later, only for the folders that are checked out.
-    pub fn fetch_source(&self, cache: &Path, source: &SkillSource) -> AppResult<()> {
+    ///
+    /// A cache has one user at a time, so a Git lock in it was left by a process killed while
+    /// working there; the cache is discarded, logged to `log`, and cloned again.
+    pub fn fetch_source(&self, cache: &Path, source: &SkillSource, log: &Logger) -> AppResult<()> {
         validate(source)?;
-        if !cache.join("HEAD").is_file() {
+        let locks = stale_locks(cache);
+        if !locks.is_empty() {
+            log.event(Level::Warn, Area::Update, "source cache discarded")
+                .path(cache)
+                .field("locks", locks.join(","));
+        }
+        if !locks.is_empty() || !cache.join("HEAD").is_file() {
             let _ = fs::remove_dir_all(cache);
             let parent = cache.parent().ok_or_else(AppError::storage)?;
             fs::create_dir_all(parent).map_err(storage::error_at("creating", parent))?;
@@ -217,6 +229,32 @@ impl Git {
         }
         Ok(output.stdout)
     }
+}
+
+/// The lock files in the cache `cache`, `/`-separated and sorted: those at its top level, such as
+/// `shallow.lock` and `index.lock`, and those of its refs.
+fn stale_locks(cache: &Path) -> Vec<String> {
+    let refs = cache.join("refs");
+    let (mut locks, mut folders) = (Vec::new(), vec![cache.to_path_buf()]);
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.starts_with(&refs) && path.is_dir() {
+                folders.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "lock")
+                && let Ok(relative) = path.strip_prefix(cache)
+            {
+                locks.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    locks.sort();
+    locks
 }
 
 /// Whether Git's error output says the host could not be reached, rather than refusing access.

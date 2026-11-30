@@ -181,7 +181,7 @@ impl Read {
     /// The folder's files and SKILL.md; `None` when the fetched commit has no such folder or
     /// it has no SKILL.md.
     fn read(&self, source: &SkillSource) -> AppResult<Option<CatalogPreview>> {
-        self.git.fetch_source(&self.cache, source)?;
+        self.git.fetch_source(&self.cache, source, &self.log)?;
         let Some(tree) = self.git.source_tree(&self.cache, &source.path)? else {
             return Ok(None);
         };

@@ -244,7 +244,7 @@ fn check_group(git: &Git, data_dir: &Path, skills: &[Due], log: &Logger) -> Vec<
     };
     let (mut slugs, mut first_error) = (Vec::new(), None);
     let cache = cache_dir(data_dir, CacheUser::Check, &first.source);
-    let checks = match git.fetch_source(&cache, &first.source) {
+    let checks = match git.fetch_source(&cache, &first.source, log) {
         Err(error) => {
             slugs = skills.iter().map(|skill| skill.id.as_str()).collect();
             let check = failed(&error);
