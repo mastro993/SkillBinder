@@ -142,6 +142,11 @@ pub struct PluginInstall {
 pub struct PluginSkill {
     /// Its folder's name.
     pub slug: String,
+    /// The slug compared under NFKC and full case folding, as [`LibrarySnapshot::keys`] holds
+    /// library skills' slugs.
+    ///
+    /// [`LibrarySnapshot::keys`]: crate::LibrarySnapshot::keys
+    pub key: String,
     /// The front matter's description, empty when it has none.
     pub description: String,
 }
@@ -167,6 +172,11 @@ impl Plugin {
     /// The install for `agent`, if it has the plugin.
     pub fn install(&self, agent: PluginAgent) -> Option<&PluginInstall> {
         self.installs.iter().find(|install| install.agent == agent)
+    }
+
+    /// Installed and on in at least one of your plugin agents, so its skills are Active (L3).
+    pub fn on_anywhere(&self) -> bool {
+        self.installs.iter().any(|install| !install.off)
     }
 
     /// The highest installed version: the highest release when several compare as numbers,
@@ -258,6 +268,18 @@ mod tests {
         assert_eq!(plugin(&["d9e78ca5fbf5", "1.0.0"]).version(), Some("1.0.0"));
         assert_eq!(plugin(&["d9e78ca5fbf5"]).version(), Some("d9e78ca5fbf5"));
         assert_eq!(plugin(&[]).version(), None);
+    }
+
+    #[test]
+    fn a_plugin_is_on_anywhere_while_one_install_is_not_off() {
+        let mut plugin = plugin(&["0.9.0", "0.8.0"]);
+        assert!(plugin.on_anywhere());
+        plugin.installs[0].off = true;
+        assert!(plugin.on_anywhere());
+        plugin.installs[1].off = true;
+        assert!(!plugin.on_anywhere());
+        plugin.installs.clear();
+        assert!(!plugin.on_anywhere());
     }
 
     #[test]

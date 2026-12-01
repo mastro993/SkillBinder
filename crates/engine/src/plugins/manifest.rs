@@ -121,7 +121,12 @@ fn skill(folder: &Path) -> Option<(String, PluginSkill)> {
         .and_then(|bytes| payload::name_and_description(&bytes))
         .and_then(|(_, description)| description)
         .unwrap_or_default();
-    Some((slug.clone(), PluginSkill { slug, description }))
+    let skill = PluginSkill {
+        key: crate::library::normalized(&slug),
+        slug: slug.clone(),
+        description,
+    };
+    Some((slug, skill))
 }
 
 /// `path`'s bytes, unless it is missing, unreadable, or over the preview limit.

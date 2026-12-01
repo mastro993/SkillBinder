@@ -131,6 +131,7 @@ mod tests {
             source: PluginSource::Local,
             skills: vec![PluginSkill {
                 slug: "tdd".to_owned(),
+                key: "tdd".to_owned(),
                 description: String::new(),
             }],
             installs: Vec::new(),

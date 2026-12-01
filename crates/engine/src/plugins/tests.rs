@@ -260,6 +260,25 @@ fn a_manifest_names_skill_folders_and_the_marketplace_fills_a_missing_descriptio
 }
 
 #[test]
+fn a_skill_carries_its_slug_folded_as_the_library_compares_slugs() {
+    let world = World::new();
+    let matt = world
+        .home()
+        .join(".claude/plugins/cache/claude-plugins-official/mattpocock-skills/49dd158d1076");
+    skill(&matt.join("skills"), "Straße-Ｎotes");
+    let found = world.read(&["claude-code"]);
+    let keys: Vec<(&str, &str)> = plugin(&found, "mattpocock-skills")
+        .skills
+        .iter()
+        .map(|skill| (skill.slug.as_str(), skill.key.as_str()))
+        .collect();
+    assert_eq!(
+        keys,
+        [("Straße-Ｎotes", "strasse-notes"), ("grill-me", "grill-me")]
+    );
+}
+
+#[test]
 fn a_plugin_turned_off_is_still_installed_and_off() {
     let found = World::new().read(&["claude-code"]);
     let install = &plugin(&found, "frontend-design").installs[0];
