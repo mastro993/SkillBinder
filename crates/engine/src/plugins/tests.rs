@@ -298,6 +298,56 @@ fn a_malformed_record_is_the_agents_error_not_no_plugins() {
 }
 
 #[test]
+fn a_broken_marketplace_listing_only_loses_its_plugins_locations() {
+    let world = World::new();
+    let listing = world
+        .home()
+        .join(".claude/plugins/marketplaces/official/.claude-plugin/marketplace.json");
+    write(&listing, "{\"plugins\": [");
+    let log = world.log();
+    let found = read(
+        &world.places(),
+        &BTreeSet::from(["claude-code".to_owned()]),
+        &log,
+    );
+    assert!(found.errors.is_empty(), "{:?}", found.errors);
+    assert_eq!(found.plugins.len(), 5);
+    let PluginSource::Marketplace {
+        repository, plugin, ..
+    } = &plugin(&found, "frontend-design").source
+    else {
+        panic!("not from a marketplace")
+    };
+    assert_eq!(
+        repository.as_deref(),
+        Some("anthropics/claude-plugins-official")
+    );
+    assert_eq!(*plugin, None);
+    // Another marketplace's plugin keeps its location.
+    assert!(matches!(
+        &plugin_location(&found, "fstack"),
+        Some(location) if location.repository == "mastro993/fstack"
+    ));
+    log.flush();
+    let lines = fs::read_to_string(world.root.path().join("logs/skillbinder.log")).unwrap();
+    let line = lines
+        .lines()
+        .find(|line| line.contains("marketplace unreadable"))
+        .unwrap_or_else(|| panic!("{lines}"));
+    assert!(
+        line.contains("WARN") && line.contains("marketplace.json"),
+        "{line}"
+    );
+}
+
+fn plugin_location(found: &Found, name: &str) -> Option<PluginLocation> {
+    match &plugin(found, name).source {
+        PluginSource::Marketplace { plugin, .. } => plugin.clone(),
+        _ => None,
+    }
+}
+
+#[test]
 fn an_unknown_record_version_is_an_error() {
     let world = World::new();
     write(

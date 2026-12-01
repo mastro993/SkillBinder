@@ -6,7 +6,7 @@
 mod marketplace;
 
 use super::{Installed, json};
-use crate::places::Places;
+use crate::{logging::Logger, places::Places};
 use serde::Deserialize;
 use serde_json::Value;
 use skillbinder_proto::*;
@@ -52,7 +52,7 @@ fn plugins_dir(places: &Places) -> PathBuf {
     }
 }
 
-pub(super) fn read(places: &Places) -> AppResult<Vec<Installed>> {
+pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Vec<Installed>> {
     let plugins = plugins_dir(places);
     let Some(records) = json::read::<Records>(&plugins.join("installed_plugins.json"))? else {
         return Ok(Vec::new());
@@ -63,7 +63,7 @@ pub(super) fn read(places: &Places) -> AppResult<Vec<Installed>> {
             records.version
         )));
     }
-    let mut marketplaces = marketplace::Marketplaces::read(&plugins)?;
+    let mut marketplaces = marketplace::Marketplaces::read(&plugins, log)?;
     let settings: Option<Settings> = json::read(&config_dir(places).join("settings.json"))?;
     let enabled = settings.map(|s| s.enabled_plugins).unwrap_or_default();
     let mut installed = Vec::new();
@@ -75,7 +75,7 @@ pub(super) fn read(places: &Places) -> AppResult<Vec<Installed>> {
         // Project and local scopes belong to one project, never listed (P4).
         for record in records.into_iter().filter(|record| record.scope == "user") {
             let (source, listed_description) = match market {
-                Some(market) => marketplaces.source(name, market)?,
+                Some(market) => marketplaces.source(name, market),
                 None => (PluginSource::Local, None),
             };
             installed.push(Installed {

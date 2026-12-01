@@ -39,10 +39,10 @@ struct Installed {
     listed_description: Option<String>,
 }
 
-/// One plugin agent's row: what reads its user-scope installs.
+/// One plugin agent's row: what reads its user-scope installs, logging what it reads around.
 struct Row {
     agent: PluginAgent,
-    read: fn(&Places) -> AppResult<Vec<Installed>>,
+    read: fn(&Places, &Logger) -> AppResult<Vec<Installed>>,
 }
 
 const TABLE: [Row; 1] = [Row {
@@ -72,7 +72,7 @@ fn read(places: &Places, chosen: &BTreeSet<String>, log: &Logger) -> Found {
     let mut installed = Vec::new();
     let mut errors = Vec::new();
     for row in TABLE.iter().filter(|row| chosen.contains(row.agent.id())) {
-        match (row.read)(places) {
+        match (row.read)(places, log) {
             Ok(found) => installed.extend(found),
             Err(error) => {
                 log.event(Level::Warn, Area::Plugins, "plugins unreadable")

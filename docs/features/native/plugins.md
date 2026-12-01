@@ -7,7 +7,7 @@ Library's Plugins tab lists the plugins your plugin agents have installed, with 
 - Plugins are read on launch, when the window regains focus, and after your agents change in Settings. Only your agents' plugins are read: turning Claude Code off removes its plugins from the list at once, its files untouched.
 - Only plugins installed for the user are listed; a plugin installed for one project is not.
 - A plugin installed in several agents is one plugin when its name and its own repository and folder match, or, where no location is recorded, its name and marketplace.
-- An agent whose records can't be read, such as a malformed `installed_plugins.json`, shows "Couldn't read Claude Code's plugins" above the list, its reason in a tooltip and its cause in the log (`WARN plugins plugins unreadable`); the other agents' plugins still list, and the tab never reads "No plugins" for it.
+- An agent whose records can't be read, such as a malformed `installed_plugins.json`, shows "Couldn't read Claude Code's plugins" above the list, its reason in a tooltip and its cause in the log (`WARN plugins plugins unreadable`); the other agents' plugins still list, and the tab never reads "No plugins" for it. A marketplace whose own listing can't be read only loses its plugins' repository details: they still list, and the log says why (`WARN plugins marketplace unreadable`).
 
 ## Plugins tab
 
