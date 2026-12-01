@@ -50,16 +50,23 @@ impl PluginLocation {
     }
 }
 
-/// `repository`'s web address: a GitHub `owner/repo` on github.com, a URL without its `.git`.
+/// `repository`'s web address: a GitHub `owner/repo` on github.com, an SSH address such as
+/// `git@github.com:owner/repo.git` on its host over HTTPS, a URL as it is; each without `.git`.
 pub fn repository_url(repository: &str) -> String {
-    if repository.contains("://") {
-        repository
-            .trim_end_matches('/')
-            .trim_end_matches(".git")
-            .to_owned()
+    let address = if repository.contains("://") {
+        repository.to_owned()
+    } else if let Some((host, path)) = repository
+        .strip_prefix("git@")
+        .and_then(|rest| rest.split_once(':'))
+    {
+        format!("https://{host}/{path}")
     } else {
         format!("https://github.com/{repository}")
-    }
+    };
+    address
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .to_owned()
 }
 
 /// Where a plugin comes from.
@@ -262,6 +269,10 @@ mod tests {
         assert_eq!(
             repository_url("https://github.com/mattpocock/skills.git"),
             "https://github.com/mattpocock/skills"
+        );
+        assert_eq!(
+            repository_url("git@github.com:expo/skills.git"),
+            "https://github.com/expo/skills"
         );
     }
 }
