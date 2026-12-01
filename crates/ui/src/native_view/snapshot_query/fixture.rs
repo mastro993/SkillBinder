@@ -7,10 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use skillbinder_proto::{
     AgentDir, AgentOption, AppSnapshot, AppUpdateSnapshot, AppUpdateState, AppVersion, Bootstrap,
     Candidate, CandidateId, CandidateLocation, Channel, DirRole, Drift, ExploreSnapshot, FolderId,
-    GitInstall, Library, LibrarySnapshot, Onboarding, OnboardingStep, PluginsSnapshot, Preferences,
-    Preset, PresetIcon, PresetId, SameSlug, ScanSnapshot, Skill, SkillDetails, SkillId,
-    SkillUpdate, StepStatus, SyncSnapshot, Targets, UpdateCheck, ValidationStatus, Workspace,
-    WorkspaceId, WorkspaceTargets,
+    GitInstall, Library, LibrarySnapshot, Onboarding, OnboardingStep, Plugin, PluginAgent,
+    PluginId, PluginInstall, PluginSkill, PluginSource, PluginsSnapshot, Preferences, Preset,
+    PresetIcon, PresetId, SameSlug, ScanSnapshot, Skill, SkillDetails, SkillId, SkillUpdate,
+    StepStatus, SyncSnapshot, Targets, UpdateCheck, ValidationStatus, Workspace, WorkspaceId,
+    WorkspaceTargets,
 };
 
 /// The fixture's home folder.
@@ -357,6 +358,34 @@ impl Fixture {
         self.snapshot
             .ignored
             .insert(slug.to_lowercase(), slug.to_owned());
+        self
+    }
+
+    /// A plugin installed in Claude Code, turned off there when `off`, shipping `skills` with
+    /// a description each. Plugins list by name, as a read lists them.
+    pub(crate) fn plugin(mut self, name: &str, skills: &[&str], off: bool) -> Self {
+        let plugins = &mut self.snapshot.plugins;
+        plugins.reading = false;
+        plugins.plugins.push(Plugin {
+            id: PluginId(name.to_owned()),
+            name: name.to_owned(),
+            description: String::new(),
+            source: PluginSource::Local,
+            skills: skills
+                .iter()
+                .map(|slug| PluginSkill {
+                    slug: (*slug).to_owned(),
+                    key: slug.to_lowercase(),
+                    description: format!("The {slug} skill of {name}."),
+                })
+                .collect(),
+            installs: vec![PluginInstall {
+                agent: PluginAgent::ClaudeCode,
+                version: None,
+                off,
+            }],
+        });
+        plugins.plugins.sort_by(|a, b| a.name.cmp(&b.name));
         self
     }
 

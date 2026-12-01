@@ -1,13 +1,14 @@
-//! A plugin skill's own page (variant A): its name, description, and a "From plugin" chip that
-//! opens the plugin, then its front matter and SKILL.md as a library skill's page shows them. A
+//! A plugin skill's own page (variant A): its name, description, a "From plugin" chip that opens
+//! the plugin, and "Also in Library" when the library holds its slug (A15), then its front matter and SKILL.md as a library skill's page shows them. A
 //! plugin skill is never a library skill, so the page has no activation, preset, or workspace
 //! controls (A4).
 
 use super::super::NativeView;
 use super::super::route::Route;
 use super::super::skill_page::untrusted_markdown;
+use super::super::snapshot_query::library_twin;
 use gpui_kit::component::{
-    ActiveTheme, Sizable,
+    ActiveTheme, Sizable, h_flex,
     text::{FrontmatterPlugin, MarkdownExtensions},
     v_flex,
 };
@@ -17,7 +18,7 @@ use gpui_kit::{
 };
 use skillbinder_design::tokens::{space, text};
 use skillbinder_design::{Chip, ChipVariant, IconSize, Text, icon};
-use skillbinder_proto::{PluginFile, PluginId};
+use skillbinder_proto::{PluginFile, PluginId, SkillId};
 
 impl NativeView {
     pub(in super::super) fn render_plugin_skill(
@@ -29,12 +30,11 @@ impl NativeView {
         let Some(plugin) = self.plugin(id) else {
             return div().into_any_element();
         };
-        let description = plugin
-            .skills
-            .iter()
-            .find(|skill| skill.slug == slug)
+        let skill = plugin.skills.iter().find(|skill| skill.slug == slug);
+        let description = skill
             .map(|skill| skill.description.clone())
             .unwrap_or_default();
+        let twin = skill.and_then(|skill| library_twin(&self.snapshot, skill).cloned());
         let open = Route::Plugin(id.clone());
         let from = format!("From plugin {}", plugin.name);
         let chip = div()
@@ -63,7 +63,12 @@ impl NativeView {
                             .level(text::BODY_SM)
                             .muted(),
                     )
-                    .child(chip),
+                    .child(
+                        h_flex()
+                            .gap(px(space::SM))
+                            .child(chip)
+                            .children(twin.map(|twin| also_in_library(twin, cx))),
+                    ),
             )
             .child(self.plugin_skill_file(id, slug, cx))
             .into_any_element()
@@ -100,4 +105,25 @@ impl NativeView {
             PluginFile::Missing => unavailable("This skill's SKILL.md is missing."),
         }
     }
+}
+
+/// The outline chip "Also in Library", which opens Library on All skills scrolled to the library
+/// skill `id` of the same slug.
+fn also_in_library(id: SkillId, cx: &mut Context<NativeView>) -> AnyElement {
+    div()
+        .id("plugin-skill-also-in-library")
+        .flex()
+        .cursor_pointer()
+        .on_click(cx.listener(move |view, _, window, cx| {
+            view.show_in_library(id.clone(), window, cx);
+        }))
+        .child(
+            Chip::new(ChipVariant::Outline)
+                .child(icon("libraries").with_size(IconSize::Xs))
+                .child(Text::labeled(
+                    "plugin-skill-also-in-library-label",
+                    "Also in Library",
+                )),
+        )
+        .into_any_element()
 }

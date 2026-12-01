@@ -24,9 +24,9 @@ use skillbinder_design::library::{
 };
 use skillbinder_design::tokens::{opacity, space, text};
 use skillbinder_design::{
-    Chip, ChipVariant, Level, Separator, SkillCard, Status, StatusGlyph, Surface, Text,
+    Chip, ChipVariant, Level, Separator, SkillCard, Status, StatusGlyph, Surface, Text, tooltip,
 };
-use skillbinder_proto::{Skill, SkillDetails, SkillId};
+use skillbinder_proto::{Plugin, Skill, SkillDetails, SkillId};
 
 /// The hover group of a row or tile, whose dashed `+` shows while it is hovered.
 pub(super) const ITEM_GROUP: &str = "skill-item";
@@ -46,6 +46,9 @@ pub(super) struct SkillItem<'a> {
     pub drifted: bool,
     /// Where the skill's copies stand; `None` while it has none.
     pub placement: Option<&'a Placement>,
+    /// The plugins that ship the skill's slug too, by name: Library and an agent's page mark it
+    /// "Also in <plugin>" (L2).
+    pub plugins: &'a [&'a Plugin],
     pub end: RowEnd<'a>,
 }
 
@@ -135,9 +138,9 @@ impl NativeView {
         frame(self, card, item, owner, cx)
     }
 
-    /// The name with its glyphs and folder tag, one line high. The name is plain text, since the
-    /// row's accessible name reads it.
-    fn title_line(&self, item: &SkillItem<'_>, cx: &App) -> Div {
+    /// The name with its glyphs, "Also in <plugin>", and folder tag, one line high. The name is
+    /// plain text, since the row's accessible name reads it.
+    fn title_line(&self, item: &SkillItem<'_>, cx: &mut Context<Self>) -> Div {
         let dim = item.dimmed();
         // A skill's name, whose line sets a row's and a tile's height.
         let slug = text::TITLE_SM
@@ -151,6 +154,7 @@ impl NativeView {
             .gap(px(space::SM))
             .child(slug)
             .children(name_marks(item, cx))
+            .children(also_in(item, cx))
             .when_some(item.folder, |line, folder| {
                 line.child(folder_tag(folder.to_owned(), dim))
             })
@@ -280,6 +284,48 @@ fn name_marks(item: &SkillItem<'_>, cx: &App) -> Vec<AnyElement> {
     }
 }
 
+/// The outline mark "Also in caveman" of a library skill whose slug a plugin ships too, on
+/// Library and an agent's page, which list both rows (L2): it names the first plugin by name, its
+/// tooltip every one, and it opens the first plugin's page rather than the skill's.
+fn also_in(item: &SkillItem<'_>, cx: &mut Context<NativeView>) -> Option<AnyElement> {
+    match item.end {
+        RowEnd::Places(_) | RowEnd::Agent(_) => {}
+        RowEnd::Workspace(_) => return None,
+    }
+    let first = item.plugins.first()?;
+    let names: Vec<&str> = item
+        .plugins
+        .iter()
+        .map(|plugin| plugin.name.as_str())
+        .collect();
+    let route = Route::Plugin(first.id.clone());
+    let mark = div()
+        .id(format!("also-in-{}", item.skill.id))
+        .flex_none()
+        .cursor_pointer()
+        .tooltip(tooltip(also_in_plugins(&names)))
+        .on_click(cx.listener(move |view, _, window, cx| {
+            cx.stop_propagation();
+            view.navigate(route.clone(), window, cx);
+        }))
+        .child(Chip::new(ChipVariant::Outline).child(Text::labeled(
+            format!("also-in-{}-label", item.skill.id),
+            format!("Also in {}", first.name),
+        )));
+    Some(mark.into_any_element())
+}
+
+/// "Also in plugin caveman", naming every plugin: "Also in plugin a and b", "a, b, and c".
+fn also_in_plugins(names: &[&str]) -> String {
+    let listed = match names {
+        [] => String::new(),
+        [only] => (*only).to_owned(),
+        [first, second] => format!("{first} and {second}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+    };
+    format!("Also in plugin {listed}")
+}
+
 /// A skill's folder, a neutral chip whose text is `tag`. A dimmed tag fades on a wrapper, since
 /// Kit's tag raises its own opacity under the pointer.
 fn folder_tag(folder: String, dim: bool) -> impl IntoElement {
@@ -317,4 +363,22 @@ fn description(item: &SkillItem<'_>, cx: &App) -> impl IntoElement {
         .when(item.dimmed(), |text| text.opacity(DIM))
         .truncate()
         .child(item.description().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::also_in_plugins;
+
+    #[test]
+    fn the_also_in_tooltip_names_every_plugin() {
+        assert_eq!(also_in_plugins(&["caveman"]), "Also in plugin caveman");
+        assert_eq!(
+            also_in_plugins(&["caveman", "zz-tools"]),
+            "Also in plugin caveman and zz-tools"
+        );
+        assert_eq!(
+            also_in_plugins(&["a", "b", "c"]),
+            "Also in plugin a, b, and c"
+        );
+    }
 }

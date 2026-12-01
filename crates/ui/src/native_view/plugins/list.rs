@@ -168,8 +168,9 @@ fn placeholder_row(index: usize) -> ListRow {
         .subtitle(line().w_2_3())
 }
 
-/// "Couldn't read Claude Code's plugins", its reason in a tooltip; the cause is in the log.
-fn read_error(agent: PluginAgent, error: &AppError) -> AnyElement {
+/// "Couldn't read Claude Code's plugins", its reason in a tooltip; the cause is in the log. It
+/// shows above the Plugins tab's list and All skills'.
+pub(in super::super) fn read_error(agent: PluginAgent, error: &AppError) -> AnyElement {
     let message = format!("Couldn't read {}'s plugins", agent.name());
     h_flex()
         .id(format!("plugins-error-{}", agent.id()))
