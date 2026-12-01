@@ -1,6 +1,6 @@
 # Workspace and agent pages also list their found skills that are not in library, and their ignored skills
 
-Partly superseded by ADR 0041: an agent's page also lists the plugin skills that agent loads.
+Partly superseded by ADR 0041: an agent's page also lists the plugin skills that agent loads. Partly superseded by ADR 0042: the pages share Library's skill list, so they gain a filter (All · On here · Not in library · Ignored), the Updates chip, and Grid, and Ignore all and Import… move into Add skill's menu.
 
 A workspace's page and an agent's page list only the library skills that are on there (ADR 0007). A project often holds a skill made for it alone, which makes no sense in the library, and the agent loads it all the same. To deal with it, the user had to open Scan for skills, whose dialog mixes every place (ADR 0008), and find it there; to undo an ignore, they had to find the dialog's Ignored group (ADR 0033). The user wants to open the workspace, see the skill, and ignore it there. This partly supersedes ADR 0007, ADR 0008, and ADR 0033 ([spec](../specs/found-skills-on-pages.md)).
 

@@ -1,5 +1,7 @@
 # Found skills and ignored skills on workspace and agent pages
 
+Partly superseded by [One skill list](shared-skill-list.md) (ADR 0042): the search row's count, Ignore all, and Import… move into the status segments and Add skill's menu, and the pages gain a filter, Updates, and Grid. What the pages list is unchanged.
+
 ADR: [0036](../adr/0036-pages-list-their-found-and-ignored-skills.md), which partly supersedes [0007](../adr/0007-pages-list-active-skills.md), [0008](../adr/0008-import-from-scan-dialog.md), and [0033](../adr/0033-ignored-skills-are-remembered-per-slug.md). Design: [docs/design/found-skills-on-pages](../design/found-skills-on-pages/README.md) (decisions U1–U11). Glossary: [domain.md](../agents/domain.md). Its detected agent, ignored skill, and Import skills dialog entries change in the slices that ship them, since it documents shipped behavior. Builds on [ignore-found-skills](ignore-found-skills.md) and [scan-and-import](scan-and-import.md).
 
 ## Problem

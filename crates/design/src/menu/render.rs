@@ -5,12 +5,12 @@ use super::{DISABLED_OPACITY, PADDING, SUBMENU_OVERLAP, TRAILING_SIZE, WINDOW_MA
 use super::{Kind, Leading, Menu, MenuItem, highlight, row as menu_row, separator};
 use crate::sidebar::ICON_SIZE;
 use crate::tokens::color;
-use crate::{Level, Surface, faded};
+use crate::{Level, Surface, Text, faded};
 use crate::{icon, icon_color, tooltip};
 use gpui_kit::base::{Align, Placement, Positioner, TestSupportExt};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{
-    Anchor, Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, InteractiveElement,
+    Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, InteractiveElement,
     IntoElement, ParentElement, Pixels, Render, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Toggled, Window, canvas, div, point,
     prelude::FluentBuilder, px, size,
@@ -56,7 +56,7 @@ impl Render for Menu {
             .occlude()
             .on_any_mouse_down(cx.listener(|menu, _, window, cx| menu.close(window, cx)))
             .child(
-                Positioner::corner(Anchor::TopLeft, self.position)
+                Positioner::corner(self.corner, self.position)
                     .margin(px(WINDOW_MARGIN))
                     .occlude()
                     .child(menu),
@@ -219,6 +219,10 @@ impl Menu {
                     .min_w_0()
                     .truncate()
                     .child(item.label.clone()),
+            )
+            .children(
+                item.count
+                    .map(|count| Text::labeled_count("count", count).flex_shrink_0()),
             )
             .children(
                 check

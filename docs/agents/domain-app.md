@@ -4,6 +4,7 @@ The vocabulary for SkillBinder as an application, beside the library's in [domai
 
 ## Vocabulary
 
+- A place page is a workspace's, an agent's, or Universal's page: it lists the skills on in that place, the found skills there that are not in library, and the ignored ones. Library and the place pages share one skill list, which each page configures (ADR 0042). Say "a workspace's page" or "an agent's page" in copy; "place page" is for docs and code, which also says "scoped page" in older modules.
 - An app update is a newer SkillBinder release on the user's channel (ADR 0017). It is downloaded, verified, and staged in the background, and is then ready: Restart installs it now, and otherwise it installs at the next quit. Where the app cannot replace itself, the update is download-only and opens its release page. The installed version never goes down. Always say "app update" or name SkillBinder; a bare "update" means a skill update from its source. Code says `AppUpdate`.
 - A channel is Stable or Beta, chosen in Settings. Stable follows releases (`X.Y.Z`). Beta follows the newer of the latest release and the newest beta (`X.Y.Z-beta.N`), which the Nightly workflow publishes. Avoid "nightly" for the channel; Nightly is the workflow.
 - The menu bar menu is SkillBinder's icon and menu in the menu bar or system tray (ADR 0020); while it shows, closing the window keeps the app running. Copy says "menu bar" on macOS, "system tray" elsewhere; code says `Tray`.

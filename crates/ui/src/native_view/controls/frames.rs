@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AccessibilityFrame, AnyWindowHandle, AppContext, Bounds, Context, Entity, FrameNode,
+    AccessibilityFrame, AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FrameNode,
     FrameObserver, Render, TestAppContext, Window, WindowBounds, WindowOptions, px, size,
 };
 
@@ -62,6 +62,18 @@ impl<V: Render> Drawn<V> {
             .unwrap_or_else(|error| panic!("draw test window: {error}"));
         let frame = self.frames.0.lock().ok().and_then(|frame| frame.clone());
         frame.unwrap_or_else(|| panic!("no frame was observed"))
+    }
+
+    /// Draws a frame, runs `act`, then lets deferred work such as focus changes finish.
+    pub(crate) fn step(&self, cx: &mut TestAppContext, act: impl FnOnce(&mut Window, &mut App)) {
+        cx.update_window(self.handle, |_, window, cx| {
+            window.render_frame(cx);
+            act(window, cx);
+        })
+        .unwrap_or_else(|error| panic!("update test window: {error}"));
+        cx.run_until_parked();
+        cx.update_window(self.handle, |_, window, cx| window.render_frame(cx))
+            .unwrap_or_else(|error| panic!("update test window: {error}"));
     }
 }
 

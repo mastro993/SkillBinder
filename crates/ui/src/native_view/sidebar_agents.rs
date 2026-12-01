@@ -1,11 +1,11 @@
 //! The sidebar Agents section: Universal first, then your other agents alphabetically,
 //! each opening its own page.
 
-use super::agent_page::page_skills;
 use super::controls::agent_icon;
 use super::library_copies::{AgentRow, Reader, agent_rows};
 use super::library_targets::sharing;
 use super::sidebar_row::{RowIcon, activate, count, row};
+use super::snapshot_query::page_skills;
 use super::{NativeView, Route};
 use gpui_kit::component::Icon;
 use gpui_kit::{

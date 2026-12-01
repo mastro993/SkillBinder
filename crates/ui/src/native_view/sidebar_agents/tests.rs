@@ -1,6 +1,6 @@
-use super::super::agent_page::page_skills;
 use super::super::skill_picker::{Place, Resolved};
 use super::super::snapshot_query::fixture::{Fixture, agents, preset_id};
+use super::super::snapshot_query::page_skills;
 use super::*;
 use skillbinder_proto::{
     Candidate, CandidateId, CandidateLocation, ScanSnapshot, Targets, ValidationStatus,

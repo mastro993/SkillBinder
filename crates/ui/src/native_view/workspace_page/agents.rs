@@ -1,9 +1,10 @@
 //! A workspace row's agents button and its menu. The button shows a logo stack of the folders that
-//! hold the skill, then "All agents", the one folder's name, or how many hold it, and a chevron. The
-//! menu is the Library popover's surface, opened below the button and lined up with its trailing
-//! edge: All agents, then a checkbox row per folder the workspace uses. Each change saves at once
-//! and the menu stays open; unticking the last folder closes it and asks before removing the
-//! skill. While a change runs, the progress strip is up, or the folder is missing, it is inert.
+//! hold the skill and a chevron, as Library's placement button does (L3); its accessible name says
+//! "All agents", the one folder's name, or how many hold it. The menu is the Library popover's
+//! surface, opened below the button and lined up with its trailing edge: All agents, then a
+//! checkbox row per folder the workspace uses. Each change saves at once and the menu stays open;
+//! unticking the last folder closes it and asks before removing the skill. While a change runs,
+//! the progress strip is up, or the folder is missing, it is inert.
 
 use super::super::controls::reader_logo;
 use super::super::library_items::ITEM_GROUP;
@@ -68,8 +69,8 @@ impl NativeView {
             .items_center()
             .gap(px(space::SM))
             .h(px(space::CONTROL_SM))
-            .pl(px(space::XS))
-            .pr(px(space::SM))
+            .pl(px(space::SM))
+            .pr(px(space::XS))
             .rounded(px(radius::SM))
             .text_color(theme.muted_foreground)
             .tab_index(0)
@@ -97,7 +98,6 @@ impl NativeView {
                         .hover_ring(ITEM_GROUP, fill),
                 )
             })
-            .child(label)
             .child(icon("arrow-down").with_size(IconSize::Xs))
             // Inert, it still takes the click, so the row behind it does not open the skill.
             .on_click(cx.listener(move |view, _, window, cx| {

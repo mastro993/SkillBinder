@@ -1,0 +1,170 @@
+
+  // ---- the shared frame: fixed toolbar over the scrolling list (D1) ---------------------------
+  const search = searchInput({ onInput: (q) => { ui.query = q; paint(); } });
+  const input = search.querySelector('input');
+  const slot = () => h('div', { class: 'pp-slot' });
+  const slots = { filters: slot(), tools: slot(), view: slot() };
+  const toolbar = h('div', { class: 'pp-toolbar' }, search, slots.filters, h('div', { class: 'pp-fill' }), slots.tools, slots.view);
+  const scroll = h('div', { class: 'pp-scroll' });
+
+  const addBtn = () => h('button', { class: 'sb-btn sb-btn-primary sb-btn-sm', onclick: () => toast(win, 'Opens the Add skill picker') }, ic('plus', 14), 'Add skill');
+  const importAll = (view, offered, cls = 'sb-btn-sm') => h('button', { class: `sb-btn sb-btn-outline ${cls}`, onclick: () => openImport(view, offered) }, 'Import…');
+  const ignoreAll = (offered, cls = 'sb-btn-sm') => h('button', { class: `sb-btn ${cls} pp-ghost`, 'data-tip': 'Ignore every skill not in library here',
+    onclick: () => ignore(offered.map((e) => e.slug)) }, 'Ignore all');
+
+  function updatesChip(n, f) {
+    return h('button', { class: `sb-btn sb-btn-outline pp-upd${f.updates ? ' is-on' : ''}`, 'aria-pressed': String(f.updates), 'aria-label': 'Updates', 'data-tip': 'Updates',
+      onclick: () => { f.updates = !f.updates; paint(); } }, ic('upload-circle', 14), String(n));
+  }
+  const statusSeg = (opts, f) => seg(opts, f.status, (v) => { f.status = v; paint(); });
+  function statusMenu(opts, f) {
+    const cur = opts.find((o) => o.id === f.status) || opts[0];
+    const el = h('button', { class: 'sb-btn sb-btn-outline pp-status', 'aria-haspopup': 'menu', 'aria-label': `Show: ${cur.label}`,
+      onclick: () => menu(win, el, opts.map((o) => ({ label: o.label, checked: o.id === f.status, trail: `<span>${o.count}</span>`,
+        onSelect: () => { f.status = o.id; paint(); } }))) }, cur.label, h('span', { class: 'sb-seg-count' }, String(cur.count)), ic('arrow-down', 12));
+    return el;
+  }
+  const viewSeg = () => seg([{ id: 'list', icon: icon('list-view', 15), tip: 'List' }, { id: 'grid', icon: icon('grid-view', 15), tip: 'Grid' }],
+    ui.layout, (v) => { ui.layout = v; paint(); });
+
+  function clearFilters() {
+    Object.assign(ui.view === 'library' ? ui.lib : ui.place, { status: 'all', updates: false });
+    ui.query = '';
+    input.value = '';
+    paint();
+  }
+
+  // ---- header: the page's head and the variant's actions ---------------------------------------
+  function headerActions(view, offered) {
+    const agentPage = view.startsWith('agent:');
+    const preset = agentPage ? presetChip() : null;
+    const n = offered.length;
+    if (ui.variant === 'A') {
+      const more = n ? h('button', { class: 'sb-btn sb-btn-icon sb-btn-sm', 'data-tip': 'More', 'aria-label': 'More',
+        onclick: () => menu(win, more, [{ label: 'Ignore all found', onSelect: () => ignore(offered.map((e) => e.slug)) }], { align: 'end' }) }, ic('more-horizontal', 16)) : null;
+      return [preset, n ? importAll(view, offered) : null, more, addBtn()];
+    }
+    if (ui.variant === 'C') {
+      const caret = h('button', { class: 'sb-btn sb-btn-primary sb-btn-sm', 'data-tip': 'More ways to add', 'aria-label': 'More ways to add',
+        onclick: () => menu(win, caret, [
+          { label: 'From library…', icon: icon('libraries', 14), onSelect: () => toast(win, 'Opens the Add skill picker') },
+          { label: n ? `Import ${n} found…` : 'Import found…', icon: icon('import', 14), disabled: !n, onSelect: () => openImport(view, offered) },
+          '-',
+          { label: 'Ignore all found', disabled: !n, onSelect: () => ignore(offered.map((e) => e.slug)) },
+        ], { align: 'end' }) }, ic('arrow-down', 12));
+      return [preset, h('div', { class: 'pp-split' }, addBtn(), caret)];
+    }
+    return [preset, addBtn()];
+  }
+
+  function head(view) {
+    const [kind, id] = view.split(':');
+    if (kind === 'library') {
+      hdr.replaceChildren(tabs([{ id: 'all', label: 'All skills' }, ...D.folders.map((f) => ({ id: f, label: f }))], 'all', () => {}));
+      return;
+    }
+    const t = kind === 'ws' ? D.workspace(id) : D.target(id);
+    const glyph = kind === 'ws' ? 'code-folder' : t.logo;
+    hdr.replaceChildren(h('div', { class: 'sp-head' }, h('span', { class: 'sp-head-ic', html: icon(glyph, 16) }),
+      h('span', { class: 'sb-title' }, t.name), h('span', { class: 'sp-path' }, t.path)),
+    h('div', { class: 'sb-header-actions' }, headerActions(view, placeModel(view).offered)));
+  }
+
+  // ---- pages -------------------------------------------------------------------------------------
+  function libraryModel() {
+    const shown = D.filterSkills({ status: ui.lib.status, updates: ui.lib.updates, query: ui.query })
+      .map((s) => ({ kind: 'on', slug: s.slug, s, dim: !D.isActive(s.slug), libFolder: s.folder }));
+    return { shown, counts: D.counts({ query: ui.query }) };
+  }
+
+  function paint() {
+    const view = ui.view;
+    const lib = view === 'library';
+    const m = lib ? libraryModel() : placeModel(view);
+    const c = m.counts;
+    const f = lib ? ui.lib : ui.place;
+    const opts = lib
+      ? [{ id: 'all', label: 'All', count: c.all }, { id: 'active', label: 'Active', count: c.active }, { id: 'inactive', label: 'Inactive', count: c.inactive }]
+      : [{ id: 'all', label: 'All', count: c.all }, { id: 'on', label: 'On here', count: c.on }, { id: 'notIn', label: 'Not in library', count: c.notIn },
+        { id: 'ignored', label: 'Ignored', count: c.ignored }];
+    slots.tools.replaceChildren(...(!lib && ui.variant === 'D' && m.offered.length ? [ignoreAll(m.offered), importAll(view, m.offered)] : []));
+    slots.view.replaceChildren(viewSeg());
+    // The segments when they fit; a narrow toolbar folds them into one menu button.
+    slots.filters.replaceChildren(statusSeg(opts, f), updatesChip(c.updates, f));
+    if (toolbar.scrollWidth > toolbar.clientWidth + 1) slots.filters.replaceChildren(statusMenu(opts, f), updatesChip(c.updates, f));
+    if (!m.shown.length) {
+      scroll.replaceChildren(emptyState({ icon: 'search', title: 'No skills match',
+        action: h('button', { class: 'sb-btn sb-btn-outline sb-btn-sm', onclick: clearFilters }, 'Clear filters') }));
+      return;
+    }
+    const context = !lib && ui.variant === 'B' && m.offered.length && m.shown.some((e) => e.kind === 'notIn')
+      ? h('div', { class: 'pp-context' }, h('span', { class: 'pp-context-text' }, `${m.offered.length} not in library`), ignoreAll(m.offered, 'sb-btn-xs'), importAll(view, m.offered, 'sb-btn-xs'))
+      : null;
+    const items = m.shown.map((e) => item(e, view));
+    const noneOn = !lib && ui.layout === 'list' && ui.place.status === 'all' && !ui.place.updates && !ui.query.trim() && !m.all.some(isOn)
+      ? h('div', { class: 'pp-line' }, `No skills on in ${nameOf(view)}`) : null;
+    scroll.replaceChildren(...[context, ui.layout === 'grid' ? h('div', { class: 'pp-grid' }, items) : h('div', { class: 'sb-card' }, noneOn, items)].filter(Boolean));
+    ui.flash.clear();
+  }
+
+  function draw() {
+    const view = ui.view;
+    const [kind, id] = view.split(':');
+    if (kind !== 'library' && kind !== 'ws' && kind !== 'agent') {
+      hdr.replaceChildren(h('span', { class: 'sb-title' }, 'Not in this prototype'));
+      page.replaceChildren(emptyState({ icon: 'libraries', title: 'Not in this prototype' }));
+      return;
+    }
+    head(view);
+    if (kind !== 'library' && !entries(view).length) {
+      const ws = kind === 'ws' && D.workspace(id);
+      page.replaceChildren(ws
+        ? emptyState({ icon: 'code-folder', title: `No skills in ${ws.name}`, sub: ws.dirs.length ? null : 'No agents here yet', action: addBtn() })
+        : emptyState({ icon: D.target(id).logo, title: `No skills on for ${D.target(id).name}`, action: addBtn() }));
+      return;
+    }
+    if (toolbar.parentNode !== page) page.replaceChildren(toolbar, scroll);
+    paint();
+  }
+
+  function nav(key) {
+    ui.view = key;
+    scroll.scrollTop = 0;
+    renderSidebar(side, { active: key, onNav: nav });
+    draw();
+  }
+
+  // ---- variants and states --------------------------------------------------------------------
+  const variants = [
+    { id: 'A', label: 'Header actions', desc: "Import… and Add skill in the header, Ignore all under ⋯ · like Langdock's header actions. Toolbar = Library's." },
+    { id: 'B', label: 'Context line', desc: 'A slim line above the list while found skills show: "N not in library" · Ignore all · Import… · like Calendly\'s Connected count and VS Code\'s sections.' },
+    { id: 'C', label: 'Add menu', desc: "Add skill becomes a split button: From library…, Import N found…, Ignore all found · like Langdock's Add integration ▾." },
+    { id: 'D', label: 'Toolbar end', desc: 'Ignore all and Import… at the toolbar end, before List/Grid · closest to today.' },
+  ];
+  variantBar(document.getElementById('proto'), variants, (id) => { ui.variant = id; draw(); }).set('C'); // the approved variant opens first
+
+  const STATES = [
+    { id: 'default', label: 'Default' }, { id: 'notin', label: 'Not in library' }, { id: 'nomatch', label: 'No match' },
+    { id: 'grid', label: 'Grid' }, { id: 'menu', label: 'Placement menu' }, { id: 'undo', label: 'Undo toast' }, { id: 'empty', label: 'Empty page' },
+  ];
+  function applyState(id) {
+    win.querySelectorAll('.sb-toast').forEach((t) => t.remove());
+    S.ignored = new Set(INITIAL_IGNORED);
+    Object.assign(ui, { layout: 'list', query: '', lib: { status: 'all', updates: false }, place: { status: 'all', updates: false } });
+    D.reset();
+    if (id === 'notin') ui.place.status = 'notIn';
+    if (id === 'nomatch') ui.query = 'zzz';
+    if (id === 'grid') ui.layout = 'grid';
+    input.value = ui.query;
+    nav(id === 'empty' ? 'ws:docs-site' : 'ws:acme-web');
+    if (id === 'menu') { const t = page.querySelector('[data-place="code-review"]'); if (t) t.click(); }
+    if (id === 'undo') removeFromWorkspace(D.workspace('acme-web'), 'e2e-playwright');
+  }
+  document.getElementById('states').append(h('span', 'State'), seg(STATES, 'default', applyState));
+
+  D.on(() => { if (ui.menu) { ui.menu.refresh(); ui.dirty = true; } else draw(); });
+  nav(ui.view);
+})();
+</script>
+</body>
+</html>

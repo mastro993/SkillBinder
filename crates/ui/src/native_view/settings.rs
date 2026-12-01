@@ -14,7 +14,6 @@ mod tests;
 mod updates;
 
 use super::header_tabs::{header_tab, tab_separator};
-use super::page_head::SEARCH_WIDTH;
 use super::{NativeView, Route};
 use catalog::{Group, Section, SettingRow, search};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -27,6 +26,9 @@ use skillbinder_design::tokens::{opacity, space, text};
 use skillbinder_design::{
     CardList, EmptyState, IconSize, ListRow, SearchField, SectionHeader, Text, icon,
 };
+
+/// The search field's width in the header: layout measured from the approved prototype.
+const SEARCH_WIDTH: f32 = 220.;
 
 /// What Settings keeps while it shows: its search, its chosen tab, the command line tool's row,
 /// and the MCP server's agents.

@@ -73,7 +73,7 @@ C9 (the pill's button text at 12 px, as an app-owned button) was withdrawn on 20
 - **D5 Menu row order.** The app's: Universal first, then by name.
 - **D6 Preset tints.** The prototype's blue `#3b82f6` and amber `#f59e0b`, which the native fixture sets as custom colors. Default, neutral, is muted foreground.
 - **D7 Edited-copy prompt.** The prototype's narrow confirmation, about 320 wide: "You changed this skill here" with Keep and Remove.
-- **D8 Search width.** About 220 on these pages; Library's field stays flexible. A shared component takes a width per page.
+- **D8 Search width.** About 220 on these pages; Library's field stays flexible. A shared component takes a width per page. *(Superseded 2026-11-30 by ADR 0042: the field is flexible on every page.)*
 - **D9 Empty state.** Top-aligned with padding, not centered in the page.
 - **D10 Not drawn yet.** The review glyph (`alert-circle`), the missing-folder note, the agent empty state, and an agent page with a `Shared with` stack. The prototype has no data for these; build them from the issues' text.
 

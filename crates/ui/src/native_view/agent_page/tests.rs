@@ -3,7 +3,7 @@ use super::super::snapshot_query::fixture::{Fixture, HOME, agents, id, preset_id
 use super::super::undo::Undo;
 use super::rows::{RemovalPlan, plan_removal};
 use super::*;
-use skillbinder_proto::{SameSlug, Targets};
+use skillbinder_proto::{AppSnapshot, SameSlug, Targets};
 
 /// An agent reading `global`, one of your agents when `yours`.
 fn agent(id: &str, global: &str, yours: bool) -> AgentOption {
@@ -137,20 +137,6 @@ fn a_skill_the_page_does_not_hold_is_never_added() {
     assert_eq!(remove(&snapshot, &claude(), "codex-only"), None);
     assert_eq!(remove(&snapshot, &claude(), "elsewhere"), None);
     assert_eq!(remove(&snapshot, &claude(), "gone"), None);
-}
-
-#[test]
-fn a_page_without_an_active_preset_lists_nothing() {
-    let snapshot = fixture()
-        .skill("review", "", None)
-        .hold("review", "default", Targets::AllAgents)
-        .build();
-    let ids = page_ids(&snapshot, &claude());
-    assert_eq!(page_skills(&snapshot, None, &ids).len(), 0);
-    assert_eq!(
-        page_skills(&snapshot, Some(&preset_id("default")), &ids).len(),
-        1
-    );
 }
 
 #[test]

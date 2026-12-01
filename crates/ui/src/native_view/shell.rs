@@ -205,11 +205,18 @@ impl NativeView {
             .into_any_element()
     }
 
-    /// The page under the page header: Library and Explore frame themselves, each with a fixed
-    /// toolbar over its own scrolling content; every other page scrolls whole inside the page's
-    /// gutter, centered and at most [`COLUMN`] wide.
+    /// The page under the page header: Explore and the pages on the skill list frame themselves,
+    /// each with a fixed toolbar over its own scrolling content; every other page scrolls whole
+    /// inside the page's gutter, centered and at most [`COLUMN`] wide.
     fn render_content(&self, page: AnyElement, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if matches!(self.route, Route::Library | Route::Explore) {
+        if matches!(
+            self.route,
+            Route::Explore
+                | Route::Library
+                | Route::Workspace(_)
+                | Route::Agent(_)
+                | Route::Universal
+        ) {
             return vec![
                 div()
                     .id("main-content")
@@ -352,7 +359,7 @@ impl NativeView {
             Route::Library => self.library_header_actions(cx),
             Route::Skill(ref id) => self.skill_header_actions(&id.clone(), cx),
             Route::Workspace(ref id) => {
-                vec![self.add_skill_button(Place::Workspace(id.clone()), "add-skill", cx)]
+                vec![self.add_skill_split(Place::Workspace(id.clone()), cx)]
             }
             Route::Agent(ref id) => self.agent_header_actions(Place::Agent(id.clone()), cx),
             Route::Universal => self.agent_header_actions(Place::Universal, cx),

@@ -63,7 +63,7 @@ The approved progress variant dimmed and blurred the window behind the strip. GP
 The user's follow-up answers added or confirmed these:
 
 - **Picker (#100): an All pill** first in each workspace card's pill row. It is on for every new pick, with the tooltip "Includes agents added later".
-- **Workspace and agent pages (#101, #102): a search field** about 220 wide above the card. It narrows rows by slug or description, ignoring case, keeps its query across pages, and is hidden when the place holds nothing. With no match, the page shows the `search` glyph and `No skills match '<query>'`. The pages are list-only: no folder tabs and no grid.
+- **Workspace and agent pages (#101, #102): a search field** about 220 wide above the card. It narrows rows by slug or description, ignoring case, keeps its query across pages, and is hidden when the place holds nothing. With no match, the page shows the `search` glyph and `No skills match '<query>'`. The pages are list-only: no folder tabs and no grid. *(Superseded 2026-11-30 by [shared-skill-list](../shared-skill-list/README.md), ADR 0042: the pages share Library's toolbar, with a flexible search, a status filter, Updates, and Grid. They still have no folder tabs.)*
 - **Library (#99):** turning All agents off keeps the agents held now as an explicit list. The prototype already did this.
 - **Progress (#98):** none.
 
