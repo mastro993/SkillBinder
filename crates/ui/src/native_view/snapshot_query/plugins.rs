@@ -3,6 +3,8 @@
 //! slug with a plugin's. A plugin skill is never a library skill: it has no `SkillId`, no folder,
 //! and no update.
 
+use super::super::skill_list::ListProfile;
+use super::super::skill_picker::Place;
 use super::{ActiveFilter, FilterCounts, LibraryFilter, Query};
 use skillbinder_proto::{AppSnapshot, Plugin, PluginSkill, SkillId};
 use std::collections::BTreeMap;
@@ -79,6 +81,22 @@ fn segment(entry: &PluginEntry<'_>, filter: LibraryFilter) -> bool {
     }
 }
 
+/// The plugin skills `profile`'s page lists with nothing narrowing it: every one on Library, an
+/// agent's on its page, and none on Universal's or a workspace's page (P4).
+pub(crate) fn page_plugin_skills<'a>(
+    snapshot: &'a AppSnapshot,
+    profile: &ListProfile<'_>,
+) -> Vec<PluginEntry<'a>> {
+    match profile {
+        ListProfile::Library { .. } => every(snapshot).collect(),
+        ListProfile::Agents {
+            place: Place::Agent(id),
+            ..
+        } => agent_plugin_skills(snapshot, id),
+        ListProfile::Agents { .. } | ListProfile::Workspace(_) => Vec::new(),
+    }
+}
+
 /// The plugin skills agent `id` loads: those of the plugins installed and on there (L4).
 pub(crate) fn agent_plugin_skills<'a>(snapshot: &'a AppSnapshot, id: &str) -> Vec<PluginEntry<'a>> {
     every(snapshot)
@@ -99,14 +117,18 @@ pub(crate) fn library_total(snapshot: &AppSnapshot) -> Option<usize> {
     Some(library.library.skills.len() + every(snapshot).count())
 }
 
-/// The plugins shipping a skill whose slug each library skill shares, compared the way the
-/// library compares slugs, plugins by name.
-pub(crate) fn plugins_sharing(snapshot: &AppSnapshot) -> BTreeMap<&SkillId, Vec<&Plugin>> {
+/// For each library skill, the plugins of `listed`, the plugin skills a page lists beside it,
+/// shipping a skill of its slug, compared the way the library compares slugs, plugins in
+/// `listed`'s order.
+pub(crate) fn plugins_sharing<'a>(
+    snapshot: &'a AppSnapshot,
+    listed: impl IntoIterator<Item = PluginEntry<'a>>,
+) -> BTreeMap<&'a SkillId, Vec<&'a Plugin>> {
     let mut sharing: BTreeMap<&SkillId, Vec<&Plugin>> = BTreeMap::new();
     let Some(library) = &snapshot.library else {
         return sharing;
     };
-    for entry in every(snapshot) {
+    for entry in listed {
         if let Some(id) = library.keys.get(&entry.skill.key) {
             let plugins = sharing.entry(id).or_default();
             if !plugins.iter().any(|plugin| plugin.id == entry.plugin.id) {

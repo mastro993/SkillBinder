@@ -9,7 +9,7 @@ use super::super::library_copies::{AgentRow, Placement, placements};
 use super::super::library_items::{ITEM_GROUP, RowEnd, SkillItem, row_frame};
 use super::super::skill_picker::Place;
 use super::super::snapshot_query::{
-    Entry, ListEntry, ListModel, Places, has_update, plugins_sharing,
+    Entry, ListEntry, ListModel, Places, has_update, page_plugin_skills, plugins_sharing,
 };
 use super::super::workspace_targets::folders;
 use super::ListProfile;
@@ -53,7 +53,8 @@ impl NativeView {
             library,
             // The review glyph counts the copies that need review in every scope.
             placed: placements(&library.copies, &[]),
-            sharing: plugins_sharing(&self.snapshot),
+            // A row marks the plugins whose skill of its slug the page lists too (L2).
+            sharing: plugins_sharing(&self.snapshot, page_plugin_skills(&self.snapshot, profile)),
             // A narrow list has no room for folder tags.
             tags: grid || width >= NARROW_LIST,
         };

@@ -449,7 +449,8 @@ mod scoped;
 mod skill_list;
 pub(crate) use found_here::{FoundRow, Here, found_here};
 pub(crate) use plugins::{
-    PluginEntry, agent_plugin_skills, library_total, library_twin, plugins_sharing,
+    PluginEntry, agent_plugin_skills, library_total, library_twin, page_plugin_skills,
+    plugins_sharing,
 };
 pub(crate) use scoped::workspace_skills;
 pub(super) use scoped::{agent_skills, matching, page_skills, searched};

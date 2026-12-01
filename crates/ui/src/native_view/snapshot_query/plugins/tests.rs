@@ -173,10 +173,54 @@ fn other_agents_universal_and_workspaces_list_no_plugin_skill() {
         || entry.starts_with("ignored:")));
 }
 
+/// Each library skill a page marks "Also in", with the plugins it names.
+fn marked<'a>(
+    snapshot: &'a AppSnapshot,
+    profile: &ListProfile<'_>,
+) -> Vec<(&'a str, Vec<&'a str>)> {
+    plugins_sharing(snapshot, page_plugin_skills(snapshot, profile))
+        .into_iter()
+        .map(|(id, plugins)| {
+            let names = plugins.iter().map(|plugin| plugin.name.as_str()).collect();
+            (id.as_str(), names)
+        })
+        .collect()
+}
+
+#[test]
+fn a_page_marks_only_the_plugins_whose_skill_it_lists_too() {
+    let snapshot = places()
+        .skill("frontend-design", "", None)
+        .plugin("frontend-design", &["frontend-design"], true)
+        .plugin("fstack", &["sql-review"], false)
+        .build();
+    let both = vec![("sql-review", vec!["fstack"])];
+    assert_eq!(
+        marked(&snapshot, &ALL),
+        [
+            ("frontend-design", vec!["frontend-design"]),
+            both[0].clone()
+        ]
+    );
+    let claude = agents_page(&snapshot, Place::Agent("claude-code".to_owned()));
+    assert_eq!(
+        marked(&snapshot, &claude),
+        both,
+        "an Off plugin's skill is not listed"
+    );
+    let cursor = agents_page(&snapshot, Place::Agent("cursor".to_owned()));
+    assert_eq!(marked(&snapshot, &cursor), [], "Cursor has no plugin");
+    assert_eq!(
+        marked(&snapshot, &agents_page(&snapshot, Place::Universal)),
+        []
+    );
+    assert_eq!(marked(&snapshot, &workspace(&snapshot, "atlas-web")), []);
+}
+
 #[test]
 fn a_library_skill_shares_its_slug_with_plugins_by_name_ignoring_case() {
     let snapshot = world();
-    let sharing = plugins_sharing(&snapshot);
+    let sharing = plugins_sharing(&snapshot, page_plugin_skills(&snapshot, &ALL));
     let names: Vec<(&str, Vec<&str>)> = sharing
         .iter()
         .map(|(id, plugins)| {
@@ -201,7 +245,7 @@ fn a_library_skill_shares_its_slug_with_plugins_by_name_ignoring_case() {
 #[test]
 fn without_plugins_library_is_unchanged() {
     let snapshot = places().build();
-    assert!(plugins_sharing(&snapshot).is_empty());
+    assert!(plugins_sharing(&snapshot, page_plugin_skills(&snapshot, &ALL)).is_empty());
     assert_eq!(library_total(&snapshot), Some(5));
     assert!(agent_plugin_skills(&snapshot, "claude-code").is_empty());
 }

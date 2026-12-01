@@ -46,7 +46,7 @@ pub(super) struct SkillItem<'a> {
     pub drifted: bool,
     /// Where the skill's copies stand; `None` while it has none.
     pub placement: Option<&'a Placement>,
-    /// The plugins that ship the skill's slug too, by name: Library and an agent's page mark it
+    /// The plugins whose skill of the same slug the page lists too, by name, which mark it
     /// "Also in <plugin>" (L2).
     pub plugins: &'a [&'a Plugin],
     pub end: RowEnd<'a>,
@@ -284,14 +284,10 @@ fn name_marks(item: &SkillItem<'_>, cx: &App) -> Vec<AnyElement> {
     }
 }
 
-/// The outline mark "Also in caveman" of a library skill whose slug a plugin ships too, on
-/// Library and an agent's page, which list both rows (L2): it names the first plugin by name, its
-/// tooltip every one, and it opens the first plugin's page rather than the skill's.
+/// The outline mark "Also in caveman" of a library skill whose slug a plugin skill the page
+/// lists shares (L2): it names the first plugin by name, its tooltip every one, and it opens the
+/// first plugin's page rather than the skill's. It fades with an inactive skill's folder tag.
 fn also_in(item: &SkillItem<'_>, cx: &mut Context<NativeView>) -> Option<AnyElement> {
-    match item.end {
-        RowEnd::Places(_) | RowEnd::Agent(_) => {}
-        RowEnd::Workspace(_) => return None,
-    }
     let first = item.plugins.first()?;
     let names: Vec<&str> = item
         .plugins
@@ -303,6 +299,7 @@ fn also_in(item: &SkillItem<'_>, cx: &mut Context<NativeView>) -> Option<AnyElem
         .id(format!("also-in-{}", item.skill.id))
         .flex_none()
         .cursor_pointer()
+        .when(item.dimmed(), |mark| mark.opacity(DIM))
         .tooltip(tooltip(also_in_plugins(&names)))
         .on_click(cx.listener(move |view, _, window, cx| {
             cx.stop_propagation();

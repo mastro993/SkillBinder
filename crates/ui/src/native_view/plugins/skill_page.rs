@@ -1,7 +1,7 @@
 //! A plugin skill's own page (variant A): its name, description, a "From plugin" chip that opens
-//! the plugin, and "Also in Library" when the library holds its slug (A15), then its front matter and SKILL.md as a library skill's page shows them. A
-//! plugin skill is never a library skill, so the page has no activation, preset, or workspace
-//! controls (A4).
+//! the plugin, and "Also in Library" when the library holds its slug (A15), then its front matter
+//! and SKILL.md as a library skill's page shows them. A plugin skill is never a library skill, so
+//! the page has no activation, preset, or workspace controls (A4).
 
 use super::super::NativeView;
 use super::super::route::Route;

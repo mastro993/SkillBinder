@@ -3,11 +3,11 @@
 //! with the counts its toolbar shows.
 
 use super::super::skill_list::ListProfile;
-use super::super::skill_picker::Place;
 use super::plugins::{library_plugin_skills, plugin_counts};
 use super::{
-    FilterCounts, FoundRow, Here, LibraryFilter, Places, PluginEntry, Query, agent_plugin_skills,
-    filter_counts, found_here, has_update, library_skills, matching, page_skills, workspace_skills,
+    FilterCounts, FoundRow, Here, LibraryFilter, Places, PluginEntry, Query, filter_counts,
+    found_here, has_update, library_skills, matching, page_plugin_skills, page_skills,
+    workspace_skills,
 };
 use skillbinder_proto::{AppSnapshot, PresetId, Skill, SkillId};
 
@@ -98,7 +98,7 @@ impl ListModel<'_> {
     }
 
     /// Whether a place page's list starts with the line saying nothing is on there: no library
-    /// skill is, and nothing narrows the list (U9, A5).
+    /// or plugin skill is, and nothing narrows the list (U9, A5).
     pub(crate) fn nothing_on(&self) -> bool {
         let none = match self.counts {
             ListCounts::Library(_) => false,
@@ -148,21 +148,14 @@ pub(crate) fn skill_list<'a>(
             query.search,
             query.place,
         ),
-        ListProfile::Agents { place, ids, .. } => {
-            // Universal's page lists no plugin skill: plugins are an agent's own (P4).
-            let loaded = match place {
-                Place::Agent(id) => agent_plugin_skills(snapshot, id),
-                Place::Universal | Place::Workspace(_) => Vec::new(),
-            };
-            place_list(
-                snapshot,
-                page_skills(snapshot, active, ids),
-                loaded,
-                Here::Agents(ids),
-                query.search,
-                query.place,
-            )
-        }
+        ListProfile::Agents { ids, .. } => place_list(
+            snapshot,
+            page_skills(snapshot, active, ids),
+            page_plugin_skills(snapshot, profile),
+            Here::Agents(ids),
+            query.search,
+            query.place,
+        ),
     }
 }
 
