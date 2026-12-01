@@ -1,8 +1,7 @@
 //! Molecule: a split button, an action joined to a menu. Kit's `DropdownButton` draws the action
 //! half; its own menu half opens Kit's `PopupMenu`, so the menu half is a `Button` with a chevron,
 //! its leading corners square, opening the design's [`Menu`](crate::menu) below it, lined up
-//! with its trailing edge. A
-//! filled variant draws a line between the halves in its pressed fill.
+//! with its trailing edge. A filled variant draws a line between the halves in its pressed fill.
 
 use crate::menu::{Items, MenuEdge, menu_button};
 use crate::tokens::space;

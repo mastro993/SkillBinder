@@ -2,8 +2,9 @@
 //! the page's status segments with their counts and the Updates chip, the gap, and the List and
 //! Grid segments. Library's segments are All, Active, and Inactive; a place page's are All, On
 //! here, Not in library, and Ignored. Each kind of page keeps its own filters for the session,
-//! every place page sharing one, and they combine with the search. Below [`FOLD_SEGMENTS`] the segments fold into one menu button. List or Grid
-//! is one choice for every page, kept across launches.
+//! every place page sharing one, and they combine with the search. Below [`FOLD_SEGMENTS`] the
+//! segments fold into one menu button. List or Grid is one choice for every page, kept across
+//! launches.
 
 use super::super::NativeView;
 use super::super::snapshot_query::{

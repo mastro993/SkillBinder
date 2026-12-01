@@ -1,6 +1,6 @@
 //! Organism: the app's context menu, rows with an icon, a label, and a trailing check or submenu
-//! chevron, opened at the pointer above a backdrop that swallows clicks outside it. A menu is an
-//! overlay [`crate::Surface`].
+//! chevron, opened at the pointer or below a menu button above a backdrop that swallows clicks
+//! outside it. A menu is an overlay [`crate::Surface`].
 //!
 //! GPUI Kit's `PopupMenu` fixes its row height, separators, and corners and cannot animate in,
 //! so the app draws its own. One `Menu` entity holds a menu, what one of its rows opens beside it,
