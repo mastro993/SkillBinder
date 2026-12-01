@@ -7,10 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use skillbinder_proto::{
     AgentDir, AgentOption, AppSnapshot, AppUpdateSnapshot, AppUpdateState, AppVersion, Bootstrap,
     Candidate, CandidateId, CandidateLocation, Channel, DirRole, Drift, ExploreSnapshot, FolderId,
-    GitInstall, Library, LibrarySnapshot, Onboarding, OnboardingStep, Preferences, Preset,
-    PresetIcon, PresetId, SameSlug, ScanSnapshot, Skill, SkillDetails, SkillId, SkillUpdate,
-    StepStatus, SyncSnapshot, Targets, UpdateCheck, ValidationStatus, Workspace, WorkspaceId,
-    WorkspaceTargets,
+    GitInstall, Library, LibrarySnapshot, Onboarding, OnboardingStep, PluginsSnapshot, Preferences,
+    Preset, PresetIcon, PresetId, SameSlug, ScanSnapshot, Skill, SkillDetails, SkillId,
+    SkillUpdate, StepStatus, SyncSnapshot, Targets, UpdateCheck, ValidationStatus, Workspace,
+    WorkspaceId, WorkspaceTargets,
 };
 
 /// The fixture's home folder.
@@ -84,6 +84,7 @@ impl Fixture {
                 updating: None,
                 update_all_outcome: None,
                 explore: ExploreSnapshot::default(),
+                plugins: PluginsSnapshot::default(),
                 sync: SyncSnapshot::default(),
                 syncing: None,
                 activation: None,

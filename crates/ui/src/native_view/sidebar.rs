@@ -379,7 +379,14 @@ fn needs_sync(sync: &SyncSnapshot) -> bool {
 /// Whether the row opening `row` is selected on `current`: Library is selected while it lists
 /// every skill and on a skill's page. Presets are activated in place and never select a route.
 fn nav_selected(current: &Route, row: &Route) -> bool {
-    current == row || matches!((current, row), (Route::Skill(_), Route::Library))
+    current == row
+        || matches!(
+            (current, row),
+            (
+                Route::Skill(_) | Route::Plugin(_) | Route::PluginSkill(..),
+                Route::Library
+            )
+        )
 }
 
 #[cfg(test)]
@@ -389,8 +396,14 @@ mod tests {
     use super::{nav_selected, visible_width};
 
     #[test]
-    fn library_is_selected_on_the_starting_route_and_on_a_skill_page() {
-        for current in [Route::default(), Route::Skill(id("review"))] {
+    fn library_is_selected_on_the_starting_route_and_on_skill_and_plugin_pages() {
+        let plugin = skillbinder_proto::PluginId("fstack@fedemas".to_owned());
+        for current in [
+            Route::default(),
+            Route::Skill(id("review")),
+            Route::Plugin(plugin.clone()),
+            Route::PluginSkill(plugin, "tdd".to_owned()),
+        ] {
             assert!(nav_selected(&current, &Route::Library), "{current:?}");
             assert!(!nav_selected(&current, &Route::Sync), "{current:?}");
         }

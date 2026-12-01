@@ -1,7 +1,7 @@
 //! Navigable routes and the in-memory back/forward history between them.
 
 use super::agent_page::agent_fallback;
-use skillbinder_proto::{AppSnapshot, SkillId, WorkspaceId};
+use skillbinder_proto::{AppSnapshot, PluginId, SkillId, WorkspaceId};
 
 /// A navigable page.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -12,6 +12,10 @@ pub(super) enum Route {
     Library,
     /// A library skill's page, with its files: `skill/{id}`.
     Skill(SkillId),
+    /// A plugin's page, under Library's Plugins tab.
+    Plugin(PluginId),
+    /// A plugin skill's page: its plugin and its slug.
+    PluginSkill(PluginId, String),
     /// A workspace's page: `workspace/{id}`.
     Workspace(WorkspaceId),
     /// One of your agents' page, by registry id: `agent/{id}`.
@@ -23,11 +27,22 @@ pub(super) enum Route {
     Settings,
 }
 
-/// The page `snapshot` shows for `route`: a removed workspace's page opens Library, and an
-/// agent's or Universal's page follows [`agent_fallback`].
+/// The page `snapshot` shows for `route`: a removed workspace's page opens Library; a plugin no
+/// read lists any more opens Library, which shows its Plugins tab, and a skill its plugin no
+/// longer ships opens the plugin; an agent's or Universal's page follows [`agent_fallback`].
 pub(super) fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
+    let plugins = &snapshot.plugins;
+    let plugin_gone = |id: &PluginId| !plugins.reading && plugins.plugin(id).is_none();
     match route {
         Route::Workspace(id) if !snapshot.workspaces.iter().any(|w| w.id == id) => Route::Library,
+        Route::Plugin(id) | Route::PluginSkill(id, _) if plugin_gone(&id) => Route::Library,
+        Route::PluginSkill(id, slug)
+            if plugins
+                .plugin(&id)
+                .is_some_and(|plugin| !plugin.skills.iter().any(|skill| skill.slug == slug)) =>
+        {
+            Route::Plugin(id)
+        }
         route => agent_fallback(&snapshot.agents, &snapshot.home, route),
     }
 }
@@ -71,7 +86,9 @@ impl History {
 mod tests {
     use super::super::snapshot_query::fixture::Fixture;
     use super::{History, Route, fallback};
-    use skillbinder_proto::WorkspaceId;
+    use skillbinder_proto::{
+        Plugin, PluginId, PluginSkill, PluginSource, PluginsSnapshot, WorkspaceId,
+    };
 
     #[test]
     fn the_app_starts_on_library() {
@@ -90,6 +107,37 @@ mod tests {
         );
         assert_eq!(fallback(&snapshot, Route::Universal), Route::Library);
         assert_eq!(fallback(&snapshot, Route::Sync), Route::Sync);
+    }
+
+    #[test]
+    fn pages_whose_plugin_or_plugin_skill_is_gone_fall_back() {
+        let mut snapshot = Fixture::new().build();
+        let fstack = PluginId("fstack@github.com/mastro993/fstack".to_owned());
+        let page = Route::Plugin(fstack.clone());
+        let skill = |slug: &str| Route::PluginSkill(fstack.clone(), slug.to_owned());
+        // Until the first read lands, nothing is known to be gone.
+        assert!(snapshot.plugins.reading);
+        assert_eq!(fallback(&snapshot, page.clone()), page);
+        snapshot.plugins = PluginsSnapshot {
+            reading: false,
+            ..PluginsSnapshot::default()
+        };
+        assert_eq!(fallback(&snapshot, page.clone()), Route::Library);
+        assert_eq!(fallback(&snapshot, skill("tdd")), Route::Library);
+        snapshot.plugins.plugins.push(Plugin {
+            id: fstack.clone(),
+            name: "fstack".to_owned(),
+            description: String::new(),
+            source: PluginSource::Local,
+            skills: vec![PluginSkill {
+                slug: "tdd".to_owned(),
+                description: String::new(),
+            }],
+            installs: Vec::new(),
+        });
+        assert_eq!(fallback(&snapshot, page.clone()), page);
+        assert_eq!(fallback(&snapshot, skill("tdd")), skill("tdd"));
+        assert_eq!(fallback(&snapshot, skill("gone")), page);
     }
 
     #[test]
