@@ -1,0 +1,7 @@
+{
+  "name": "fstack",
+  "version": "0.9.0",
+  "description": "Design, prototype, plan, and ship features with coding agents.",
+  "repository": "https://github.com/mastro993/fstack",
+  "license": "MIT"
+}

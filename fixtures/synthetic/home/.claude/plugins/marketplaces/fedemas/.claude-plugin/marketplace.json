@@ -1,0 +1,10 @@
+{
+  "name": "fedemas",
+  "plugins": [
+    {
+      "name": "fstack",
+      "source": "./",
+      "description": "Federico Mastrini's agent skills."
+    }
+  ]
+}

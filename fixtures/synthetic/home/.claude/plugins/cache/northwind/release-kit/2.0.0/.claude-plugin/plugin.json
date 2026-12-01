@@ -1,0 +1,5 @@
+{
+  "name": "release-kit",
+  "version": "2.0.0",
+  "description": "Release notes and changelogs from merged pull requests."
+}

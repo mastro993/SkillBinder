@@ -10,10 +10,7 @@ use crate::places::Places;
 use serde::Deserialize;
 use serde_json::Value;
 use skillbinder_proto::*;
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, path::PathBuf};
 
 #[derive(Deserialize)]
 struct Records {
@@ -71,36 +68,28 @@ pub(super) fn read(places: &Places) -> AppResult<Vec<Installed>> {
     let enabled = settings.map(|s| s.enabled_plugins).unwrap_or_default();
     let mut installed = Vec::new();
     for (key, records) in records.plugins {
+        // A key without a marketplace is a plugin with no source.
+        let (name, market) = key
+            .rsplit_once('@')
+            .map_or((key.as_str(), None), |(name, market)| (name, Some(market)));
         // Project and local scopes belong to one project, never listed (P4).
         for record in records.into_iter().filter(|record| record.scope == "user") {
-            let (source, listed_description) = match key.rsplit_once('@') {
-                Some((name, market)) => marketplaces.source(name, market)?,
+            let (source, listed_description) = match market {
+                Some(market) => marketplaces.source(name, market)?,
                 None => (PluginSource::Local, None),
             };
             installed.push(Installed {
-                name: key
-                    .rsplit_once('@')
-                    .map_or(key.as_str(), |(name, _)| name)
-                    .to_owned(),
+                name: name.to_owned(),
                 source,
                 install: PluginInstall {
                     agent: PluginAgent::ClaudeCode,
                     version: record.version,
                     off: enabled.get(&key) == Some(&Value::Bool(false)),
                 },
-                root: absolute(&plugins, record.install_path),
+                root: record.install_path,
                 listed_description,
             });
         }
     }
     Ok(installed)
-}
-
-/// `path` as recorded, which Claude Code writes absolute, else under the plugins folder.
-fn absolute(plugins: &Path, path: PathBuf) -> PathBuf {
-    if path.is_absolute() {
-        path
-    } else {
-        plugins.join(path)
-    }
 }
