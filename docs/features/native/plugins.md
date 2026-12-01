@@ -1,6 +1,6 @@
 # Plugins
 
-Library's Plugins tab lists the plugins your plugin agents have installed, with a page for each plugin and for each of its skills, all read-only ([spec](../../specs/plugins.md), ADR 0034, ADR 0041; [architecture](../../architecture/native-plugins.md)). Claude Code is the first plugin agent; Install, Update, and Uninstall come in later slices. SkillBinder never writes a plugin's files or an agent's settings.
+Library's Plugins tab lists the plugins your plugin agents have installed, with a page for each plugin and for each of its skills, all read-only; All skills and your agents' pages list the plugins' skills beside library skills ([Library rows](library-rows.md#plugin-skills)) ([spec](../../specs/plugins.md), ADR 0034, ADR 0041; [architecture](../../architecture/native-plugins.md)). Claude Code is the first plugin agent; Install, Update, and Uninstall come in later slices. SkillBinder never writes a plugin's files or an agent's settings.
 
 ## Reading
 
@@ -25,4 +25,4 @@ The page is one scroll, crumbed Library › Plugins › fstack, where Library op
 
 ## Plugin skill page
 
-The page is crumbed Library › Plugins › fstack › feature-design. It shows the skill's slug, its description, and an outline "From plugin fstack" chip that opens the plugin's page, then its front matter as a table and its SKILL.md, as a library skill's page does. There are no activation, preset, or workspace controls. Back returns to the plugin's page. When a read no longer lists the plugin, its pages fall back to the Plugins tab; a skill the plugin no longer ships falls back to the plugin's page, which reads its README again.
+The page is crumbed Library › Plugins › fstack › feature-design. It shows the skill's slug, its description, an outline "From plugin fstack" chip that opens the plugin's page, and, when the library holds a skill of the same slug, an outline "Also in Library" chip with the libraries glyph, which opens Library on All skills with its search and filters cleared, scrolled to that skill, then its front matter as a table and its SKILL.md, as a library skill's page does. There are no activation, preset, or workspace controls. Back returns to the plugin's page. When a read no longer lists the plugin, its pages fall back to the Plugins tab; a skill the plugin no longer ships falls back to the plugin's page, which reads its README again.
