@@ -64,12 +64,14 @@ pub(crate) enum Area {
     AppUpdate,
     CommandLine,
     Mcp,
+    /// Agents' plugins.
+    Plugins,
     /// The database, journals, and recovery.
     Storage,
 }
 
 impl Area {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Session,
         Self::App,
         Self::Ui,
@@ -87,6 +89,7 @@ impl Area {
         Self::AppUpdate,
         Self::CommandLine,
         Self::Mcp,
+        Self::Plugins,
         Self::Storage,
     ];
     /// The longest name's length, which every area is padded to.
@@ -111,6 +114,7 @@ impl Area {
             Self::AppUpdate => "app-update",
             Self::CommandLine => "command-line",
             Self::Mcp => "mcp",
+            Self::Plugins => "plugins",
             Self::Storage => "storage",
         }
     }

@@ -22,6 +22,8 @@ mod onboarding;
 mod payload;
 mod pending_changes;
 mod persistence;
+mod places;
+mod plugins;
 mod programs;
 mod reconcile;
 mod records;

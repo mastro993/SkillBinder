@@ -9,6 +9,7 @@ mod settings;
 mod tests;
 
 use crate::{
+    places::Places,
     programs::{self, Stopped},
     shutdown::Shutdown,
 };
@@ -16,7 +17,6 @@ use skillbinder_proto::{
     AppError, AppResult, ErrorCategory, McpClient, McpClientState, McpClientStatus,
 };
 use std::{
-    collections::BTreeMap,
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
     process::Command,
@@ -162,35 +162,6 @@ fn cursor_folder(places: &Places) -> PathBuf {
 
 fn cursor_files(places: &Places) -> Vec<PathBuf> {
     vec![cursor_folder(places).join("mcp.json")]
-}
-
-/// The home and environment the agents' folders are under.
-#[derive(Clone, Debug)]
-pub(crate) struct Places {
-    pub home: PathBuf,
-    pub environment: BTreeMap<String, String>,
-}
-
-impl Places {
-    /// The environment variable `name`, unless empty. Windows ignores case, and names `PATH`
-    /// `Path`.
-    fn get(&self, name: &str) -> Option<&str> {
-        self.environment
-            .iter()
-            .find(|(key, _)| {
-                if cfg!(windows) {
-                    key.eq_ignore_ascii_case(name)
-                } else {
-                    *key == name
-                }
-            })
-            .map(|(_, value)| value.as_str())
-            .filter(|value| !value.is_empty())
-    }
-
-    fn variable(&self, name: &str) -> Option<PathBuf> {
-        self.get(name).map(PathBuf::from)
-    }
 }
 
 /// The agents' programs and settings, as this app finds them.

@@ -1,0 +1,125 @@
+//! Matching installs across agents into plugins (A5, design T4): one plugin when names and
+//! locations match, or, where no location is recorded, names and marketplace names. A local
+//! plugin is also keyed by its agent, so two agents' local plugins of one name stay apart.
+
+use super::{Files, Found, Installed, manifest};
+use skillbinder_proto::*;
+use std::collections::BTreeMap;
+
+pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppError)>) -> Found {
+    let mut groups: BTreeMap<PluginId, Vec<Installed>> = BTreeMap::new();
+    for install in installed {
+        groups.entry(identity(&install)).or_default().push(install);
+    }
+    let mut found = Found {
+        errors,
+        ..Found::default()
+    };
+    for (id, mut installs) in groups {
+        installs.sort_by_key(|install| install.install.agent);
+        installs.dedup_by_key(|install| install.install.agent);
+        let Some(first) = installs.first() else {
+            continue;
+        };
+        let mut plugin = Plugin {
+            id: id.clone(),
+            name: first.name.clone(),
+            description: String::new(),
+            source: first.source.clone(),
+            skills: Vec::new(),
+            installs: installs.iter().map(|i| i.install.clone()).collect(),
+        };
+        // The newest install's folder says what the plugin holds.
+        let newest = plugin.version().map(str::to_owned);
+        let primary = installs
+            .iter()
+            .find(|i| i.install.version == newest)
+            .unwrap_or(first);
+        let contents = manifest::read(&primary.root);
+        plugin.description = contents
+            .description
+            .or_else(|| primary.listed_description.clone())
+            .unwrap_or_default();
+        let mut files = Files {
+            root: primary.root.clone(),
+            skills: BTreeMap::new(),
+        };
+        for (slug, (skill, folder)) in contents.skills {
+            plugin.skills.push(skill);
+            files.skills.insert(slug, folder);
+        }
+        found.files.insert(id, files);
+        found.plugins.push(plugin);
+    }
+    found
+        .plugins
+        .sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+    found
+}
+
+fn identity(install: &Installed) -> PluginId {
+    let name = &install.name;
+    PluginId(match &install.source {
+        PluginSource::Marketplace {
+            plugin: Some(location),
+            ..
+        }
+        | PluginSource::Git(location) => format!("{name}@{}", location_key(location)),
+        PluginSource::Marketplace { name: market, .. } => format!("{name}@{market}"),
+        PluginSource::Npm(package) => format!("{name}@npm:{package}"),
+        PluginSource::Local => format!("{name}@local:{}", install.install.agent.id()),
+    })
+}
+
+/// A location's repository and folder spelled one way, whether written `owner/repo`, as an
+/// HTTPS URL, or as an SSH address.
+fn location_key(location: &PluginLocation) -> String {
+    let repository = location.repository.to_lowercase();
+    let repository = repository
+        .split_once("://")
+        .map_or(repository.as_str(), |(_, rest)| rest);
+    let repository = match repository.strip_prefix("git@") {
+        Some(rest) => rest.replacen(':', "/", 1),
+        // GitHub's `owner/repo` names no host.
+        None if !repository
+            .split('/')
+            .next()
+            .unwrap_or_default()
+            .contains('.') =>
+        {
+            format!("github.com/{repository}")
+        }
+        None => repository.to_owned(),
+    };
+    let repository = repository.trim_end_matches('/').trim_end_matches(".git");
+    match &location.path {
+        Some(path) => format!("{repository}/{path}"),
+        None => repository.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::location_key;
+    use skillbinder_proto::PluginLocation;
+
+    #[test]
+    fn a_repository_is_one_key_however_it_is_written() {
+        let key = |repository: &str| {
+            location_key(&PluginLocation {
+                repository: repository.to_owned(),
+                path: Some("plugins/expo".to_owned()),
+                git_ref: None,
+            })
+        };
+        let expected = "github.com/expo/skills/plugins/expo";
+        for written in [
+            "expo/skills",
+            "https://github.com/expo/skills.git",
+            "git@github.com:expo/skills.git",
+            "https://GitHub.com/expo/skills/",
+        ] {
+            assert_eq!(key(written), expected, "{written}");
+        }
+    }
+}

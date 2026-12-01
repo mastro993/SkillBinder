@@ -1,7 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "Fixture failures must abort the test.")]
 
 use super::*;
-use std::fs;
+use std::{collections::BTreeMap, fs};
 
 /// A command path a shell would split and a JSON string would need to escape.
 const COMMAND: &str = r#"/Users/a b/"q"/skillbinder"#;
