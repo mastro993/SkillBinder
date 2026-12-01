@@ -1,7 +1,7 @@
 //! Library's Plugins tab: each plugin once, sorted by name, with its source, description, skill
 //! count, and the logos of the agents that have it; searched by name. An agent whose records
-//! can't be read adds a line above the list, and never reads as "No plugins"; placeholder rows
-//! stand in while the first read runs.
+//! can't be read adds a line above the list, and never reads as "No plugins"; a search that
+//! keeps none reads "No plugins match"; placeholder rows stand in while the first read runs.
 
 use super::super::NativeView;
 use super::super::library::LibraryTab;
@@ -22,6 +22,27 @@ use skillbinder_proto::{AppError, Plugin, PluginAgent, PluginsSnapshot};
 
 /// How many placeholder rows stand in for plugins while the first read runs.
 const PLACEHOLDERS: usize = 3;
+
+/// Why the tab lists no plugin once a read has landed.
+#[derive(Debug, PartialEq, Eq)]
+enum Nothing {
+    /// The search keeps none of the plugins.
+    NoMatch,
+    /// Your plugin agents have none installed.
+    NoPlugins,
+    /// An agent's records can't be read, so it may have some.
+    Unread,
+}
+
+fn nothing_shown(plugins: &PluginsSnapshot) -> Nothing {
+    if !plugins.plugins.is_empty() {
+        Nothing::NoMatch
+    } else if plugins.errors.is_empty() {
+        Nothing::NoPlugins
+    } else {
+        Nothing::Unread
+    }
+}
 
 /// The plugins whose name holds `query`, ignoring case; an empty query keeps every one.
 pub(in super::super) fn matching<'a>(plugins: &'a PluginsSnapshot, query: &str) -> Vec<&'a Plugin> {
@@ -65,15 +86,21 @@ impl NativeView {
                     .rows(shown.into_iter().map(|plugin| self.plugin_row(plugin, cx)))
                     .into_any_element(),
             )
-        } else if plugins.errors.is_empty() {
-            Some(
-                EmptyState::new("plugins-empty", "No plugins")
-                    .icon("puzzle")
-                    .into_any_element(),
-            )
         } else {
-            // An agent whose records can't be read may have plugins: its line says so instead.
-            None
+            match nothing_shown(plugins) {
+                Nothing::NoMatch => Some(
+                    EmptyState::new("plugins-no-match", "No plugins match")
+                        .icon("search")
+                        .into_any_element(),
+                ),
+                Nothing::NoPlugins => Some(
+                    EmptyState::new("plugins-empty", "No plugins")
+                        .icon("puzzle")
+                        .into_any_element(),
+                ),
+                // An agent whose records can't be read may have plugins: its line says so.
+                Nothing::Unread => None,
+            }
         };
         let content = v_flex()
             .id("plugins-content")
@@ -157,8 +184,10 @@ fn read_error(agent: PluginAgent, error: &AppError) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::matching;
-    use skillbinder_proto::{Plugin, PluginId, PluginSource, PluginsSnapshot};
+    use super::{Nothing, matching, nothing_shown};
+    use skillbinder_proto::{
+        AppError, Plugin, PluginAgent, PluginId, PluginSource, PluginsSnapshot,
+    };
 
     #[test]
     fn search_matches_plugin_names_ignoring_case() {
@@ -184,5 +213,27 @@ mod tests {
         assert_eq!(names(""), ["caveman", "fstack"]);
         assert_eq!(names(" FST "), ["fstack"]);
         assert_eq!(names("skills"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_empty_tab_says_why() {
+        let mut snapshot = PluginsSnapshot {
+            reading: false,
+            ..PluginsSnapshot::default()
+        };
+        assert_eq!(nothing_shown(&snapshot), Nothing::NoPlugins);
+        snapshot
+            .errors
+            .push((PluginAgent::ClaudeCode, AppError::storage()));
+        assert_eq!(nothing_shown(&snapshot), Nothing::Unread);
+        snapshot.plugins.push(Plugin {
+            id: PluginId("fstack".to_owned()),
+            name: "fstack".to_owned(),
+            description: String::new(),
+            source: PluginSource::Local,
+            skills: Vec::new(),
+            installs: Vec::new(),
+        });
+        assert_eq!(nothing_shown(&snapshot), Nothing::NoMatch);
     }
 }

@@ -84,6 +84,8 @@ impl NativeView {
         let workspace_exists = |id: &WorkspaceId| latest.workspaces.iter().any(|p| &p.id == id);
         if self.route != shown {
             self.leave_page();
+            // A plugin skill its plugin no longer ships falls back to the plugin's page.
+            self.load_plugin_file(&self.route.clone(), cx);
         }
         self.follow_update_all(&latest, cx);
         if self

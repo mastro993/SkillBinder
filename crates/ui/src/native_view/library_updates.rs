@@ -1,6 +1,7 @@
 //! Skill updates in Library: the Update buttons of skills whose source has an update, Update all,
 //! the last update's result, and why a check or update failed.
 
+use super::library::LibraryTab;
 use super::without_git::{CHECK_NEEDS_GIT, needs_git};
 use super::{NativeView, Route, snapshot_query};
 use gpui_kit::component::{ActiveTheme, Sizable, Size, progress::ProgressCircle, v_flex};
@@ -184,6 +185,10 @@ impl NativeView {
     /// Library with the Updates filter on and the last Update all's outcome, where the menu's
     /// `Updated n · m failed` leads.
     pub(crate) fn show_library_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The Plugins tab lists no skills, so their updates show under All skills.
+        if self.library_tab == LibraryTab::Plugins {
+            self.library_tab = LibraryTab::All;
+        }
         self.library_filter.updates = true;
         self.navigate(Route::Library, window, cx);
         self.update_outcome = self.snapshot.update_all_outcome.clone();

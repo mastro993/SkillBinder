@@ -13,7 +13,7 @@ Library's Plugins tab lists the plugins your plugin agents have installed, with 
 
 Library's header tabs read All skills, Plugins with the puzzle glyph and the number of plugins, a divider, then the folders. Plugins shows also with no plugin agent chosen. Like a folder tab, it lasts the session and is not part of Back and Forward.
 
-The tab has its own search field, "Search plugins", which filters by plugin name. Each plugin is one row in one card, sorted by name: the puzzle glyph on a muted tile, its name and source (the marketplace's name, or "Local"), its description on one line, then "10 skills", the logos of the agents that have it, and a chevron. A row opens the plugin's page. Three placeholder rows show while the first read runs, and "No plugins" with the puzzle glyph when nothing is installed.
+The tab has its own search field, "Search plugins", which filters by plugin name. Each plugin is one row in one card, sorted by name: the puzzle glyph on a muted tile, its name and source (the marketplace's name, or "Local"), its description on one line, then "10 skills", the logos of the agents that have it, and a chevron. A row opens the plugin's page. Three placeholder rows show while the first read runs, "No plugins" with the puzzle glyph when nothing is installed, and "No plugins match" with the search glyph when the search keeps none.
 
 ## Plugin page
 
@@ -25,4 +25,4 @@ The page is one scroll, crumbed Library › Plugins › fstack, where Library op
 
 ## Plugin skill page
 
-The page is crumbed Library › Plugins › fstack › feature-design. It shows the skill's slug, its description, and an outline "From plugin fstack" chip that opens the plugin's page, then its front matter as a table and its SKILL.md, as a library skill's page does. There are no activation, preset, or workspace controls. Back returns to the plugin's page. When a read no longer lists the plugin, its pages fall back to the Plugins tab; a skill the plugin no longer ships falls back to the plugin's page.
+The page is crumbed Library › Plugins › fstack › feature-design. It shows the skill's slug, its description, and an outline "From plugin fstack" chip that opens the plugin's page, then its front matter as a table and its SKILL.md, as a library skill's page does. There are no activation, preset, or workspace controls. Back returns to the plugin's page. When a read no longer lists the plugin, its pages fall back to the Plugins tab; a skill the plugin no longer ships falls back to the plugin's page, which reads its README again.
