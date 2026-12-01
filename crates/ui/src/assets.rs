@@ -62,6 +62,7 @@ const ICONS: &[(&str, &[u8])] = &[
     icon!("heart", "FavouriteIcon"),
     icon!("idea", "Idea01Icon"),
     icon!("image", "Image01Icon"),
+    icon!("import", "ImportIcon"),
     icon!("laptop", "LaptopIcon"),
     icon!("layers", "Layers01Icon"),
     icon!("libraries", "LibrariesIcon"),

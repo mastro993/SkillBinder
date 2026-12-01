@@ -359,7 +359,7 @@ impl NativeView {
             Route::Library => self.library_header_actions(cx),
             Route::Skill(ref id) => self.skill_header_actions(&id.clone(), cx),
             Route::Workspace(ref id) => {
-                vec![self.add_skill_button(Place::Workspace(id.clone()), "add-skill", cx)]
+                vec![self.add_skill_split(Place::Workspace(id.clone()), cx)]
             }
             Route::Agent(ref id) => self.agent_header_actions(Place::Agent(id.clone()), cx),
             Route::Universal => self.agent_header_actions(Place::Universal, cx),

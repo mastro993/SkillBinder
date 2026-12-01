@@ -16,11 +16,7 @@ use super::snapshot_query::{Entry, agent_skills, workspace_skills};
 use super::workspace_targets::offered_folders;
 use super::{DialogState, NativeView};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{
-    AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window,
-    prelude::FluentBuilder,
-};
-use skillbinder_design::{Button, icon};
+use gpui_kit::{AppContext, Context, Entity, Subscription, Window};
 use skillbinder_proto::{AddSkills, AppSnapshot, FolderId, PresetId, SkillId, Workspace};
 use skillbinder_proto::{WorkspaceId, WorkspaceTargets};
 use std::{collections::BTreeSet, sync::Arc};
@@ -317,33 +313,6 @@ impl NativeView {
             folder: None,
         }));
         cx.notify();
-    }
-
-    /// The small primary Add skill button that opens the picker for `place`. A workspace whose
-    /// folder is missing disables it.
-    pub(super) fn add_skill_button(
-        &self,
-        place: Place,
-        id: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let missing = match &place {
-            Place::Workspace(id) => self.workspace(id).is_some_and(|w| w.missing),
-            Place::Agent(_) | Place::Universal => false,
-        };
-        let button = Button::new(id)
-            .label("Add skill")
-            .small()
-            .primary()
-            .icon(icon("plus"))
-            .inactive(missing || self.blocked())
-            .when(missing, |button| {
-                button.tooltip("The workspace folder is missing.")
-            })
-            .on_click(cx.listener(move |view, _, window, cx| {
-                view.open_skill_picker(place.clone(), window, cx);
-            }));
-        button.into_any_element()
     }
 
     /// Runs `edit` on the open picker with the directories its workspace uses.

@@ -1,3 +1,4 @@
+mod add_menu;
 mod agent_page;
 mod agent_skills;
 mod app_update_notice;

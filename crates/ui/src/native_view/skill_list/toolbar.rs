@@ -1,16 +1,15 @@
 //! A skill list's toolbar: the search field, sharing the free width with a flexible gap, then
 //! the page's status segments with their counts and the Updates chip, the gap, and the List and
 //! Grid segments. Library's segments are All, Active, and Inactive; a place page's are All, On
-//! here, Not in library, and Ignored, and its found tools sit before List and Grid. Each kind of
-//! page keeps its own filters for the session, every place page sharing one, and they combine
-//! with the search. Below [`FOLD_SEGMENTS`] the segments fold into one menu button. List or Grid
-//! is one choice for every page, kept across launches.
+//! here, Not in library, and Ignored. Each kind of page keeps its own filters for the session,
+//! every place page sharing one, and they combine with the search. Below [`FOLD_SEGMENTS`] the
+//! segments fold into one menu button. List or Grid is one choice for every page, kept across
+//! launches.
 
 use super::super::NativeView;
 use super::super::snapshot_query::{
     ActiveFilter, FilterCounts, ListCounts, ListModel, PlaceCounts, PlaceStatus,
 };
-use super::ListProfile;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Sizable, h_flex};
 use gpui_kit::{
@@ -74,10 +73,9 @@ impl Filters {
 }
 
 impl NativeView {
-    /// `profile`'s toolbar, its filters with `model`'s counts.
+    /// A page's toolbar, its filters with `model`'s counts.
     pub(super) fn list_toolbar(
         &self,
-        profile: &ListProfile<'_>,
         model: &ListModel<'_>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -93,16 +91,15 @@ impl NativeView {
             .h(px(TOOLBAR_HEIGHT))
             .gap(px(space::MD))
             .child(search);
-        let toolbar = match model.counts {
-            ListCounts::Library(counts) => toolbar
-                .child(self.library_filters(counts, folded, window, cx))
-                .child(div().flex_1()),
-            ListCounts::Place(counts) => toolbar
-                .child(self.place_filters(counts, folded, window, cx))
-                .child(div().flex_1())
-                .children(profile.here().and_then(|here| self.found_tools(here, cx))),
+        let filters = match model.counts {
+            ListCounts::Library(counts) => self.library_filters(counts, folded, window, cx),
+            ListCounts::Place(counts) => self.place_filters(counts, folded, window, cx),
         };
-        toolbar.child(self.view_segments(cx)).into_any_element()
+        toolbar
+            .child(filters)
+            .child(div().flex_1())
+            .child(self.view_segments(cx))
+            .into_any_element()
     }
 
     /// Library's All, Active, and Inactive segments, each with its count, then the Updates chip.

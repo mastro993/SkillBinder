@@ -3,8 +3,9 @@
 use super::{section, wrap};
 use crate::tokens::space;
 use crate::{
-    Button, CodeBlock, EmptyState, InlineNameField, KeyValueList, NameFieldSize, Notice,
-    NoticeSize, ScrollArea, SearchField, SectionHeader, SegmentedFilter, SelectTile, Status, Text,
+    Button, CodeBlock, EmptyState, InlineNameField, KeyValueList, MenuItem, NameFieldSize, Notice,
+    NoticeSize, ScrollArea, SearchField, SectionHeader, SegmentedFilter, SelectTile, SplitButton,
+    Status, Text,
 };
 use gpui_kit::component::input::InputState;
 use gpui_kit::{AnyElement, App, Div, Entity, IntoElement, ParentElement, Styled, Window, div, px};
@@ -24,7 +25,41 @@ pub(super) fn molecules(window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
         section("KeyValueList and CodeBlock", facts()).into_any_element(),
         section("ScrollArea and ScrollFades", scrolls()).into_any_element(),
         section("SelectTile", tiles()).into_any_element(),
+        section("SplitButton", splits()).into_any_element(),
     ]
+}
+
+/// Add skill as a primary split button, its menu with a disabled row, then secondary and
+/// inactive.
+fn splits() -> Div {
+    let split = |id: &'static str, action: Button| {
+        SplitButton::new(id, action.label("Add skill")).menu("More ways to add", |_, _| {
+            vec![
+                MenuItem::new("gallery-split-library", "From library…").icon("libraries"),
+                MenuItem::new("gallery-split-import", "Import found…")
+                    .icon("import")
+                    .disabled(true),
+                MenuItem::separator(),
+                MenuItem::new("gallery-split-ignore", "Ignore all found").disabled(true),
+            ]
+        })
+    };
+    wrap()
+        .child(split(
+            "gallery-split",
+            Button::new("gallery-split-add").primary().small(),
+        ))
+        .child(split(
+            "gallery-split-secondary",
+            Button::new("gallery-split-md"),
+        ))
+        .child(
+            split(
+                "gallery-split-inactive",
+                Button::new("gallery-split-off").primary().small(),
+            )
+            .inactive(true),
+        )
 }
 
 /// Checkbox tiles chosen and not, a radio pair, and a tile with a corner.

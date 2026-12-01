@@ -71,7 +71,7 @@ impl NativeView {
             .and_then(|library| self.active_preset(library));
         vec![
             preset_chip("agent-preset-chip", preset, cx),
-            self.add_skill_button(place, "add-skill", cx),
+            self.add_skill_split(place, cx),
         ]
     }
 }
