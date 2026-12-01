@@ -84,13 +84,15 @@ impl Client {
         Ok(())
     }
     /// Turns the agents reading the global skill directories `dirs` on or off, publishing the
-    /// progress of turning them on, then scans again, since your agents decide what it reads.
+    /// progress of turning them on, then scans and reads plugins again, since your agents decide
+    /// what both read.
     pub async fn set_agents_chosen(&self, dirs: BTreeSet<String>, chosen: bool) -> AppResult<()> {
         let set = self
             .tracked(self.shared.engine.set_agents_chosen(dirs, chosen))
             .await;
         self.refresh_preserving_outcome(set).await?;
         self.spawn_scan();
+        self.spawn_plugin_read();
         Ok(())
     }
     /// Tries again every directory where a held skill is not applied, then scans again.
