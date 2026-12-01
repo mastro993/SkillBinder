@@ -1,12 +1,24 @@
 //! The Library page: every library skill, or one folder's, on the shared skill list, each showing
-//! where it is on. With no skill in the library it offers Scan for skills, and on a folder's tab
-//! with no skill it says so.
+//! where it is on, or, on the Plugins tab, your plugin agents' plugins. With no skill in the
+//! library it offers Scan for skills, and on a folder's tab with no skill it says so.
 
 use super::NativeView;
 use super::skill_list::ListProfile;
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, Window, div};
 use skillbinder_design::{EmptyState, Notice, NoticeSize};
-use skillbinder_proto::Folder;
+use skillbinder_proto::{Folder, FolderId};
+
+/// Library's header tab.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) enum LibraryTab {
+    /// Every library skill.
+    #[default]
+    All,
+    /// Your plugin agents' plugins (ADR 0041).
+    Plugins,
+    /// One folder's library skills.
+    Folder(FolderId),
+}
 
 impl NativeView {
     pub(super) fn render_library(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -14,6 +26,9 @@ impl NativeView {
             return div()
                 .child("Finish onboarding to open your library.")
                 .into_any_element();
+        }
+        if self.library_tab == LibraryTab::Plugins {
+            return self.render_plugins_tab(window, cx);
         }
         let profile = ListProfile::Library {
             folder: self.shown_folder(),

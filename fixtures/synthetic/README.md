@@ -7,6 +7,7 @@ Run a development build on a copy of it with `cargo run -p xtask --locked -- dev
 | Path | Built from | What it exercises |
 |---|---|---|
 | `home/` | `home/` here | Agents' global skill directories: Claude Code, Cursor, Universal (`.agents/skills`), GitHub Copilot, and Gemini CLI with no skills. |
+| `home/.claude/plugins/` | `home/` here, and `installed_plugins.json` and `known_marketplaces.json` written by the task with absolute install paths | Claude Code's plugins: `fstack` (`fedemas`, 10 skills, 0.9.0, a README with a local link), `frontend-design` turned off in `home/.claude/settings.json`, `release-kit` (`northwind`) sharing `release-notes` with the library, the local `notes`, and `expo` installed for one project only, which is never listed. |
 | `home/.agents/skills/` | `home/` here and the first snapshot of each source | Skills a `skills` CLI install would leave, with `home/.agents/.skill-lock.json` naming their source. |
 | `projects/` | `projects/` here | Pick this folder to add `atlas-web` and `orbit-api` as workspaces; `scratch-notes` has no agent skill directory and is skipped. |
 | `sources/<name>.git` | `sources/<name>/<n>/`, one commit per numbered snapshot, oldest first | A local skill source: the installed skills come from snapshot 1, so the skills snapshot 2 changes show an update. |
@@ -24,6 +25,7 @@ States the world holds:
 - **Blocked:** `plugin-bundle` holds a `.claude-plugin/plugin.json`, and `team-skills`' `legacy-plugin` a `.codex-plugin/plugin.json`, so Install all ends with one failure.
 - **Updates:** `api-design` and `incident-runbook` change in the source's snapshot 2.
 - **In library in Explore:** `pdf-tools` in the universal agents' directory records Northwind Labs' repository, which the catalog lists it from; once imported, its Explore card shows "In library". Its host never resolves, so its update check fails.
+- **Unreadable plugins:** replace `home/.claude/plugins/installed_plugins.json` with malformed JSON to see "Couldn't read Claude Code's plugins".
 - **Workspace copy of a library skill:** `atlas-web` holds `release-notes` with the same content as Claude Code's.
 
 Descriptions avoid `: `, which ends a plain YAML scalar, except where a skill is meant to be invalid. A `.gitkeep` keeps an empty directory in Git; the task creates the directory without it.

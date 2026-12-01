@@ -1,0 +1,14 @@
+{
+  "name": "northwind",
+  "plugins": [
+    {
+      "name": "release-kit",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://git.example.invalid/northwind/agent-plugins.git",
+        "path": "plugins/release-kit",
+        "ref": "main"
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@ use std::{future::Future, sync::Arc};
 use gpui_kit::Context;
 use skillbinder_proto::*;
 
+use super::library::LibraryTab;
 use super::library_folders::FolderEdit;
 use super::route::{self, Route};
 use super::sidebar_presets::PresetEdit;
@@ -71,21 +72,20 @@ impl NativeView {
                 self.preset_edit = None;
             }
             let folder_exists = |id: &FolderId| library.library.folders.iter().any(|f| &f.id == id);
-            if self
-                .library_folder
-                .as_ref()
-                .is_some_and(|id| !folder_exists(id))
-            {
-                self.library_folder = None;
+            if matches!(&self.library_tab, LibraryTab::Folder(id) if !folder_exists(id)) {
+                self.library_tab = LibraryTab::All;
             }
             if matches!(&self.folder_edit, Some(FolderEdit::Rename(id)) if !folder_exists(id)) {
                 self.folder_edit = None;
             }
         }
         self.route = route::fallback(&latest, self.route.clone());
+        self.follow_plugin_fallback(&shown);
         let workspace_exists = |id: &WorkspaceId| latest.workspaces.iter().any(|p| &p.id == id);
         if self.route != shown {
             self.leave_page();
+            // A plugin skill its plugin no longer ships falls back to the plugin's page.
+            self.load_plugin_file(&self.route.clone(), cx);
         }
         self.follow_update_all(&latest, cx);
         if self

@@ -19,6 +19,7 @@ mod explore;
 mod imports;
 mod mcp_clients;
 mod onboarding;
+mod plugins;
 mod progress;
 mod sync;
 mod sync_checks;
@@ -232,7 +233,8 @@ impl Client {
     /// Refreshes the app in the background, on launch and when the window regains focus: looks
     /// for Git while none was found, making the library a repository once Git is, scans the
     /// agents' global skill directories and every workspace, then refreshes the remote's Git
-    /// status, which shows a failure on the Sync page rather than as an error.
+    /// status, which shows a failure on the Sync page rather than as an error. Your plugin
+    /// agents' plugins are read beside the scan.
     /// The scan's completion checks the sources not checked within the hour.
     /// A running scan is kept rather than replaced, so frequent focus changes cannot keep a slow
     /// scan from completing.
@@ -243,6 +245,7 @@ impl Client {
         }
         let remote = snapshot.sync.remote.is_some();
         let git_missing = snapshot.bootstrap.git_version.is_none();
+        self.spawn_plugin_read();
         let client = self.clone();
         self.shared.runtime.spawn(async move {
             if git_missing && let Err(error) = client.shared.engine.bootstrap().await {
@@ -402,6 +405,9 @@ impl Shared {
             snapshot.update_all_outcome = current.update_all_outcome.clone();
             snapshot.syncing = current.syncing;
             snapshot.explore = self.engine.current_explore();
+            if let Ok(plugins) = self.engine.current_plugins() {
+                snapshot.plugins = plugins;
+            }
             if let Ok(update) = self.engine.current_app_update() {
                 snapshot.app_update = update;
             }

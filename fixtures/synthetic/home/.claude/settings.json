@@ -1,0 +1,7 @@
+{
+  "enabledPlugins": {
+    "fstack@fedemas": true,
+    "frontend-design@claude-plugins-official": false,
+    "release-kit@northwind": true
+  }
+}

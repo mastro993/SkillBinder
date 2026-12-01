@@ -205,6 +205,8 @@ pub struct AppSnapshot {
     pub update_all_outcome: Option<crate::UpdateOutcome>,
     /// Explore's catalog and how its last refresh went.
     pub explore: crate::ExploreSnapshot,
+    /// Your plugin agents' plugins, as the last read found them.
+    pub plugins: crate::PluginsSnapshot,
     /// Git connection and status.
     pub sync: SyncSnapshot,
     /// The Git operation the user asked for while it runs.

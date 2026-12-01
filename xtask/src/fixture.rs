@@ -2,6 +2,7 @@
 //! launch runs on fictional agents, projects, skill sources, and a Sync remote instead of the
 //! user's own.
 
+mod plugins;
 mod updates;
 
 use anyhow::{Context as _, bail, ensure};
@@ -40,6 +41,7 @@ pub(crate) fn build(root: &Path, out: Option<&str>) -> anyhow::Result<()> {
 pub(crate) fn build_at(root: &Path, out: &Path) -> anyhow::Result<()> {
     let world = root.join("fixtures/synthetic");
     copy_tree(&world.join("home"), &out.join("home"))?;
+    plugins::write(&out.join("home"))?;
     copy_tree(&world.join("projects"), &out.join("projects"))?;
     let mut lock = Map::new();
     for source in children(&world.join("sources"))? {

@@ -61,6 +61,7 @@ impl State {
                 &self.searches,
                 &self.resolutions,
             ),
+            plugins: self.plugins.current()?,
             sync,
             // A snapshot is a worker job, so no tracked change is in flight while it runs.
             activation: None,

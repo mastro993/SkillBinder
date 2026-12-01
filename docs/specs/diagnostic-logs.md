@@ -41,7 +41,7 @@ These are the owner's decisions from the 2026-11-25 design session. Ids are stab
 1. A line is `<time> <LEVEL> <area> <message>[ <key>=<value>]…`, with fields separated by single spaces. Time is local, RFC 3339, with milliseconds and offset: `2026-11-25T14:02:15.911+01:00`. The level is padded to 5 characters and the area to the longest area's length, so columns line up.
 2. A message is a fixed lowercase phrase with no trailing period, such as `source check failed`. Anything that varies goes in a field, so a grep for the message finds every occurrence.
 3. A value is written bare when it holds only `A–Z a–z 0–9 . _ / : ~ @ + - ,`; a comma separates the items of a list field such as `slugs`. Otherwise it is double-quoted with `\"`, `\\`, `\n`, `\r`, and `\t` escaped, so every line stays one line.
-4. Field names are fixed and shared across areas: `op`, `slug`, `slugs`, `preset`, `workspace`, `agent`, `path`, `url`, `ref`, `version`, `count` (or a named count such as `found`), `took`, `diag`, `error`, `cause`, and, for bridged records, `target` and `text`. `took` is a duration such as `840ms`, `2.9s`, or `3m12s`.
+4. Field names are fixed and shared across areas: `op`, `slug`, `slugs`, `preset`, `workspace`, `agent`, `plugin`, `path`, `url`, `ref`, `version`, `count` (or a named count such as `found`), `took`, `diag`, `error`, `cause`, and, for bridged records, `target` and `text`. `took` is a duration such as `840ms`, `2.9s`, or `3m12s`.
 5. Redaction is unchanged and applies to the whole line: the home folder becomes `~`, and URL credentials, token-like query values, `Authorization` values, and bearer tokens become `[redacted]`. A line is cut at 16 KiB.
 
 ### Levels
@@ -52,7 +52,7 @@ These are the owner's decisions from the 2026-11-25 design session. Ids are stab
 
 ### Areas
 
-9. Areas are a fixed set: `session`, `app` (the desktop process: window, command socket, launch), `ui` (GPUI and Kit, through the `log` facade, with the record's target in a `target` field), `library`, `scan`, `import`, `install`, `update` (skill updates from sources), `sync`, `copies` (activation and managed copies), `presets`, `workspaces`, `agents`, `explore`, `app-update`, `command-line`, `mcp`, and `storage` (the database, journals, and recovery).
+9. Areas are a fixed set: `session`, `app` (the desktop process: window, command socket, launch), `ui` (GPUI and Kit, through the `log` facade, with the record's target in a `target` field), `library`, `scan`, `import`, `install`, `update` (skill updates from sources), `sync`, `copies` (activation and managed copies), `presets`, `workspaces`, `agents`, `explore`, `app-update`, `command-line`, `mcp`, `plugins`, and `storage` (the database, journals, and recovery).
 
 ### Sessions
 

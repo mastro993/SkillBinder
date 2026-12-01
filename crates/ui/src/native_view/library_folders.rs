@@ -3,6 +3,7 @@
 
 use super::folder_reorder::{FolderDrag, draggable};
 use super::header_tabs::{header_tab, tab_label, tab_separator};
+use super::library::LibraryTab;
 use super::sidebar_presets::menu_action;
 use super::sidebar_row::with_menu;
 use super::{DialogState, Effect, NativeView, Route};
@@ -46,7 +47,9 @@ impl NativeView {
         if self.route != Route::Library {
             return None;
         }
-        let id = self.library_folder.as_ref()?;
+        let LibraryTab::Folder(id) = &self.library_tab else {
+            return None;
+        };
         self.folders().iter().find(|folder| &folder.id == id)
     }
 
@@ -62,15 +65,16 @@ impl NativeView {
             .map(|folder| folder.name.as_str())
     }
 
-    /// All skills, a separator, each folder, then the Add folder plus, scrolling sideways when they
-    /// overflow the header.
+    /// All skills, Plugins, a separator, each folder, then the Add folder plus, scrolling sideways
+    /// when they overflow the header.
     pub(super) fn render_folder_tabs(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let mut strip = h_flex()
             .id("folder-tabs")
             .min_w_0()
             .overflow_x_scroll()
             .gap(px(space::XS))
-            .child(self.tab_button(None, "All skills", cx))
+            .child(self.tab_button(LibraryTab::All, "All skills", cx))
+            .child(self.plugins_tab(cx))
             .child(tab_separator());
         if let Some(folders) = self.render_folder_run(window, cx) {
             strip = strip.child(folders);
@@ -110,12 +114,14 @@ impl NativeView {
     }
 
     /// One tab; clicking chooses it, and double-clicking a folder renames it.
-    fn tab_button(&self, id: Option<FolderId>, name: &str, cx: &mut Context<Self>) -> Button {
-        let element = id
-            .as_ref()
-            .map_or_else(|| "folder-all".to_owned(), |id| format!("folder-{id}"));
-        let chosen = id.clone();
-        header_tab(element, name, self.library_folder == id, cx).on_click(cx.listener(
+    pub(super) fn tab_button(&self, tab: LibraryTab, name: &str, cx: &mut Context<Self>) -> Button {
+        let element = match &tab {
+            LibraryTab::All => "folder-all".to_owned(),
+            LibraryTab::Plugins => "library-plugins".to_owned(),
+            LibraryTab::Folder(id) => format!("folder-{id}"),
+        };
+        let selected = self.library_tab == tab;
+        header_tab(element, name, selected, cx).on_click(cx.listener(
             move |view, event: &ClickEvent, window, cx| {
                 // The header is the window's title bar, whose double click zooms the window.
                 cx.stop_propagation();
@@ -123,9 +129,9 @@ impl NativeView {
                 if cx.has_active_drag() {
                     return;
                 }
-                view.library_folder = chosen.clone();
+                view.library_tab = tab.clone();
                 view.close_place_popover(window, cx);
-                if let Some(id) = &chosen
+                if let LibraryTab::Folder(id) = &tab
                     && event.click_count() > 1
                 {
                     view.begin_folder_edit(FolderEdit::Rename(id.clone()), window, cx);
@@ -139,7 +145,7 @@ impl NativeView {
     pub(super) fn folder_tab(&self, folder: &Folder, cx: &mut Context<Self>) -> Stateful<Div> {
         let id = folder.id.clone();
         let element = format!("folder-{id}");
-        let tab = self.tab_button(Some(id.clone()), &folder.name, cx);
+        let tab = self.tab_button(LibraryTab::Folder(id.clone()), &folder.name, cx);
         let drag = FolderDrag {
             id: id.clone(),
             name: folder.name.clone().into(),

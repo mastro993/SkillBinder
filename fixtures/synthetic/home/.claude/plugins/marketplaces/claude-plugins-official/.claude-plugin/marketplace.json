@@ -1,0 +1,19 @@
+{
+  "name": "claude-plugins-official",
+  "plugins": [
+    {
+      "name": "frontend-design",
+      "source": "./plugins/frontend-design",
+      "description": "Create distinctive, production-grade frontend interfaces."
+    },
+    {
+      "name": "expo",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/expo/skills.git",
+        "path": "plugins/expo",
+        "ref": "main"
+      }
+    }
+  ]
+}

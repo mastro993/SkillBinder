@@ -1,0 +1,278 @@
+//! Agents' plugins (ADR 0034, 0041): what each of your plugin agents has installed at user scope,
+//! read from the agent's own records. SkillBinder never writes them; a plugin skill is never a
+//! library skill.
+
+use crate::AppError;
+
+/// An agent with a plugin installer SkillBinder can run, whose plugins are read while it is one
+/// of your agents. Agents join a few per slice (`docs/specs/plugins/plugin-agents.md`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub enum PluginAgent {
+    /// Reads `~/.claude/plugins`.
+    ClaudeCode,
+}
+
+impl PluginAgent {
+    /// Every plugin agent, in the order their rows list.
+    pub const ALL: [Self; 1] = [Self::ClaudeCode];
+
+    /// The agent's name as the user knows it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ClaudeCode => "Claude Code",
+        }
+    }
+
+    /// Its registry id, which says whether it is one of your agents and names its logo.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::ClaudeCode => "claude-code",
+        }
+    }
+}
+
+/// Where a plugin itself lives: a repository, and the folder in it when it is not the root. It
+/// can differ from its marketplace's repository.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PluginLocation {
+    /// The repository as the record gives it: `owner/repo` on GitHub, or a Git URL.
+    pub repository: String,
+    /// The plugin's folder in the repository, `/`-separated; `None` at its root.
+    pub path: Option<String>,
+    /// The branch or tag the record pins, if any.
+    pub git_ref: Option<String>,
+}
+
+impl PluginLocation {
+    /// The repository's web address, which opens in the browser.
+    pub fn url(&self) -> String {
+        repository_url(&self.repository)
+    }
+}
+
+/// `repository`'s web address: a GitHub `owner/repo` on github.com, an SSH address such as
+/// `git@github.com:owner/repo.git` on its host over HTTPS, a URL as it is; each without `.git`.
+pub fn repository_url(repository: &str) -> String {
+    let address = if repository.contains("://") {
+        repository.to_owned()
+    } else if let Some((host, path)) = repository
+        .strip_prefix("git@")
+        .and_then(|rest| rest.split_once(':'))
+    {
+        format!("https://{host}/{path}")
+    } else {
+        format!("https://github.com/{repository}")
+    };
+    address
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .to_owned()
+}
+
+/// Where a plugin comes from.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PluginSource {
+    /// A marketplace, installed as `name@marketplace`.
+    Marketplace {
+        /// The marketplace's name, such as `claude-plugins-official`.
+        name: String,
+        /// The marketplace's own repository, when the agent records it.
+        repository: Option<String>,
+        /// Where the plugin itself lives, when the marketplace says.
+        plugin: Option<PluginLocation>,
+    },
+    /// A Git repository, installed straight from it.
+    Git(PluginLocation),
+    /// An npm package.
+    Npm(String),
+    /// No source: synced or loaded from a folder; it can't be installed elsewhere.
+    Local,
+}
+
+impl PluginSource {
+    /// How the list names the source: the marketplace's name, the repository, the package, or
+    /// "Local".
+    pub fn label(&self) -> &str {
+        match self {
+            Self::Marketplace { name, .. } => name,
+            Self::Git(location) => &location.repository,
+            Self::Npm(package) => package,
+            Self::Local => "Local",
+        }
+    }
+
+    /// The repository the plugin page links to: the plugin's own, else its marketplace's.
+    pub fn repository(&self) -> Option<&str> {
+        match self {
+            Self::Marketplace {
+                plugin: Some(location),
+                ..
+            }
+            | Self::Git(location) => Some(&location.repository),
+            Self::Marketplace { repository, .. } => repository.as_deref(),
+            Self::Npm(_) | Self::Local => None,
+        }
+    }
+}
+
+/// One plugin across your plugin agents: same name and location, or, where no location is
+/// recorded, same name and marketplace (A5). Local plugins are also keyed by their agent.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct PluginId(pub String);
+
+impl std::fmt::Display for PluginId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// A plugin installed for one agent.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PluginInstall {
+    /// The agent that installed it.
+    pub agent: PluginAgent,
+    /// The version the agent recorded, a release such as `0.9.0` or a commit id.
+    pub version: Option<String>,
+    /// The agent turned the plugin off; it is still installed (P7).
+    pub off: bool,
+}
+
+/// A skill a plugin ships.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PluginSkill {
+    /// Its folder's name.
+    pub slug: String,
+    /// The front matter's description, empty when it has none.
+    pub description: String,
+}
+
+/// A plugin installed for at least one of your plugin agents.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Plugin {
+    /// Its identity across agents.
+    pub id: PluginId,
+    /// Its name, as `name@marketplace` installs it.
+    pub name: String,
+    /// The manifest's description, else its marketplace entry's; empty when neither has one.
+    pub description: String,
+    /// Where it comes from.
+    pub source: PluginSource,
+    /// Its skills, by slug.
+    pub skills: Vec<PluginSkill>,
+    /// One install per agent that has it, in [`PluginAgent::ALL`]'s order.
+    pub installs: Vec<PluginInstall>,
+}
+
+impl Plugin {
+    /// The install for `agent`, if it has the plugin.
+    pub fn install(&self, agent: PluginAgent) -> Option<&PluginInstall> {
+        self.installs.iter().find(|install| install.agent == agent)
+    }
+
+    /// The highest installed version: the highest release when several compare as numbers,
+    /// else the first one recorded.
+    pub fn version(&self) -> Option<&str> {
+        let versions = || self.installs.iter().filter_map(|i| i.version.as_deref());
+        versions()
+            .filter_map(|version| Some((release(version)?, version)))
+            .max_by(|a, b| a.0.cmp(&b.0))
+            .map(|(_, version)| version)
+            .or_else(|| versions().next())
+    }
+}
+
+/// `version`'s numbers when it reads as a release, such as `v1.2.3`; a commit id gives `None`.
+fn release(version: &str) -> Option<Vec<u64>> {
+    let core = version.strip_prefix('v').unwrap_or(version);
+    let core = core.split(['-', '+']).next()?;
+    core.split('.').map(|part| part.parse().ok()).collect()
+}
+
+/// Every plugin your plugin agents have installed, as the last read found them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PluginsSnapshot {
+    /// Sorted by name.
+    pub plugins: Vec<Plugin>,
+    /// The agents whose records could not be read, and why; their plugins are missing.
+    pub errors: Vec<(PluginAgent, AppError)>,
+    /// No read has finished yet; later reads keep the last result showing while they run.
+    pub reading: bool,
+}
+
+impl Default for PluginsSnapshot {
+    fn default() -> Self {
+        Self {
+            plugins: Vec::new(),
+            errors: Vec::new(),
+            reading: true,
+        }
+    }
+}
+
+impl PluginsSnapshot {
+    /// The plugin `id`, while the last read lists it.
+    pub fn plugin(&self, id: &PluginId) -> Option<&Plugin> {
+        self.plugins.iter().find(|plugin| &plugin.id == id)
+    }
+}
+
+/// A text file of a plugin, such as its README or a skill's SKILL.md.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PluginFile {
+    /// Its text.
+    Text(String),
+    /// The plugin has no such file.
+    Missing,
+    /// It is larger than the preview limit.
+    TooLarge,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plugin(versions: &[&str]) -> Plugin {
+        Plugin {
+            id: PluginId("fstack".into()),
+            name: "fstack".into(),
+            description: String::new(),
+            source: PluginSource::Local,
+            skills: Vec::new(),
+            installs: versions
+                .iter()
+                .map(|version| PluginInstall {
+                    agent: PluginAgent::ClaudeCode,
+                    version: Some((*version).to_owned()),
+                    off: false,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn the_version_is_the_highest_release_else_the_first_recorded() {
+        assert_eq!(
+            plugin(&["0.9.0", "v0.10.1", "0.8.0"]).version(),
+            Some("v0.10.1")
+        );
+        assert_eq!(plugin(&["d9e78ca5fbf5", "1.0.0"]).version(), Some("1.0.0"));
+        assert_eq!(plugin(&["d9e78ca5fbf5"]).version(), Some("d9e78ca5fbf5"));
+        assert_eq!(plugin(&[]).version(), None);
+    }
+
+    #[test]
+    fn repositories_link_to_their_web_page() {
+        assert_eq!(
+            repository_url("mastro993/fstack"),
+            "https://github.com/mastro993/fstack"
+        );
+        assert_eq!(
+            repository_url("https://github.com/mattpocock/skills.git"),
+            "https://github.com/mattpocock/skills"
+        );
+        assert_eq!(
+            repository_url("git@github.com:expo/skills.git"),
+            "https://github.com/expo/skills"
+        );
+    }
+}

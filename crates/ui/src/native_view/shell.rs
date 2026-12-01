@@ -364,7 +364,7 @@ impl NativeView {
             Route::Agent(ref id) => self.agent_header_actions(Place::Agent(id.clone()), cx),
             Route::Universal => self.agent_header_actions(Place::Universal, cx),
             Route::Settings => vec![self.settings_search()],
-            Route::Explore | Route::Sync => Vec::new(),
+            Route::Explore | Route::Sync | Route::Plugin(_) | Route::PluginSkill(..) => Vec::new(),
         }
     }
 }

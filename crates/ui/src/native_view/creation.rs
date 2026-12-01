@@ -6,7 +6,7 @@ use super::route::{History, Route};
 use super::sidebar_reorder::RowReorder;
 use super::{
     DialogState, NativeView, app_update_notice, explore, folder_reorder, git_setup, hover_scroll,
-    new_agent_notice, onboarding, settings, shell, sidebar, snapshot_query, sync, toasts,
+    library, new_agent_notice, onboarding, settings, shell, sidebar, snapshot_query, sync, toasts,
 };
 use crate::gate::{self, Gate};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -70,6 +70,13 @@ impl NativeView {
                 cx.notify();
             }
         });
+        let plugin_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search plugins"));
+        let plugin_search_subscription =
+            cx.subscribe(&plugin_search, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            });
         let preset_name = cx.new(|cx| InputState::new(window, cx).placeholder("Preset name"));
         let preset_name_subscription =
             cx.subscribe_in(&preset_name, window, Self::preset_name_event);
@@ -138,7 +145,8 @@ impl NativeView {
             preset_reorder: RowReorder::default().pinned(1),
             explore: explore::Explore::new(window, cx),
             settings: settings::Settings::new(window, cx),
-            library_folder: None,
+            library_tab: library::LibraryTab::All,
+            plugin_file: None,
             library_filter: snapshot_query::LibraryFilter::default(),
             place_filter: snapshot_query::PlaceFilter::default(),
             library_reveal: None,
@@ -186,6 +194,8 @@ impl NativeView {
             remote_branch,
             device_name,
             _search_subscription: search_subscription,
+            plugin_search,
+            _plugin_search_subscription: plugin_search_subscription,
             _preset_name_subscription: preset_name_subscription,
             _folder_name_subscription: folder_name_subscription,
             _workspace_name_subscription: workspace_name_subscription,

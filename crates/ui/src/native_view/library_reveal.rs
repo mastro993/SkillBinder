@@ -2,6 +2,7 @@
 //! skill once its rows or tiles are laid out, without opening the skill's page.
 
 use super::NativeView;
+use super::library::LibraryTab;
 use super::route::Route;
 use super::snapshot_query::LibraryFilter;
 use gpui_kit::{App, Bounds, Context, Pixels, Window, point, px};
@@ -18,7 +19,7 @@ impl NativeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.library_folder = None;
+        self.library_tab = LibraryTab::All;
         self.library_filter = LibraryFilter::default();
         self.search
             .update(cx, |input, cx| input.set_value("", window, cx));

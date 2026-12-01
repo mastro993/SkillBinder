@@ -8,7 +8,7 @@ Companion to [the Plugins spec](../plugins.md). The plugin systems of all 79 reg
 
 | Agent (registry id) | Agent's word | Takes | Reads (user scope) | Install · Update · Uninstall | Slice |
 | --- | --- | --- | --- | --- | --- |
-| Claude Code (`claude-code`) | plugin | Claude | `~/.claude/plugins/installed_plugins.json`, `known_marketplaces.json`, `enabledPlugins` in `~/.claude/settings.json` | `claude plugin install\|update\|uninstall <p>@<m> --scope user`; `claude plugin marketplace add <src>` | S1, S3 |
+| Claude Code (`claude-code`) | plugin | Claude | `~/.claude/plugins/installed_plugins.json`, `known_marketplaces.json`, `enabledPlugins` in `~/.claude/settings.json` | `claude plugin install\|update\|uninstall <p>@<m> --scope user`; `claude plugin marketplace add <src>` | S1 (read, confirmed against Claude Code 2.1 records: also `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_PLUGIN_CACHE_DIR`), S3 |
 | GitHub Copilot (`github-copilot`) | plugin | Claude, Agent Plugins | `~/.copilot/installed-plugins/<m>/<p>/`, `installedPlugins` in `~/.copilot/config.json`, `enabledPlugins` in `~/.copilot/settings.json` | `copilot plugin install\|update\|uninstall`; `copilot plugin marketplace add` | S4 |
 | Codex (`codex`) | plugin | Claude marketplaces, Agent Plugins | `~/.codex/plugins/cache/<m>/<p>/<v>/`, `[plugins."<p>@<m>"]` in `~/.codex/config.toml` | `codex plugin add\|remove <p>@<m>`; no per-plugin update known (`codex plugin marketplace upgrade <m>` acts on the marketplace; S4 confirms); `codex plugin marketplace add` | S4 |
 | Droid (`droid`) | plugin | Claude (translated) | cache under `~/.factory` (path to confirm), `enabledPlugins` in settings | `droid plugin install\|update\|uninstall <p>@<m> --scope user`; `droid plugin marketplace add` | S5 |

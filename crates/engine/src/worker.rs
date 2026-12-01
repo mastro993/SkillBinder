@@ -10,7 +10,9 @@ use crate::{
     install::Installs,
     lifecycle::EngineConfig,
     logging::{Area, Level, Logger},
-    mcp_clients::{McpClients, Places},
+    mcp_clients::McpClients,
+    places::Places,
+    plugins::Plugins,
     scan::{LibraryIndex, Scans},
     shutdown::Shutdown,
     sources::Updates,
@@ -38,6 +40,7 @@ mod command_line;
 mod install;
 mod mcp_clients;
 mod onboarding;
+mod plugins;
 mod preview;
 mod repositories;
 mod skills_sh;
@@ -73,6 +76,8 @@ struct Owner {
     command_line: CommandLine,
     /// The agents Settings connects to the MCP server, checked on threads of their own.
     mcp_clients: McpClients,
+    /// Your plugin agents' plugins, read on threads of their own.
+    plugins: Plugins,
     /// Stops in-flight commands when the application quits.
     shutdown: Shutdown,
     /// The last action's `op`, counting from 1 each session.
@@ -116,6 +121,8 @@ pub(crate) struct State {
     pub command_line: CommandLine,
     /// The agents' MCP settings, which onboarding's agents step offers to connect.
     pub mcp_clients: McpClients,
+    /// The last read of your plugin agents' plugins, which snapshots read.
+    pub plugins: Plugins,
     pub grants: BTreeMap<GrantId, GrantedDirectory>,
     pub recovery_required: bool,
     /// Stops the work a quit would otherwise wait for.
@@ -182,6 +189,7 @@ impl Engine {
             },
             shutdown.clone(),
         );
+        let plugins = Plugins::default();
         let (git, outdated_git) = config.find_git(shutdown.clone());
         log.git(git.as_ref(), outdated_git.as_deref());
         let mut state = State {
@@ -203,6 +211,7 @@ impl Engine {
             app_updates: app_updates.clone(),
             command_line: command_line.clone(),
             mcp_clients: mcp_clients.clone(),
+            plugins: plugins.clone(),
             grants: BTreeMap::new(),
             recovery_required: true,
             shutdown: shutdown.clone(),
@@ -273,6 +282,7 @@ impl Engine {
                 app_updates,
                 command_line,
                 mcp_clients,
+                plugins,
                 shutdown,
                 ops: AtomicU64::new(0),
             }),

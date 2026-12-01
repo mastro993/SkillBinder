@@ -1,14 +1,17 @@
 //! The header breadcrumb: the current page's title under its sidebar section.
 
+use super::library::LibraryTab;
 use super::{NativeView, Route};
 use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
 use gpui_kit::{Context, IntoElement, Styled};
+use skillbinder_proto::{AppSnapshot, PluginId};
 
-/// One breadcrumb step; `target` is the route it opens, and the last step opens nothing.
+/// One breadcrumb step; `target` is the route it opens, with the Library tab it shows when it
+/// chooses one, and the last step opens nothing.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Crumb {
     pub label: String,
-    pub target: Option<Route>,
+    pub target: Option<(Route, Option<LibraryTab>)>,
 }
 
 impl Crumb {
@@ -18,54 +21,76 @@ impl Crumb {
             target: None,
         }
     }
+
+    fn link(label: impl Into<String>, route: Route, tab: Option<LibraryTab>) -> Self {
+        Self {
+            label: label.into(),
+            target: Some((route, tab)),
+        }
+    }
 }
 
-/// The steps leading to `route`, ending in its `title`. A section without a page of its own is
-/// plain text.
-pub(super) fn crumbs(route: &Route, title: String) -> Vec<Crumb> {
-    let section = match route {
-        Route::Skill(_) => Some(Crumb {
-            label: "Library".to_owned(),
-            target: Some(Route::Library),
-        }),
-        // A workspace's, an agent's, and Universal's page draw their own head instead.
-        Route::Workspace(_)
-        | Route::Agent(_)
-        | Route::Universal
-        | Route::Explore
-        | Route::Library
-        | Route::Sync
-        | Route::Settings => None,
+/// The steps leading to `route`, ending in its title. A section without a page of its own is
+/// plain text. A plugin's pages sit under Library › Plugins, which open All skills and the
+/// Plugins tab.
+pub(super) fn crumbs(route: &Route, snapshot: &AppSnapshot) -> Vec<Crumb> {
+    let plugin_name = |id: &PluginId| {
+        snapshot
+            .plugins
+            .plugin(id)
+            .map_or_else(|| id.to_string(), |plugin| plugin.name.clone())
     };
-    section.into_iter().chain([Crumb::text(title)]).collect()
-}
-
-/// The current page's own name, as the sidebar shows it. Library and the scoped pages draw their
-/// own title instead of the breadcrumb.
-fn title(route: &Route) -> String {
+    let plugins = || {
+        [
+            Crumb::link("Library", Route::Library, Some(LibraryTab::All)),
+            Crumb::link("Plugins", Route::Library, Some(LibraryTab::Plugins)),
+        ]
+    };
     match route {
-        Route::Skill(id) => id.to_string(),
-        Route::Explore => "Explore".to_owned(),
-        Route::Sync => "Sync".to_owned(),
-        Route::Settings => "Settings".to_owned(),
-        Route::Library | Route::Workspace(_) | Route::Agent(_) | Route::Universal => String::new(),
+        Route::Skill(id) => vec![
+            Crumb::link("Library", Route::Library, None),
+            Crumb::text(id.to_string()),
+        ],
+        Route::Plugin(id) => plugins()
+            .into_iter()
+            .chain([Crumb::text(plugin_name(id))])
+            .collect(),
+        Route::PluginSkill(id, slug) => plugins()
+            .into_iter()
+            .chain([
+                Crumb::link(plugin_name(id), Route::Plugin(id.clone()), None),
+                Crumb::text(slug.clone()),
+            ])
+            .collect(),
+        Route::Explore => vec![Crumb::text("Explore")],
+        Route::Sync => vec![Crumb::text("Sync")],
+        Route::Settings => vec![Crumb::text("Settings")],
+        // Library and the place pages draw their own title instead.
+        Route::Library | Route::Workspace(_) | Route::Agent(_) | Route::Universal => {
+            vec![Crumb::text(String::new())]
+        }
     }
 }
 
 impl NativeView {
     pub(super) fn render_breadcrumb(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let weak = cx.entity().downgrade();
-        let steps = crumbs(&self.route, title(&self.route));
+        let steps = crumbs(&self.route, &self.snapshot);
         Breadcrumb::new()
             .min_w_0()
             .children(steps.into_iter().map(|crumb| {
                 let item = BreadcrumbItem::new(crumb.label);
-                let Some(route) = crumb.target else {
+                let Some((route, tab)) = crumb.target else {
                     return item;
                 };
                 let weak = weak.clone();
                 item.on_click(move |_, window, cx| {
-                    let _ = weak.update(cx, |view, cx| view.navigate(route.clone(), window, cx));
+                    let _ = weak.update(cx, |view, cx| {
+                        if let Some(tab) = &tab {
+                            view.library_tab = tab.clone();
+                        }
+                        view.navigate(route.clone(), window, cx);
+                    });
                 })
             }))
     }
@@ -73,11 +98,12 @@ impl NativeView {
 
 #[cfg(test)]
 mod tests {
+    use super::super::snapshot_query::fixture::Fixture;
     use super::*;
     use skillbinder_proto::{SkillId, WorkspaceId};
 
     fn labels(route: Route) -> Vec<String> {
-        crumbs(&route, "Page".to_owned())
+        crumbs(&route, &Fixture::new().build())
             .into_iter()
             .map(|crumb| crumb.label)
             .collect()
@@ -85,22 +111,48 @@ mod tests {
 
     #[test]
     fn pages_without_a_section_are_their_title_alone() {
-        for route in [
-            Route::Library,
-            Route::Workspace(WorkspaceId::new()),
-            Route::Agent("codex".to_owned()),
-            Route::Universal,
-            Route::Sync,
-            Route::Settings,
+        for (route, title) in [
+            (Route::Library, ""),
+            (Route::Workspace(WorkspaceId::new()), ""),
+            (Route::Agent("codex".to_owned()), ""),
+            (Route::Universal, ""),
+            (Route::Sync, "Sync"),
+            (Route::Settings, "Settings"),
         ] {
-            assert_eq!(labels(route), ["Page"]);
+            assert_eq!(labels(route), [title]);
         }
     }
 
     #[test]
     fn a_skill_page_follows_library_and_links_back() {
-        let skill = crumbs(&Route::Skill(SkillId("pdf".into())), "pdf".to_owned());
-        assert_eq!(skill[0].target, Some(Route::Library));
+        let skill = crumbs(
+            &Route::Skill(SkillId("pdf".into())),
+            &Fixture::new().build(),
+        );
+        assert_eq!(skill[0].target, Some((Route::Library, None)));
         assert_eq!(skill[1].label, "pdf");
+    }
+
+    #[test]
+    fn plugin_pages_sit_under_library_and_plugins() {
+        let id = PluginId("fstack@fedemas".to_owned());
+        let route = Route::PluginSkill(id.clone(), "feature-design".to_owned());
+        let steps = crumbs(&route, &Fixture::new().build());
+        let labels: Vec<&str> = steps.iter().map(|crumb| crumb.label.as_str()).collect();
+        // A plugin no read lists names itself by its id.
+        assert_eq!(
+            labels,
+            ["Library", "Plugins", "fstack@fedemas", "feature-design"]
+        );
+        assert_eq!(
+            steps[0].target,
+            Some((Route::Library, Some(LibraryTab::All)))
+        );
+        assert_eq!(
+            steps[1].target,
+            Some((Route::Library, Some(LibraryTab::Plugins)))
+        );
+        assert_eq!(steps[2].target, Some((Route::Plugin(id), None)));
+        assert_eq!(steps[3].target, None);
     }
 }

@@ -39,6 +39,7 @@ mod new_agent_notice;
 mod onboarding;
 mod page_head;
 mod place_popover;
+mod plugins;
 mod preset_activation;
 mod preset_colors;
 mod preset_dialogs;
@@ -217,8 +218,8 @@ pub struct NativeView {
     /// Explore's search and the creator it is narrowed to.
     explore: explore::Explore,
     settings: settings::Settings,
-    /// The library folder chosen in the header; none is All skills. Not kept across restarts.
-    library_folder: Option<FolderId>,
+    /// Library's tab chosen in the header. Not kept across restarts, nor part of Back and Forward.
+    library_tab: library::LibraryTab,
     /// Library's Active and Updates filters; like the folder, not kept across restarts.
     library_filter: snapshot_query::LibraryFilter,
     /// The status and Updates filters every place page shares, carried from page to page; like
@@ -277,6 +278,8 @@ pub struct NativeView {
     resizing_sidebar: bool,
     preference_writes: shell::PreferenceWrites,
     preview: Option<SkillPreview>,
+    /// The open plugin page's README, or plugin skill page's SKILL.md, with the route it is for.
+    plugin_file: Option<(Route, PluginFile)>,
     /// The last Update or Update all result, shown until the page changes.
     update_outcome: Option<UpdateOutcome>,
     /// The found skill Stop ignoring brought back on a page, which flashes once (U7).
@@ -295,6 +298,9 @@ pub struct NativeView {
     remote_branch: Entity<InputState>,
     device_name: Entity<InputState>,
     _search_subscription: Subscription,
+    /// The Plugins tab's search, by plugin name.
+    plugin_search: Entity<InputState>,
+    _plugin_search_subscription: Subscription,
     _preset_name_subscription: Subscription,
     _folder_name_subscription: Subscription,
     _workspace_name_subscription: Subscription,
@@ -334,6 +340,10 @@ impl Render for NativeView {
                 Route::Explore => self.render_explore(window, cx),
                 Route::Library => self.render_library(window, cx),
                 Route::Skill(id) => self.render_skill(&id.clone(), cx),
+                Route::Plugin(id) => self.render_plugin(&id.clone(), cx),
+                Route::PluginSkill(id, slug) => {
+                    self.render_plugin_skill(&id.clone(), &slug.clone(), cx)
+                }
                 Route::Workspace(id) => self.render_workspace(&id.clone(), window, cx),
                 Route::Agent(id) => self.render_agent(&id.clone(), window, cx),
                 Route::Universal => self.render_universal(window, cx),
