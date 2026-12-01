@@ -1,6 +1,7 @@
 //! Library's Plugins tab: each plugin once, sorted by name, with its source, description, skill
 //! count, and the logos of the agents that have it; searched by name. An agent whose records
-//! can't be read adds a line above the list; placeholder rows stand in while the first read runs.
+//! can't be read adds a line above the list, and never reads as "No plugins"; placeholder rows
+//! stand in while the first read runs.
 
 use super::super::NativeView;
 use super::super::library::LibraryTab;
@@ -12,7 +13,7 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, Window, px,
 };
 use skillbinder_design::page::GAP;
-use skillbinder_design::tokens::space;
+use skillbinder_design::tokens::{space, text};
 use skillbinder_design::{
     AvatarStack, Button, CardList, EmptyState, IconSize, ListRow, Notice, NoticeSize, SearchField,
     Status, Text, icon, tooltip,
@@ -51,21 +52,28 @@ impl NativeView {
         let query = self.plugin_search.read(cx).value().to_string();
         let search = SearchField::new("plugins-search", &self.plugin_search)
             .accessibility_label("Search plugins");
+        let shown = matching(plugins, &query);
         let list = if plugins.reading {
-            CardList::new("plugins-list")
-                .rows((0..PLACEHOLDERS).map(placeholder_row))
-                .into_any_element()
-        } else {
-            let shown = matching(plugins, &query);
-            if shown.is_empty() {
-                EmptyState::new("plugins-empty", "No plugins")
-                    .icon("puzzle")
-                    .into_any_element()
-            } else {
+            Some(
+                CardList::new("plugins-list")
+                    .rows((0..PLACEHOLDERS).map(placeholder_row))
+                    .into_any_element(),
+            )
+        } else if !shown.is_empty() {
+            Some(
                 CardList::new("plugins-list")
                     .rows(shown.into_iter().map(|plugin| self.plugin_row(plugin, cx)))
-                    .into_any_element()
-            }
+                    .into_any_element(),
+            )
+        } else if plugins.errors.is_empty() {
+            Some(
+                EmptyState::new("plugins-empty", "No plugins")
+                    .icon("puzzle")
+                    .into_any_element(),
+            )
+        } else {
+            // An agent whose records can't be read may have plugins: its line says so instead.
+            None
         };
         let content = v_flex()
             .id("plugins-content")
@@ -76,7 +84,7 @@ impl NativeView {
                     .iter()
                     .map(|(agent, error)| read_error(*agent, error)),
             )
-            .child(list);
+            .children(list);
         self.toolbar_page(
             [search.into_any_element()],
             content,
@@ -105,7 +113,7 @@ impl NativeView {
             .gap(px(space::MD))
             .text_color(cx.theme().muted_foreground)
             .cursor_pointer()
-            .child(Text::new(skills_label(plugin.skills.len())))
+            .child(Text::new(skills_label(plugin.skills.len())).level(text::BODY_SM))
             .child(AvatarStack::new(install_logos(plugin)).ring(cx.theme().background))
             .child(icon("chevron-right").with_size(IconSize::Sm))
             .on_click(cx.listener(move |view, _, window, cx| {
