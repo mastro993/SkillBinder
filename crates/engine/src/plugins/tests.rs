@@ -470,12 +470,11 @@ fn tree(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 #[test]
 fn reading_and_previews_leave_the_agents_folders_byte_identical() {
     let world = World::new();
+    world.copilot(true);
+    world.codex();
     let before = tree(&world.home());
     let plugins = Plugins::default();
-    let chosen = BTreeSet::from(["claude-code".to_owned()]);
-    plugins
-        .refresh(&world.places(), &chosen, &world.log())
-        .unwrap();
+    world.refresh(&plugins, &ALL);
     for plugin in plugins.current().unwrap().plugins {
         let _ = plugins.readme(&plugin.id).unwrap();
         for skill in &plugin.skills {

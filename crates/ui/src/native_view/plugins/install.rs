@@ -1,7 +1,8 @@
 //! Install on a plugin page's Not installed rows (P6, P11, A2). Every Install confirms first:
 //! the engine plans it, and the dialog names the source, what the plugin adds, the marketplace
 //! the agent adds first when it lacks it, and the commands; only its Install runs them. A plugin
-//! with no source to install from shows Install disabled, saying so.
+//! with no source to install from, or an agent whose records couldn't be read, shows Install
+//! disabled, saying why.
 
 use super::super::{DialogState, NativeView};
 use super::skills_label;
@@ -23,7 +24,8 @@ pub(in crate::native_view) struct PendingInstall {
 
 impl NativeView {
     /// A Not installed row's Install, which plans the install and asks first; disabled with
-    /// "No source to install from" when there is none (A2). It turns while its command runs.
+    /// "No source to install from" when there is none (A2), or while the agent's records can't be
+    /// read. It turns while its command runs.
     pub(super) fn install_button(
         &self,
         plugin: &Plugin,
@@ -35,11 +37,21 @@ impl NativeView {
             .label("Install")
             .accessibility_label(format!("Install {} in {}", plugin.name, agent.name()))
             .loading(self.plugin_rows.running(&plugin.id, agent) == Some(PluginAction::Install));
-        if plugin.no_source.contains(&agent) {
-            return button
-                .inactive(true)
-                .tooltip("No source to install from")
-                .into_any_element();
+        let unread = self
+            .snapshot
+            .plugins
+            .errors
+            .iter()
+            .any(|(a, _)| *a == agent);
+        let blocked = if plugin.no_source.contains(&agent) {
+            Some("No source to install from".to_owned())
+        } else if unread {
+            Some(format!("Couldn't read {}'s plugins", agent.name()))
+        } else {
+            None
+        };
+        if let Some(reason) = blocked {
+            return button.inactive(true).tooltip(reason).into_any_element();
         }
         let (id, name) = (plugin.id.clone(), plugin.name.clone());
         button

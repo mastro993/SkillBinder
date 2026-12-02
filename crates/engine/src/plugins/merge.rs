@@ -64,6 +64,15 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
                 .iter()
                 .map(|i| (i.install.agent, i.key.clone()))
                 .collect(),
+            markets: installs
+                .iter()
+                .filter_map(|i| match &i.source {
+                    PluginSource::Marketplace {
+                        name, repository, ..
+                    } => Some((name.clone(), repository.clone())),
+                    _ => None,
+                })
+                .collect(),
             hooks: contents.hooks,
             mcp_servers: contents.mcp_servers,
         };

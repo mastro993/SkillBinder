@@ -23,7 +23,7 @@ impl World {
         );
     }
 
-    fn codex_config(&self) -> PathBuf {
+    pub(super) fn codex_config(&self) -> PathBuf {
         self.home().join(".codex/config.toml")
     }
 }

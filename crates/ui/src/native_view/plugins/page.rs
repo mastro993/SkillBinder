@@ -60,9 +60,12 @@ impl NativeView {
                         install_status(plugin.install(agent)),
                     ))
                     .children(error);
+                // A page kept after the plugin's last Uninstall offers nothing to install (A9).
+                let listed = self.snapshot.plugins.plugin(&plugin.id).is_some();
                 match plugin.install(agent) {
                     Some(_) => row.trailing(self.agent_buttons(plugin, agent, cx)),
-                    None => row.trailing(self.install_button(plugin, agent, cx)),
+                    None if listed => row.trailing(self.install_button(plugin, agent, cx)),
+                    None => row,
                 }
             });
         section(

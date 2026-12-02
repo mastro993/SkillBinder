@@ -1,11 +1,12 @@
 //! Installing a plugin into another agent (P6, P11, A2, design T6): from the plugin's marketplace,
 //! adding it first when the agent lacks it. `marketplace add` takes the marketplace's own
 //! repository, as an agent that knows the marketplace records it, never the plugin's own
-//! location; every row so far adds one with `<program> plugin marketplace add <repository>`. A
-//! local plugin, or one whose marketplace no agent records a repository for, has no source to
-//! install from.
+//! location; every row so far adds one with `<program> plugin marketplace add <repository>`. Any
+//! install's marketplace will do, one the agent knows first. A plugin from no marketplace, or only
+//! from ones no agent records a repository for, has no source to install from; an agent whose
+//! records couldn't be read is not offered Install, since what it knows is unknown.
 
-use super::{Found, Marketplaces, Plugins, gone, row};
+use super::{Found, Market, Marketplaces, Plugins, gone, row};
 use skillbinder_proto::*;
 use std::collections::BTreeMap;
 
@@ -43,7 +44,8 @@ impl Plugins {
                 "Update or uninstall it there instead.",
             ));
         }
-        let (key, step) = source(plugin, agent, &found.marketplaces)?;
+        let (market, step) = source(&files.markets, agent, &found.marketplaces)?;
+        let key = format!("{}@{market}", plugin.name);
         let row = row(agent);
         let mut commands = Vec::new();
         if let Some(step) = &step {
@@ -61,7 +63,7 @@ impl Plugins {
             )
         })?);
         let plan = PluginInstallPlan {
-            source: plugin.source.label().to_owned(),
+            source: market,
             skills: plugin.skills.len(),
             hooks: files.hooks,
             mcp_servers: files.mcp_servers,
@@ -79,51 +81,55 @@ impl Plugins {
 /// were read, since an unread agent's marketplaces are unknown.
 pub(super) fn mark_no_source(found: &mut Found) {
     for plugin in &mut found.plugins {
+        let markets = found
+            .files
+            .get(&plugin.id)
+            .map_or(&[][..], |files| &files.markets);
         plugin.no_source = found
             .marketplaces
             .keys()
             .copied()
             .filter(|agent| plugin.install(*agent).is_none())
-            .filter(|agent| source(plugin, *agent, &found.marketplaces).is_err())
+            .filter(|agent| source(markets, *agent, &found.marketplaces).is_err())
             .collect();
     }
 }
 
-/// The name `agent`'s installer takes for `plugin`, `name@marketplace`, and the marketplace it
-/// adds first when it lacks it.
+/// The marketplace `agent` installs from, of those the plugin's installs came from: one it knows,
+/// else one whose repository an agent records, which it adds first.
 fn source(
-    plugin: &Plugin,
+    markets: &[Market],
     agent: PluginAgent,
     marketplaces: &BTreeMap<PluginAgent, Marketplaces>,
 ) -> AppResult<(String, Option<MarketplaceStep>)> {
-    let PluginSource::Marketplace {
-        name: market,
-        repository,
-        ..
-    } = &plugin.source
-    else {
-        return Err(no_source());
-    };
-    let key = format!("{}@{market}", plugin.name);
-    if marketplaces
-        .get(&agent)
-        .is_some_and(|known| known.contains_key(market))
+    let known = marketplaces.get(&agent).ok_or_else(|| {
+        AppError::new(
+            ErrorCategory::Validation,
+            format!("Couldn't read {}'s plugins.", agent.name()),
+            "Check the agent's plugins with its own command. See logs for details.",
+        )
+    })?;
+    if let Some((market, _)) = markets
+        .iter()
+        .find(|(market, _)| known.contains_key(market))
     {
-        return Ok((key, None));
+        return Ok((market.clone(), None));
     }
-    let repository = repository
-        .clone()
-        .or_else(|| {
-            marketplaces
-                .values()
-                .find_map(|known| known.get(market).cloned().flatten())
+    markets
+        .iter()
+        .find_map(|(market, repository)| {
+            let repository = repository.clone().or_else(|| {
+                marketplaces
+                    .values()
+                    .find_map(|known| known.get(market).cloned().flatten())
+            })?;
+            let step = MarketplaceStep {
+                name: market.clone(),
+                repository,
+            };
+            Some((market.clone(), Some(step)))
         })
-        .ok_or_else(no_source)?;
-    let step = MarketplaceStep {
-        name: market.clone(),
-        repository,
-    };
-    Ok((key, Some(step)))
+        .ok_or_else(no_source)
 }
 
 fn no_source() -> AppError {

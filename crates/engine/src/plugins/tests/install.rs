@@ -260,3 +260,105 @@ fn each_row_serves_its_agent_and_offers_update_only_where_its_installer_has_one(
         ])
     );
 }
+
+#[test]
+fn an_agent_whose_records_could_not_be_read_is_not_offered_install() {
+    let world = World::new();
+    world.copilot(false);
+    write(&world.home().join(".copilot/config.json"), "{");
+    let (plugins, ..) = setup_for(&world, &["claude-code", "github-copilot"]);
+    let fstack = id(&plugins, "fstack");
+    let error = plugins
+        .plan_install(&fstack, PluginAgent::GitHubCopilot)
+        .unwrap_err();
+    assert_eq!(error.message, "Couldn't read GitHub Copilot's plugins.");
+}
+
+#[test]
+fn install_takes_any_installs_marketplace_when_the_first_install_has_none() {
+    let world = World::new();
+    world.copilot(true);
+    world.codex();
+    // Claude Code lacks mattpocock-skills, which Copilot has straight from its repository and
+    // Codex from claude-plugins-official.
+    let records = world.installed_plugins();
+    let mut claude: serde_json::Value =
+        serde_json::from_slice(&fs::read(&records).unwrap()).unwrap();
+    claude["plugins"]
+        .as_object_mut()
+        .unwrap()
+        .remove("mattpocock-skills@claude-plugins-official");
+    write(&records, claude.to_string());
+    let codex = world.home().join(".codex");
+    write(
+        &codex.join(".tmp/marketplaces/claude-plugins-official/.claude-plugin/marketplace.json"),
+        json!({"plugins": [{"name": "mattpocock-skills",
+            "source": {"source": "url", "url": "https://github.com/mattpocock/skills.git"}}]})
+        .to_string(),
+    );
+    let config = fs::read_to_string(world.codex_config()).unwrap();
+    write(
+        &world.codex_config(),
+        config
+            + "\n[marketplaces.claude-plugins-official]\nsource_type = \"git\"\n\
+               source = \"https://github.com/anthropics/claude-plugins-official.git\"\n\n\
+               [plugins.\"mattpocock-skills@claude-plugins-official\"]\nenabled = true\n",
+    );
+    let (plugins, ..) = setup_for(&world, &ALL);
+    let current = plugins.current().unwrap();
+    let matt = plugin_named(&current, "mattpocock-skills");
+    let agents: Vec<PluginAgent> = matt.installs.iter().map(|install| install.agent).collect();
+    assert_eq!(agents, [PluginAgent::GitHubCopilot, PluginAgent::Codex]);
+    assert!(matt.no_source.is_empty(), "{:?}", matt.no_source);
+    let plan = plugins
+        .plan_install(&matt.id, PluginAgent::ClaudeCode)
+        .unwrap();
+    assert_eq!(plan.source, "claude-plugins-official");
+    assert_eq!(plan.marketplace, None);
+    assert_eq!(
+        plan.commands,
+        ["claude plugin install mattpocock-skills@claude-plugins-official --scope user"]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn copilot_and_codex_update_and_uninstall_run_their_own_commands_and_write_nothing() {
+    let world = World::new();
+    world.copilot(true);
+    world.codex();
+    let (plugins, installers, bin) = setup_for(&world, &ALL);
+    let calls = world.root.path().join("calls");
+    recorder(&bin, "copilot", &calls, "");
+    recorder(&bin, "codex", &calls, "");
+    let before = tree(&world.home());
+    let change = |name: &str, agent, action| PluginChange {
+        plugin: id(&plugins, name),
+        agent,
+        action,
+    };
+    for change in [
+        // Check 9: Copilot's behind install updates by its key, without a dialog.
+        change("fstack", PluginAgent::GitHubCopilot, PluginAction::Update),
+        change(
+            "mattpocock-skills",
+            PluginAgent::GitHubCopilot,
+            PluginAction::Uninstall,
+        ),
+        change("fstack", PluginAgent::Codex, PluginAction::Uninstall),
+    ] {
+        plugins.change(&installers, &change).unwrap();
+    }
+    assert_eq!(
+        lines(&calls),
+        [
+            "plugin update fstack@fedemas",
+            "plugin uninstall mattpocock-skills",
+            "plugin remove fstack@fedemas",
+        ]
+    );
+    // Check 21: the fakes wrote nothing, so nothing changed.
+    assert_eq!(tree(&world.home()), before);
+    let update = change("fstack", PluginAgent::Codex, PluginAction::Update);
+    assert!(plugins.change(&installers, &update).is_err());
+}

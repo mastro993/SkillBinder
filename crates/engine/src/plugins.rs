@@ -58,6 +58,9 @@ struct Records {
 /// Marketplaces by name, each with its repository when recorded.
 type Marketplaces = BTreeMap<String, Option<String>>;
 
+/// A marketplace an install came from, with its repository when its agent records it.
+type Market = (String, Option<String>);
+
 /// One plugin agent's row: what reads its records, logging what it reads around, and the
 /// program and arguments that change a plugin, given the agent's own name for it; `None` where
 /// its installer lacks that action (A8).
@@ -105,6 +108,9 @@ struct Files {
     skills: BTreeMap<String, PathBuf>,
     /// Each agent's own name for the plugin, which its installer takes.
     keys: BTreeMap<PluginAgent, String>,
+    /// The marketplaces its installs came from, in its installs' order, which an install into
+    /// another agent picks from.
+    markets: Vec<Market>,
     /// The hook commands and MCP servers it adds, which its install's consent names (P11).
     hooks: usize,
     mcp_servers: usize,
