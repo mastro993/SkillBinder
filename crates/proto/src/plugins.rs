@@ -179,6 +179,21 @@ impl Plugin {
         self.installs.iter().any(|install| !install.off)
     }
 
+    /// `agent`'s install is a release lower than another install's (P8, A10): it gets Update.
+    /// Versions that aren't releases, such as commit ids, never compare.
+    pub fn behind(&self, agent: PluginAgent) -> bool {
+        let Some(own) = self
+            .install(agent)
+            .and_then(|install| release(install.version.as_deref()?))
+        else {
+            return false;
+        };
+        self.installs
+            .iter()
+            .filter_map(|install| release(install.version.as_deref()?))
+            .any(|other| other > own)
+    }
+
     /// The highest installed version: the highest release when several compare as numbers,
     /// else the first one recorded.
     pub fn version(&self) -> Option<&str> {
@@ -196,6 +211,23 @@ fn release(version: &str) -> Option<Vec<u64>> {
     let core = version.strip_prefix('v').unwrap_or(version);
     let core = core.split(['-', '+']).next()?;
     core.split('.').map(|part| part.parse().ok()).collect()
+}
+
+/// What a plugin command does to one agent's install (design T6).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PluginAction {
+    /// Updates the install, which is behind (P8).
+    Update,
+    /// Uninstalls it, after the user confirmed (A1).
+    Uninstall,
+}
+
+/// A plugin command: `action` on `plugin` in `agent`, run through the agent's own installer.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PluginChange {
+    pub plugin: PluginId,
+    pub agent: PluginAgent,
+    pub action: PluginAction,
 }
 
 /// Every plugin your plugin agents have installed, as the last read found them.
@@ -268,6 +300,20 @@ mod tests {
         assert_eq!(plugin(&["d9e78ca5fbf5", "1.0.0"]).version(), Some("1.0.0"));
         assert_eq!(plugin(&["d9e78ca5fbf5"]).version(), Some("d9e78ca5fbf5"));
         assert_eq!(plugin(&[]).version(), None);
+    }
+
+    #[test]
+    fn an_install_is_behind_only_a_higher_release_another_agent_has() {
+        let behind = |versions: &[&str]| plugin(versions).behind(PluginAgent::ClaudeCode);
+        // Claude Code's install is the first; the others stand for other agents' installs.
+        assert!(behind(&["0.8.0", "0.9.0"]));
+        assert!(behind(&["v0.9.0", "0.10.0"]));
+        assert!(!behind(&["0.9.0", "0.8.0"]));
+        assert!(!behind(&["0.9.0", "v0.9.0"]));
+        assert!(!behind(&["0.9.0"]));
+        // A commit id never compares (A10).
+        assert!(!behind(&["d9e78ca5fbf5", "1.0.0"]));
+        assert!(!behind(&["1.0.0", "e1f2a3b4c5d6"]));
     }
 
     #[test]
