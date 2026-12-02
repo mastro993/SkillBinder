@@ -13,6 +13,7 @@ use crate::{
     mcp_clients::McpClients,
     places::Places,
     plugins::Plugins,
+    programs::Installers,
     scan::Scans,
     shutdown::Shutdown,
     sources::Updates,
@@ -46,7 +47,7 @@ impl State {
             home: home.clone(),
             environment: BTreeMap::new(),
         };
-        let mcp_clients = McpClients::new(places, Shutdown::default());
+        let mcp_clients = McpClients::new(Installers::new(places, Shutdown::default()));
         Self {
             app_updates: AppUpdates::new(
                 None,

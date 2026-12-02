@@ -13,6 +13,7 @@ use crate::{
     mcp_clients::McpClients,
     places::Places,
     plugins::Plugins,
+    programs::Installers,
     scan::{LibraryIndex, Scans},
     shutdown::Shutdown,
     sources::Updates,
@@ -182,13 +183,14 @@ impl Engine {
         );
         let command_line = CommandLine::platform(&config, log.clone());
         command_line.refresh_in_background();
-        let mcp_clients = McpClients::new(
+        let installers = Installers::new(
             Places {
                 home: config.home.clone(),
                 environment: config.environment.clone(),
             },
             shutdown.clone(),
         );
+        let mcp_clients = McpClients::new(installers);
         let plugins = Plugins::default();
         let (git, outdated_git) = config.find_git(shutdown.clone());
         log.git(git.as_ref(), outdated_git.as_deref());

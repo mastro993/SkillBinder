@@ -1,8 +1,8 @@
-//! Where the agents keep their settings and programs, and reading, never writing, whether a
+//! Where the agents keep their settings, and reading, never writing, whether a
 //! settings file names the server. VS Code's `mcp.json` is JSON with comments and trailing commas.
 
 use super::Places;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// VS Code's user settings folder: under Application Support on macOS, `%APPDATA%` on Windows,
 /// and the XDG config folder elsewhere.
@@ -32,29 +32,6 @@ pub(super) fn vs_code_files(places: &Places) -> Vec<PathBuf> {
     std::iter::once(user.join("mcp.json"))
         .chain(profiles)
         .collect()
-}
-
-/// Where the agents' programs are installed besides the PATH: the native installers' and npm's
-/// folders, and VS Code's own `bin`, whose `code` the user may never have added to the PATH.
-pub(super) fn install_folders(places: &Places) -> Vec<PathBuf> {
-    let home = &places.home;
-    let mut folders = vec![home.join(".local").join("bin")];
-    if cfg!(windows) {
-        folders.extend(places.variable("APPDATA").map(|data| data.join("npm")));
-        folders.extend(
-            places
-                .variable("LOCALAPPDATA")
-                .map(|data| data.join("Programs").join("Microsoft VS Code").join("bin")),
-        );
-    } else {
-        folders.push(home.join(".claude").join("local"));
-    }
-    if cfg!(target_os = "macos") {
-        let bundle = "Visual Studio Code.app/Contents/Resources/app/bin";
-        folders.push(Path::new("/Applications").join(bundle));
-        folders.push(home.join("Applications").join(bundle));
-    }
-    folders
 }
 
 /// Whether any of `files` holds `name` in its `key` object. A file missing or unreadable names

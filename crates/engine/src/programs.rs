@@ -2,7 +2,12 @@
 //! 0026). They are looked for in every absolute `PATH` entry, then in the usual install locations,
 //! which an app opened from Finder or after a winget install does not see on its `PATH`. One runs
 //! with stdin closed, its output captured up to a limit, a timeout, and the shutdown signal, in a
-//! process group of its own so its children stop with it.
+//! process group of its own so its children stop with it. [`Installers`] runs the agents' own
+//! programs.
+
+mod installers;
+
+pub(crate) use installers::Installers;
 
 use crate::shutdown::Shutdown;
 use std::{
