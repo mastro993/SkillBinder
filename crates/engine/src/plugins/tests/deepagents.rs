@@ -5,7 +5,11 @@ use super::commands::setup_for;
 #[cfg(unix)]
 use super::commands::stub;
 use super::*;
-use sha2::{Digest, Sha256};
+
+/// Where Deep Agents clones its built-in `langchain-plugins`: the SHA-256 of
+/// `marketplace-github-langchain-ai/langchain-plugins`.
+const BUILT_IN_CLONE: &str =
+    "repository-feedad24123b123871d01310bc4796068e12a4f40af7b7c1f3c46ebe37a81ce9";
 
 impl World {
     /// Deep Agents' records: it added `fedemas` and has `fstack` from it at 0.8.0, turned on, and
@@ -25,11 +29,11 @@ impl World {
             &fedemas.join(".claude-plugin/marketplace.json"),
             json!({"name": "fedemas", "plugins": [{"name": "fstack", "source": "./"}]}).to_string(),
         );
-        let hash = Sha256::digest("marketplace-github-langchain-ai/langchain-plugins");
         write(
-            &home.join("plugins/marketplaces").join(format!(
-                "repository-{hash:x}/.claude-plugin/marketplace.json"
-            )),
+            &home
+                .join("plugins/marketplaces")
+                .join(BUILT_IN_CLONE)
+                .join(".claude-plugin/marketplace.json"),
             json!({"name": "langchain-plugins", "plugins": [{"name": "langchain-docs",
                 "source": "./plugins/langchain-docs"}]})
             .to_string(),
@@ -117,6 +121,45 @@ fn a_removed_built_in_marketplace_is_not_known() {
     );
     let found = world.read(&["deepagents"]);
     assert!(found.marketplaces[&PluginAgent::DeepAgents].is_empty());
+}
+
+#[test]
+fn the_plugin_cache_moves_the_built_in_clone_and_a_url_marketplace_has_no_repository() {
+    let mut world = World::new();
+    world.deepagents();
+    let docs_location = |world: &World| {
+        let found = world.read(&["deepagents"]);
+        match &plugin(&found, "langchain-docs").source {
+            PluginSource::Marketplace { plugin, .. } => plugin.clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    let marketplaces = world.home().join(".deepagents/plugins/marketplaces");
+    let cache = world.home().join("dcode-cache/marketplaces");
+    fs::create_dir_all(&cache).unwrap();
+    fs::rename(
+        marketplaces.join(BUILT_IN_CLONE),
+        cache.join(BUILT_IN_CLONE),
+    )
+    .unwrap();
+    assert_eq!(docs_location(&world), None);
+    world.environment.insert(
+        "DEEPAGENTS_CODE_PLUGIN_CACHE_DIR".into(),
+        "~/dcode-cache".into(),
+    );
+    assert!(docs_location(&world).is_some());
+    // A `url` marketplace is a `marketplace.json` to download, not a repository to add.
+    write(
+        &world.deepagents_state().join("plugin_marketplaces.json"),
+        json!({"version": 1, "marketplaces": {"fedemas": {"source_type": "url",
+            "source": "https://example.com/marketplace.json"}}})
+        .to_string(),
+    );
+    let found = world.read(&["deepagents"]);
+    assert_eq!(
+        found.marketplaces[&PluginAgent::DeepAgents]["fedemas"],
+        None
+    );
 }
 
 #[test]

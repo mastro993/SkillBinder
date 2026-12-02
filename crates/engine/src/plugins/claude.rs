@@ -46,14 +46,9 @@ fn config_dir(places: &Places) -> PathBuf {
 /// Its plugins folder: `CLAUDE_CODE_PLUGIN_CACHE_DIR`, a leading `~` meaning home, else the
 /// configuration folder's `plugins`.
 fn plugins_dir(places: &Places) -> PathBuf {
-    match places.get("CLAUDE_CODE_PLUGIN_CACHE_DIR") {
-        Some(dir) => match dir.strip_prefix("~/") {
-            Some(rest) => places.home.join(rest),
-            None if dir == "~" => places.home.clone(),
-            None => PathBuf::from(dir),
-        },
-        None => config_dir(places).join("plugins"),
-    }
+    places
+        .home_variable("CLAUDE_CODE_PLUGIN_CACHE_DIR")
+        .unwrap_or_else(|| config_dir(places).join("plugins"))
 }
 
 /// `claude plugin install|update|uninstall <key> --scope user`, as Claude Code 2.1.311's
