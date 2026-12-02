@@ -207,10 +207,18 @@ impl Plugin {
 }
 
 /// `version`'s numbers when it reads as a release, such as `v1.2.3`; a commit id gives `None`.
+/// Trailing zeros are dropped, so `1.2` and `1.2.0` compare equal.
 fn release(version: &str) -> Option<Vec<u64>> {
     let core = version.strip_prefix('v').unwrap_or(version);
     let core = core.split(['-', '+']).next()?;
-    core.split('.').map(|part| part.parse().ok()).collect()
+    let mut numbers: Vec<u64> = core
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    while numbers.last() == Some(&0) {
+        numbers.pop();
+    }
+    Some(numbers)
 }
 
 /// What a plugin command does to one agent's install (design T6).
@@ -313,6 +321,9 @@ mod tests {
         assert!(behind(&["v0.9.0", "0.10.0"]));
         assert!(!behind(&["0.9.0", "0.8.0"]));
         assert!(!behind(&["0.9.0", "v0.9.0"]));
+        // Equal releases written with fewer parts are not behind.
+        assert!(!behind(&["1.2", "1.2.0"]));
+        assert!(behind(&["1.2", "1.2.1"]));
         assert!(!behind(&["0.9.0"]));
         // A commit id never compares (A10).
         assert!(!behind(&["d9e78ca5fbf5", "1.0.0"]));
