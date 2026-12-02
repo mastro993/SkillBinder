@@ -9,9 +9,11 @@
 //! plugin keeps its `.claude-plugin/plugin.json` and `skills/`.
 //! `extensions/extension-enablement.json` holds each extension's activation rules, the last rule
 //! matching the home folder winning, and `extensions/marketplaces.json` the marketplaces added.
-//! `qwen extensions install <repository>:<p> --consent` reads the marketplace from its repository,
-//! so none is added first, `--consent` skipping the prompt P11's dialog replaces; `update` and
-//! `uninstall` take the extension's name. `update` exits 0 even when it fails, so the command reads
+//! `qwen extensions install <owner/repo>:<p> --consent` reads the marketplace from its repository,
+//! so none is added first, `--consent` skipping the prompt P11's dialog replaces. Qwen Code fetches
+//! that `marketplace.json` only from GitHub, and not over SSH, so the repository is given as
+//! `owner/repo`, and a marketplace on another host has no source for it. `update` and `uninstall`
+//! take the extension's name. `update` exits 0 even when it fails, so the command reads
 //! the version back. The formats are undocumented; the tests pin the shapes seen.
 
 use super::{Installed, Records, json, listing};
@@ -20,6 +22,14 @@ use serde::Deserialize;
 use serde_json::Value;
 use skillbinder_proto::*;
 use std::{collections::BTreeMap, fs, path::Path};
+
+/// The GitHub `owner/repo` of marketplace `repository`, however an agent recorded it: `owner/repo`,
+/// an HTTPS URL, or an SSH address. `None` for another host, whose marketplace Qwen Code can't read.
+pub(super) fn repository(repository: &str) -> Option<String> {
+    let url = repository_url(repository);
+    let path = url.strip_prefix("https://github.com/")?;
+    (path.split('/').count() == 2).then(|| path.to_owned())
+}
 
 #[derive(Deserialize)]
 struct Manifest {

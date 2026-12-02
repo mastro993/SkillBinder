@@ -6,7 +6,7 @@
 //! local plugin has no source to install from (A2), and an agent whose records couldn't be read is
 //! never offered Install, since what it knows is unknown.
 
-use super::{Files, Marketplaces, droid, merge::address};
+use super::{Files, Marketplaces, droid, merge::address, qwen};
 use skillbinder_proto::*;
 use std::{collections::BTreeMap, path::Path};
 
@@ -30,9 +30,9 @@ pub(super) enum Called {
     /// Its repository's last path segment, as Droid names a marketplace it adds:
     /// `<p>@<segment>`, adding the marketplace first.
     RepositoryName,
-    /// Its repository, as `<repository>:<p>`, which reads the marketplace from the repository,
-    /// so none is added: Qwen Code's extensions.
-    Repository,
+    /// Its GitHub repository as `owner/repo`, as `<owner/repo>:<p>`, which reads the marketplace
+    /// from the repository, so none is added: Qwen Code's extensions.
+    GitHubRepository,
 }
 
 /// The formats a plugin's folders hold, each one some installer takes.
@@ -98,7 +98,7 @@ impl Source {
     /// Plugin `name` from here, as the installer taking `takes` writes it.
     pub(super) fn key(&self, name: &str, takes: Takes) -> String {
         match (self, takes) {
-            (Self::Marketplace { called, .. }, Takes::Marketplace(Called::Repository)) => {
+            (Self::Marketplace { called, .. }, Takes::Marketplace(Called::GitHubRepository)) => {
                 format!("{called}:{name}")
             }
             (Self::Marketplace { called, .. }, _) => format!("{name}@{called}"),
@@ -191,7 +191,7 @@ fn marketplace(
             })?;
             let called = calls.name(name, Some(&repository))?;
             let step = match calls {
-                Called::Repository => None,
+                Called::GitHubRepository => None,
                 _ => Some(MarketplaceStep {
                     name: name.clone(),
                     repository,
@@ -214,7 +214,7 @@ impl Called {
             Self::RepositoryName => {
                 repository.map(|repository| droid::marketplace_name(repository).to_owned())
             }
-            Self::Repository => repository.map(str::to_owned),
+            Self::GitHubRepository => repository.and_then(qwen::repository),
         }
     }
 }

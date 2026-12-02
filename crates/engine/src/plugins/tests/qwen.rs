@@ -187,6 +187,28 @@ fn qwen_installs_from_the_marketplaces_repository_and_changes_extensions_by_name
     assert_eq!(tree(&world.home()), expected);
 }
 
+#[test]
+fn qwen_installs_from_a_github_repository_written_as_owner_and_repo() {
+    for (repository, expected) in [
+        ("mastro993/fstack", Some("mastro993/fstack")),
+        (
+            "https://github.com/anthropics/claude-plugins-official.git",
+            Some("anthropics/claude-plugins-official"),
+        ),
+        (
+            "git@github.com:acme/agent-plugins.git",
+            Some("acme/agent-plugins"),
+        ),
+        ("https://gitlab.com/acme/agent-plugins.git", None),
+        ("https://github.com/acme/agent-plugins/tree/main", None),
+    ] {
+        assert_eq!(
+            super::super::qwen::repository(repository).as_deref(),
+            expected
+        );
+    }
+}
+
 /// Qwen Code 0.29.2's `extensions update` exits 0 when it fails, saying the extension is up to
 /// date when it couldn't check its source, so an update counts once the version moved.
 #[cfg(unix)]

@@ -3,7 +3,7 @@
 //! lacks it; `marketplace add` takes the marketplace's own repository, as an agent that knows the
 //! marketplace records it, never the plugin's own location, and every marketplace row adds one
 //! with `<program> plugin marketplace add <repository>` but Qwen Code's, which installs
-//! `<repository>:<p>` straight from the marketplace's repository.
+//! `<owner/repo>:<p>` straight from the marketplace's GitHub repository.
 
 use super::install_from::{InstallFrom, Source, cant_use, install_from};
 use super::{Found, Plugins, gone, row};

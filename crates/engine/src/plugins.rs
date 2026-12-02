@@ -151,7 +151,7 @@ const TABLE: [Row; 12] = [
     Row {
         agent: PluginAgent::QwenCode,
         read: qwen::read,
-        takes: Takes::Marketplace(Called::Repository),
+        takes: Takes::Marketplace(Called::GitHubRepository),
         program: "qwen",
         arguments: qwen::arguments,
     },
