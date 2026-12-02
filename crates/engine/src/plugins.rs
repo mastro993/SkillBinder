@@ -5,8 +5,12 @@
 //! owns its files and settings.
 
 mod claude;
+mod codex;
 mod commands;
+mod copilot;
+mod install;
 mod json;
+mod listing;
 mod manifest;
 mod merge;
 #[cfg(test)]
@@ -43,25 +47,53 @@ struct Installed {
     listed_description: Option<String>,
 }
 
-/// One plugin agent's row: what reads its user-scope installs, logging what it reads around,
-/// and the program and arguments that change one, given the agent's own name for it.
-struct Row {
-    agent: PluginAgent,
-    read: fn(&Places, &Logger) -> AppResult<Vec<Installed>>,
-    program: &'static str,
-    arguments: fn(PluginAction, &str) -> Vec<String>,
+/// What one agent's records hold: its user-scope installs, and the marketplaces it knows, each
+/// with its repository when recorded.
+#[derive(Debug, Default)]
+struct Records {
+    installed: Vec<Installed>,
+    marketplaces: Marketplaces,
 }
 
-const TABLE: [Row; 1] = [Row {
-    agent: PluginAgent::ClaudeCode,
-    read: claude::read,
-    program: "claude",
-    arguments: claude::arguments,
-}];
+/// Marketplaces by name, each with its repository when recorded.
+type Marketplaces = BTreeMap<String, Option<String>>;
+
+/// One plugin agent's row: what reads its records, logging what it reads around, and the
+/// program and arguments that change a plugin, given the agent's own name for it; `None` where
+/// its installer lacks that action (A8).
+struct Row {
+    agent: PluginAgent,
+    read: fn(&Places, &Logger) -> AppResult<Records>,
+    program: &'static str,
+    arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
+}
+
+const TABLE: [Row; 3] = [
+    Row {
+        agent: PluginAgent::ClaudeCode,
+        read: claude::read,
+        program: "claude",
+        arguments: claude::arguments,
+    },
+    Row {
+        agent: PluginAgent::GitHubCopilot,
+        read: copilot::read,
+        program: "copilot",
+        arguments: copilot::arguments,
+    },
+    Row {
+        agent: PluginAgent::Codex,
+        read: codex::read,
+        program: "codex",
+        arguments: codex::arguments,
+    },
+];
 
 fn row(agent: PluginAgent) -> &'static Row {
     match agent {
         PluginAgent::ClaudeCode => &TABLE[0],
+        PluginAgent::GitHubCopilot => &TABLE[1],
+        PluginAgent::Codex => &TABLE[2],
     }
 }
 
@@ -73,6 +105,9 @@ struct Files {
     skills: BTreeMap<String, PathBuf>,
     /// Each agent's own name for the plugin, which its installer takes.
     keys: BTreeMap<PluginAgent, String>,
+    /// The hook commands and MCP servers it adds, which its install's consent names (P11).
+    hooks: usize,
+    mcp_servers: usize,
 }
 
 /// What a read found: the plugins and errors to show, and where each plugin's files are.
@@ -81,6 +116,8 @@ struct Found {
     plugins: Vec<Plugin>,
     errors: Vec<(PluginAgent, AppError)>,
     files: BTreeMap<PluginId, Files>,
+    /// The marketplaces each agent read knows, which say whether an install adds one (P6).
+    marketplaces: BTreeMap<PluginAgent, Marketplaces>,
 }
 
 /// Reads the plugins of the plugin agents among `chosen`, by registry id (A6). One agent's
@@ -88,9 +125,13 @@ struct Found {
 fn read(places: &Places, chosen: &BTreeSet<String>, log: &Logger) -> Found {
     let mut installed = Vec::new();
     let mut errors = Vec::new();
+    let mut marketplaces = BTreeMap::new();
     for row in TABLE.iter().filter(|row| chosen.contains(row.agent.id())) {
         match (row.read)(places, log) {
-            Ok(found) => installed.extend(found),
+            Ok(records) => {
+                installed.extend(records.installed);
+                marketplaces.insert(row.agent, records.marketplaces);
+            }
             Err(error) => {
                 log.event(Level::Warn, Area::Plugins, "plugins unreadable")
                     .field("agent", row.agent.id())
@@ -99,7 +140,10 @@ fn read(places: &Places, chosen: &BTreeSet<String>, log: &Logger) -> Found {
             }
         }
     }
-    merge::found(installed, errors)
+    let mut found = merge::found(installed, errors);
+    found.marketplaces = marketplaces;
+    install::mark_no_source(&mut found);
+    found
 }
 
 /// The last read's plugins, shared by the worker's snapshots and the reads that replace them.
@@ -176,10 +220,7 @@ impl Plugins {
 
     /// `agent`'s own name for plugin `id`, as the last read found it.
     fn key(&self, id: &PluginId, agent: PluginAgent) -> AppResult<String> {
-        self.files(id)?
-            .keys
-            .remove(&agent)
-            .ok_or_else(|| AppError::not_found("The plugin is no longer installed."))
+        self.files(id)?.keys.remove(&agent).ok_or_else(gone)
     }
 
     fn files(&self, id: &PluginId) -> AppResult<Files> {
@@ -187,8 +228,13 @@ impl Plugins {
             .found
             .as_ref()
             .and_then(|found| found.files.get(id).cloned())
-            .ok_or_else(|| AppError::not_found("The plugin is no longer installed."))
+            .ok_or_else(gone)
     }
+}
+
+/// A plugin the last read no longer lists.
+fn gone() -> AppError {
+    AppError::not_found("The plugin is no longer installed.")
 }
 
 /// `path`'s text, up to the preview limit; a missing file is [`PluginFile::Missing`].

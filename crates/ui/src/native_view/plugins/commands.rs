@@ -167,6 +167,7 @@ mod tests {
                 version: Some("0.9.0".into()),
                 off: false,
             }],
+            no_source: Vec::new(),
         }
     }
 

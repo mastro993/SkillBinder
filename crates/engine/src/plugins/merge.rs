@@ -1,6 +1,7 @@
 //! Matching installs across agents into plugins (A5, design T4): one plugin when names and
-//! locations match, or, where no location is recorded, names and marketplace names. A local
-//! plugin is also keyed by its agent, so two agents' local plugins of one name stay apart.
+//! locations match, or, where an agent records no location, names and marketplace names, so an
+//! install without one joins the plugin of its name and marketplace that has one. A local plugin
+//! is also keyed by its agent, so two agents' local plugins of one name stay apart.
 
 use super::{Files, Found, Installed, manifest};
 use skillbinder_proto::*;
@@ -8,8 +9,23 @@ use std::collections::BTreeMap;
 
 pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppError)>) -> Found {
     let mut groups: BTreeMap<PluginId, Vec<Installed>> = BTreeMap::new();
-    for install in installed {
+    let (located, unlocated): (Vec<_>, Vec<_>) = installed
+        .into_iter()
+        .partition(|install| location(install).is_some());
+    for install in located {
         groups.entry(identity(&install)).or_default().push(install);
+    }
+    for install in unlocated {
+        let joined = marketplace(&install).and_then(|market| {
+            groups.iter().find_map(|(id, group)| {
+                group
+                    .iter()
+                    .any(|other| other.name == install.name && marketplace(other) == Some(market))
+                    .then(|| id.clone())
+            })
+        });
+        let id = joined.unwrap_or_else(|| identity(&install));
+        groups.entry(id).or_default().push(install);
     }
     let mut found = Found {
         errors,
@@ -28,6 +44,7 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
             source: first.source.clone(),
             skills: Vec::new(),
             installs: installs.iter().map(|i| i.install.clone()).collect(),
+            no_source: Vec::new(),
         };
         // The newest install's folder says what the plugin holds.
         let newest = plugin.version().map(str::to_owned);
@@ -47,6 +64,8 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
                 .iter()
                 .map(|i| (i.install.agent, i.key.clone()))
                 .collect(),
+            hooks: contents.hooks,
+            mcp_servers: contents.mcp_servers,
         };
         for (slug, (skill, folder)) in contents.skills {
             plugin.skills.push(skill);
@@ -61,23 +80,43 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
     found
 }
 
-fn identity(install: &Installed) -> PluginId {
-    let name = &install.name;
-    PluginId(match &install.source {
+/// Where the install's plugin itself lives, when its agent records it.
+fn location(install: &Installed) -> Option<&PluginLocation> {
+    match &install.source {
         PluginSource::Marketplace {
             plugin: Some(location),
             ..
         }
-        | PluginSource::Git(location) => format!("{name}@{}", location_key(location)),
+        | PluginSource::Git(location) => Some(location),
+        _ => None,
+    }
+}
+
+/// The marketplace the install came from.
+fn marketplace(install: &Installed) -> Option<&str> {
+    match &install.source {
+        PluginSource::Marketplace { name, .. } => Some(name),
+        _ => None,
+    }
+}
+
+fn identity(install: &Installed) -> PluginId {
+    let name = &install.name;
+    if let Some(location) = location(install) {
+        return PluginId(format!("{name}@{}", location_key(location)));
+    }
+    PluginId(match &install.source {
         PluginSource::Marketplace { name: market, .. } => format!("{name}@{market}"),
         PluginSource::Npm(package) => format!("{name}@npm:{package}"),
-        PluginSource::Local => format!("{name}@local:{}", install.install.agent.id()),
+        PluginSource::Git(_) | PluginSource::Local => {
+            format!("{name}@local:{}", install.install.agent.id())
+        }
     })
 }
 
 /// A location's repository and folder spelled one way, whether written `owner/repo`, as an
 /// HTTPS URL, or as an SSH address.
-fn location_key(location: &PluginLocation) -> String {
+pub(super) fn location_key(location: &PluginLocation) -> String {
     let repository = location.repository.to_lowercase();
     let repository = repository
         .split_once("://")

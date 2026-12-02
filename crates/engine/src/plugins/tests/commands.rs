@@ -7,22 +7,24 @@ use std::thread;
 
 /// A program at `directory/name` running `script`.
 #[cfg(unix)]
-fn stub(directory: &Path, name: &str, script: &str) {
+pub(super) fn stub(directory: &Path, name: &str, script: &str) {
     use std::os::unix::fs::PermissionsExt;
     let path = directory.join(name);
     write(&path, format!("#!/usr/bin/env sh\n{script}\n"));
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
-/// The world's plugins, read, and the installers found only in `bin`.
+/// The world's Claude Code plugins, read, and the installers found only in `bin`.
 fn setup(world: &World) -> (Plugins, Installers, PathBuf) {
+    setup_for(world, &["claude-code"])
+}
+
+/// The world's plugins of the `chosen` agents, read, and the installers found only in `bin`.
+pub(super) fn setup_for(world: &World, chosen: &[&str]) -> (Plugins, Installers, PathBuf) {
     let bin = world.root.path().join("bin");
     fs::create_dir_all(&bin).unwrap();
     let plugins = Plugins::default();
-    let chosen = BTreeSet::from(["claude-code".to_owned()]);
-    plugins
-        .refresh(&world.places(), &chosen, &world.log())
-        .unwrap();
+    world.refresh(&plugins, chosen);
     let installers = Installers::at(world.places(), vec![bin.clone()], Shutdown::default());
     (plugins, installers, bin)
 }
@@ -88,10 +90,7 @@ fn uninstall_and_update_run_claudes_own_commands_and_write_nothing_else() {
     );
     // Check 21: only what the installer wrote changed.
     assert_eq!(tree(&home), expected);
-    let chosen = BTreeSet::from(["claude-code".to_owned()]);
-    plugins
-        .refresh(&world.places(), &chosen, &world.log())
-        .unwrap();
+    world.refresh(&plugins, &["claude-code"]);
     let current = plugins.current().unwrap();
     assert!(current.plugin(&uninstall.plugin).is_none());
 }

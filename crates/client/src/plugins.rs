@@ -1,6 +1,7 @@
 //! Agents' plugins (ADR 0034, 0041): read beside the scan on launch and focus and after your agents
 //! change, published once each read lands; a plugin's README and its skills' SKILL.md are read
-//! when their page opens. Update and Uninstall run the agent's own installer, then read again.
+//! when their page opens. Install, Update, and Uninstall run the agent's own installer, then read
+//! again.
 
 use crate::{Client, Shared};
 use skillbinder_proto::*;
@@ -17,6 +18,14 @@ impl Client {
                 client.background_error(error);
             }
         });
+    }
+    /// What installing plugin `id` into `agent` does, which Install's dialog names (P11).
+    pub async fn plan_plugin_install(
+        &self,
+        id: PluginId,
+        agent: PluginAgent,
+    ) -> AppResult<PluginInstallPlan> {
+        self.shared.engine.plan_plugin_install(id, agent).await
     }
     /// Runs `change`, then reads and publishes the plugins again, also after a failure, which
     /// may have changed the agent's records part way.

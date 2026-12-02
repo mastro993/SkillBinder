@@ -135,6 +135,7 @@ mod tests {
                 description: String::new(),
             }],
             installs: Vec::new(),
+            no_source: Vec::new(),
         });
         assert_eq!(fallback(&snapshot, page.clone()), page);
         assert_eq!(fallback(&snapshot, skill("tdd")), skill("tdd"));

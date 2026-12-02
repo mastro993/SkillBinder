@@ -199,6 +199,7 @@ mod tests {
             source: PluginSource::Local,
             skills: Vec::new(),
             installs: Vec::new(),
+            no_source: Vec::new(),
         };
         let snapshot = PluginsSnapshot {
             plugins: vec![plugin("caveman"), plugin("fstack")],
@@ -234,6 +235,7 @@ mod tests {
             source: PluginSource::Local,
             skills: Vec::new(),
             installs: Vec::new(),
+            no_source: Vec::new(),
         });
         assert_eq!(nothing_shown(&snapshot), Nothing::NoMatch);
     }
