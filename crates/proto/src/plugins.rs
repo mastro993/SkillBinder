@@ -26,11 +26,13 @@ pub enum PluginAgent {
     Kode,
     /// Grok Build; reads `~/.grok`.
     Grok,
+    /// Reads `~/.qwen`, whose plugins are extensions.
+    QwenCode,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::ClaudeCode,
         Self::GitHubCopilot,
         Self::Codex,
@@ -40,6 +42,7 @@ impl PluginAgent {
         Self::Qoder,
         Self::Kode,
         Self::Grok,
+        Self::QwenCode,
     ];
 
     /// The agent's name as the user knows it.
@@ -54,6 +57,7 @@ impl PluginAgent {
             Self::Qoder => "Qoder",
             Self::Kode => "Kode",
             Self::Grok => "Grok Build",
+            Self::QwenCode => "Qwen Code",
         }
     }
 
@@ -69,6 +73,7 @@ impl PluginAgent {
             Self::Qoder => "qoder",
             Self::Kode => "kode",
             Self::Grok => "grok",
+            Self::QwenCode => "qwen-code",
         }
     }
 
@@ -82,7 +87,8 @@ impl PluginAgent {
             | Self::Pi
             | Self::DeepAgents
             | Self::Qoder
-            | Self::Grok => true,
+            | Self::Grok
+            | Self::QwenCode => true,
             Self::Codex | Self::GeminiCli | Self::Kode => false,
         }
     }
@@ -98,7 +104,7 @@ impl PluginAgent {
             | Self::Kode
             | Self::Grok => "plugin",
             Self::Pi => "package",
-            Self::GeminiCli => "extension",
+            Self::GeminiCli | Self::QwenCode => "extension",
         }
     }
 }

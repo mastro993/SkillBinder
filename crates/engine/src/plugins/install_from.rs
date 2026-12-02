@@ -1,5 +1,6 @@
 //! Where an agent installs a plugin from (design T6, P9), from what its installer takes: a
-//! marketplace's `name@marketplace`, a repository's root, or an npm package. A plugin's formats
+//! marketplace's `name@marketplace` or, for Qwen Code, `<repository>:<name>`, a repository's
+//! root, or an npm package. A plugin's formats
 //! are read from its installs' folders. An installer that takes only a repository's root can't
 //! use a plugin that lives in a folder of one, or whose location no agent records; one that takes
 //! Claude Code plugins can't use a plugin from no marketplace without a Claude manifest. A local
@@ -15,6 +16,9 @@ use std::{collections::BTreeMap, path::Path};
 pub(super) enum Takes {
     /// Claude Code plugins, as `name@marketplace`, adding the marketplace first.
     Marketplace,
+    /// Claude Code plugins straight from their marketplace's repository, as
+    /// `<repository>:<name>`, adding no marketplace: Qwen Code's extensions.
+    QwenMarketplace,
     /// Pi packages: an npm package, or a repository's root holding `skills/` or a `package.json`
     /// `pi` key, as `npm:<package>` or `git:<host>/<path>`.
     PiPackage,
@@ -60,9 +64,10 @@ impl Formats {
 /// Where an install comes from.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Source {
-    /// A marketplace, added first when the agent lacks it.
+    /// A marketplace, added first when the agent lacks it, and what the installer calls it.
     Marketplace {
         name: String,
+        called: String,
         step: Option<MarketplaceStep>,
     },
     /// A repository's root, as `host/owner/repo`.
@@ -84,7 +89,10 @@ impl Source {
     /// Plugin `name` from here, as the installer taking `takes` writes it.
     pub(super) fn key(&self, name: &str, takes: Takes) -> String {
         match (self, takes) {
-            (Self::Marketplace { name: market, .. }, _) => format!("{name}@{market}"),
+            (Self::Marketplace { called, .. }, Takes::QwenMarketplace) => {
+                format!("{called}:{name}")
+            }
+            (Self::Marketplace { called, .. }, _) => format!("{name}@{called}"),
             (Self::Repository(address), Takes::GeminiExtension) => format!("https://{address}"),
             (Self::Repository(address), _) => format!("git:{address}"),
             (Self::Npm(package), _) => format!("npm:{package}"),
@@ -119,11 +127,11 @@ pub(super) fn install_from(
         return Err(no_source());
     }
     match super::row(agent).takes {
-        Takes::Marketplace if !files.markets.is_empty() => {
-            marketplace(files, known, marketplaces).map(InstallFrom::Source)
+        takes @ (Takes::Marketplace | Takes::QwenMarketplace) if !files.markets.is_empty() => {
+            marketplace(files, takes, known, marketplaces).map(InstallFrom::Source)
         }
-        Takes::Marketplace if files.formats.claude => Err(no_source()),
-        Takes::Marketplace => Ok(InstallFrom::CantUse),
+        Takes::Marketplace | Takes::QwenMarketplace if files.formats.claude => Err(no_source()),
+        Takes::Marketplace | Takes::QwenMarketplace => Ok(InstallFrom::CantUse),
         Takes::PiPackage => Ok(match &files.npm {
             Some(package) => InstallFrom::Source(Source::Npm(package.clone())),
             None => root(files, files.formats.pi),
@@ -143,37 +151,59 @@ fn root(files: &Files, format: bool) -> InstallFrom {
 }
 
 /// The marketplace an agent installs from, of those the plugin's installs came from: one it knows,
-/// else one whose repository an agent records, which it adds first.
+/// else one whose repository an agent records, which it adds first unless its installer reads
+/// the marketplace from the repository; either only when its installer can take it.
 fn marketplace(
     files: &Files,
+    takes: Takes,
     known: &Marketplaces,
     marketplaces: &BTreeMap<PluginAgent, Marketplaces>,
 ) -> AppResult<Source> {
     let markets = &files.markets;
-    if let Some((name, _)) = markets.iter().find(|(name, _)| known.contains_key(name)) {
-        return Ok(Source::Marketplace {
+    let knows = markets.iter().find_map(|(name, _)| {
+        let called = called(takes, name, known.get(name)?.as_deref())?;
+        Some(Source::Marketplace {
             name: name.clone(),
+            called,
             step: None,
-        });
+        })
+    });
+    if let Some(source) = knows {
+        return Ok(source);
     }
     markets
         .iter()
+        .filter(|(name, _)| !known.contains_key(name))
         .find_map(|(name, repository)| {
             let repository = repository.clone().or_else(|| {
                 marketplaces
                     .values()
                     .find_map(|known| known.get(name).cloned().flatten())
             })?;
-            let step = MarketplaceStep {
-                name: name.clone(),
-                repository,
+            let called = called(takes, name, Some(&repository))?;
+            let step = match takes {
+                Takes::QwenMarketplace => None,
+                _ => Some(MarketplaceStep {
+                    name: name.clone(),
+                    repository,
+                }),
             };
             Some(Source::Marketplace {
                 name: name.clone(),
-                step: Some(step),
+                called,
+                step,
             })
         })
         .ok_or_else(no_source)
+}
+
+/// What the installer taking `takes` calls marketplace `name` at `repository`: its name, or for
+/// Qwen Code its repository; `None` when it can't take it.
+fn called(takes: Takes, name: &str, repository: Option<&str>) -> Option<String> {
+    match takes {
+        Takes::QwenMarketplace => repository.map(str::to_owned),
+        _ => Some(name.to_owned()),
+    }
 }
 
 fn no_source() -> AppError {

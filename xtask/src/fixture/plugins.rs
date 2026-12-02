@@ -8,6 +8,7 @@
 //! Qoder, and Kode each have a copy of `fstack` from `fedemas`, the only marketplace they know.
 //! Grok's `frontend-design` is a copy of Claude Code's, on in Grok; its `config.toml`, which
 //! knows `claude-plugins-official` and nothing else, is in the fixture.
+//! Qwen Code's `fstack` extension is a copy of Claude Code's, converted from `fedemas`.
 
 use super::copy_tree;
 use serde_json::json;
@@ -60,7 +61,8 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
     deepagents(home)?;
     qoder(home)?;
     kode(home)?;
-    grok(home)
+    grok(home)?;
+    qwen(home)
 }
 
 /// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`
@@ -201,6 +203,34 @@ fn grok(home: &Path) -> anyhow::Result<()> {
     fs::write(
         installed.join("registry.json"),
         serde_json::to_string_pretty(&registry)? + "\n",
+    )?;
+    Ok(())
+}
+
+/// Writes Qwen Code's `fstack` extension as converting `fstack` from `fedemas` leaves it, its
+/// files copied from Claude Code's install.
+fn qwen(home: &Path) -> anyhow::Result<()> {
+    let fstack = home.join(".qwen/extensions/fstack");
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &fstack,
+    )?;
+    let manifest = json!({"name": "fstack", "version": "0.9.0",
+        "description": "Design, prototype, plan, and ship features with coding agents."});
+    let install = json!({
+        "source": "https://github.com/mastro993/fstack",
+        "type": "git",
+        "pluginName": "fstack",
+        "originSource": "Claude",
+        "marketplaceConfig": {"name": "fedemas", "plugins": [{"name": "fstack", "source": "./"}]},
+    });
+    fs::write(
+        fstack.join("qwen-extension.json"),
+        serde_json::to_string_pretty(&manifest)? + "\n",
+    )?;
+    fs::write(
+        fstack.join(".qwen-extension-install.json"),
+        serde_json::to_string_pretty(&install)? + "\n",
     )?;
     Ok(())
 }

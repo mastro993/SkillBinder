@@ -10,6 +10,7 @@ mod install;
 mod kode;
 mod pi;
 mod qoder;
+mod qwen;
 
 use super::*;
 use crate::logging::{LogConfig, Logger};
@@ -24,7 +25,7 @@ struct World {
 }
 
 /// Every plugin agent.
-const ALL: [&str; 7] = [
+const ALL: [&str; 8] = [
     "claude-code",
     "github-copilot",
     "codex",
@@ -32,6 +33,7 @@ const ALL: [&str; 7] = [
     "qoder",
     "kode",
     "grok",
+    "qwen-code",
 ];
 
 const FSTACK_SKILLS: [&str; 10] = [

@@ -20,6 +20,7 @@ mod manifest;
 mod merge;
 mod pi;
 mod qoder;
+mod qwen;
 #[cfg(test)]
 mod tests;
 
@@ -81,7 +82,7 @@ struct Row {
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 9] = [
+const TABLE: [Row; 10] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
@@ -145,6 +146,13 @@ const TABLE: [Row; 9] = [
         program: "grok",
         arguments: grok::arguments,
     },
+    Row {
+        agent: PluginAgent::QwenCode,
+        read: qwen::read,
+        takes: Takes::QwenMarketplace,
+        program: "qwen",
+        arguments: qwen::arguments,
+    },
 ];
 
 fn row(agent: PluginAgent) -> &'static Row {
@@ -158,6 +166,7 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::Qoder => &TABLE[6],
         PluginAgent::Kode => &TABLE[7],
         PluginAgent::Grok => &TABLE[8],
+        PluginAgent::QwenCode => &TABLE[9],
     }
 }
 
