@@ -57,7 +57,8 @@ impl PluginRows {
     }
 
     /// Follows the open page's plugin into `latest`; true while it stays though `latest` no
-    /// longer lists it, installed nowhere (A9).
+    /// longer lists it, installed nowhere (A9). A plugin missing because an agent that had it
+    /// couldn't be read is not uninstalled, so its page falls back to the tab that says why.
     pub(in crate::native_view) fn hold(&mut self, route: &Route, latest: &AppSnapshot) -> bool {
         let Route::Plugin(id) = route else {
             return false;
@@ -66,8 +67,15 @@ impl PluginRows {
             self.kept = Some(plugin.clone());
             return false;
         }
+        let unread = |kept: &Plugin| {
+            latest
+                .plugins
+                .errors
+                .iter()
+                .any(|(agent, _)| kept.install(*agent).is_some())
+        };
         match &mut self.kept {
-            Some(kept) if &kept.id == id => {
+            Some(kept) if &kept.id == id && !unread(kept) => {
                 kept.installs.clear();
                 true
             }
@@ -145,7 +153,7 @@ impl NativeView {
 mod tests {
     use super::super::super::snapshot_query::fixture::Fixture;
     use super::*;
-    use skillbinder_proto::{PluginInstall, PluginSource};
+    use skillbinder_proto::{AppError, PluginInstall, PluginSource};
 
     fn fstack() -> Plugin {
         Plugin {
@@ -186,5 +194,19 @@ mod tests {
         rows.open(&Route::Library, &snapshot(Vec::new()));
         assert!(rows.kept(&plugin.id).is_none());
         assert!(!rows.hold(&route, &snapshot(Vec::new())));
+    }
+
+    #[test]
+    fn a_plugin_missing_because_its_agent_could_not_be_read_falls_back() {
+        let plugin = fstack();
+        let route = Route::Plugin(plugin.id.clone());
+        let mut rows = PluginRows::default();
+        rows.open(&route, &snapshot(vec![plugin]));
+        let mut unread = snapshot(Vec::new());
+        unread
+            .plugins
+            .errors
+            .push((PluginAgent::ClaudeCode, AppError::storage()));
+        assert!(!rows.hold(&route, &unread));
     }
 }

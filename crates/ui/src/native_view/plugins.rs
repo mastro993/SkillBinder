@@ -1,6 +1,7 @@
 //! Agents' plugins in Library (ADR 0034, 0041): the Plugins tab, a plugin's page, and a plugin
-//! skill's page, all read-only. Plugins come from the snapshot; a page reads its README or
-//! SKILL.md from the engine when it opens.
+//! skill's page, read-only but for the plugin page's Update and Uninstall, which run the agent's
+//! own installer. Plugins come from the snapshot; a page reads its README or SKILL.md from the
+//! engine when it opens.
 
 mod commands;
 mod list;
