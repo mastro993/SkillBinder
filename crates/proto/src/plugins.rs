@@ -24,11 +24,13 @@ pub enum PluginAgent {
     Qoder,
     /// Kode CLI; reads `~/.kode`.
     Kode,
+    /// Grok Build; reads `~/.grok`.
+    Grok,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::ClaudeCode,
         Self::GitHubCopilot,
         Self::Codex,
@@ -37,6 +39,7 @@ impl PluginAgent {
         Self::DeepAgents,
         Self::Qoder,
         Self::Kode,
+        Self::Grok,
     ];
 
     /// The agent's name as the user knows it.
@@ -50,6 +53,7 @@ impl PluginAgent {
             Self::DeepAgents => "Deep Agents",
             Self::Qoder => "Qoder",
             Self::Kode => "Kode",
+            Self::Grok => "Grok Build",
         }
     }
 
@@ -64,6 +68,7 @@ impl PluginAgent {
             Self::DeepAgents => "deepagents",
             Self::Qoder => "qoder",
             Self::Kode => "kode",
+            Self::Grok => "grok",
         }
     }
 
@@ -72,9 +77,12 @@ impl PluginAgent {
     /// (A8).
     pub fn updates(self) -> bool {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi | Self::DeepAgents | Self::Qoder => {
-                true
-            }
+            Self::ClaudeCode
+            | Self::GitHubCopilot
+            | Self::Pi
+            | Self::DeepAgents
+            | Self::Qoder
+            | Self::Grok => true,
             Self::Codex | Self::GeminiCli | Self::Kode => false,
         }
     }
@@ -87,7 +95,8 @@ impl PluginAgent {
             | Self::Codex
             | Self::DeepAgents
             | Self::Qoder
-            | Self::Kode => "plugin",
+            | Self::Kode
+            | Self::Grok => "plugin",
             Self::Pi => "package",
             Self::GeminiCli => "extension",
         }

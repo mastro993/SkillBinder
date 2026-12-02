@@ -6,6 +6,8 @@
 //! the fixture as they are. Pi's checkout of `fstack` is a copy of Claude Code's too; its
 //! `settings.json`, its npm package, and Gemini CLI's extension are in the fixture. Deep Agents,
 //! Qoder, and Kode each have a copy of `fstack` from `fedemas`, the only marketplace they know.
+//! Grok's `frontend-design` is a copy of Claude Code's, on in Grok; its `config.toml`, which
+//! knows `claude-plugins-official` and nothing else, is in the fixture.
 
 use super::copy_tree;
 use serde_json::json;
@@ -57,7 +59,8 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
     pi(home)?;
     deepagents(home)?;
     qoder(home)?;
-    kode(home)
+    kode(home)?;
+    grok(home)
 }
 
 /// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`
@@ -171,4 +174,33 @@ fn kode(home: &Path) -> anyhow::Result<()> {
             "installLocation": root.join("plugins/marketplaces/fedemas"),
             "lastUpdated": "2026-11-20T10:00:00.000Z"}}),
     )
+}
+
+/// Writes Grok's `registry.json` with `frontend-design` from `claude-plugins-official`, its
+/// files copied from Claude Code's install as Grok copies them out of the marketplace's clone.
+fn grok(home: &Path) -> anyhow::Result<()> {
+    let installed = home.join(".grok/installed-plugins");
+    let frontend = installed.join("frontend-design-a187e751");
+    copy_tree(
+        &home.join(".claude/plugins/cache/claude-plugins-official/frontend-design/1.1.1"),
+        &frontend,
+    )?;
+    let registry = json!({"version": 1, "repos": {"frontend-design-a187e751": {
+        "kind": {"type": "Local", "source_path":
+            home.join(".grok/marketplace-cache/783232b622f8182e/plugins/frontend-design")},
+        "installed_at": "2026-11-20T10:00:00.000000+00:00",
+        "updated_at": "2026-11-20T10:00:00.000000+00:00",
+        "path": frontend,
+        "plugins": {"frontend-design": {"version": "1.1.1"}},
+        "marketplace": {
+            "source_url_or_path": "https://github.com/anthropics/claude-plugins-official.git",
+            "source_display_name": "claude-plugins-official",
+            "plugin_subdir": "plugins/frontend-design",
+        },
+    }}});
+    fs::write(
+        installed.join("registry.json"),
+        serde_json::to_string_pretty(&registry)? + "\n",
+    )?;
+    Ok(())
 }

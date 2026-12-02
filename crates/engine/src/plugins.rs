@@ -10,6 +10,7 @@ mod commands;
 mod copilot;
 mod deepagents;
 mod gemini;
+mod grok;
 mod install;
 mod install_from;
 mod json;
@@ -80,7 +81,7 @@ struct Row {
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 8] = [
+const TABLE: [Row; 9] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
@@ -137,6 +138,13 @@ const TABLE: [Row; 8] = [
         program: "kode",
         arguments: kode::arguments,
     },
+    Row {
+        agent: PluginAgent::Grok,
+        read: grok::read,
+        takes: Takes::Marketplace,
+        program: "grok",
+        arguments: grok::arguments,
+    },
 ];
 
 fn row(agent: PluginAgent) -> &'static Row {
@@ -149,6 +157,7 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::DeepAgents => &TABLE[5],
         PluginAgent::Qoder => &TABLE[6],
         PluginAgent::Kode => &TABLE[7],
+        PluginAgent::Grok => &TABLE[8],
     }
 }
 

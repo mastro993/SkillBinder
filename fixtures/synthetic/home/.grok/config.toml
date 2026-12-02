@@ -1,0 +1,6 @@
+[[marketplace.sources]]
+name = "claude-plugins-official"
+git = "https://github.com/anthropics/claude-plugins-official.git"
+
+[plugins]
+enabled = ["frontend-design"]
