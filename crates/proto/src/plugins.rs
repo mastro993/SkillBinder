@@ -221,8 +221,8 @@ pub struct Plugin {
     /// its formats, or take only a repository's root while it lives in a folder of one, or where
     /// no agent records.
     pub cant_use: Vec<PluginAgent>,
-    /// The agents whose install pins its version, such as Pi's `npm:<package>@<version>` or a Git
-    /// ref: their installer's update never moves it, so they never get Update (A10).
+    /// The agents whose install pins its version, so far only Pi's `npm:<package>@<version>` or
+    /// Git ref: their installer's update never moves it, so they never get Update (A10).
     pub pinned: Vec<PluginAgent>,
 }
 

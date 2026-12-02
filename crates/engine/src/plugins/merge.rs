@@ -104,9 +104,12 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
     found
 }
 
-/// The install pins its version: a Git ref, or an npm spec with a version, which the agent's
-/// update never moves (A10).
+/// Pi's install pins its version: a Git ref, or an npm spec with a version, which `pi update`
+/// never moves (A10). No other agent's update is confirmed to leave a ref, so theirs keep Update.
 fn pinned(install: &Installed) -> bool {
+    if install.install.agent != PluginAgent::Pi {
+        return false;
+    }
     let versioned = |spec: &str| super::pi::npm_name(spec) != spec;
     match &install.source {
         PluginSource::Git(location) => location.git_ref.is_some(),
