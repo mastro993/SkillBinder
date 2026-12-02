@@ -109,8 +109,9 @@ pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Records> {
     })
 }
 
-/// The install's folder in `plugin`, one per version, and that version: the last by name when
-/// there are several. With none, `plugin` itself and no version.
+/// The install's folder in `plugin`, one per version, and that version: the highest release when
+/// there are several, so `0.10.0` beats `0.9.0`, then the last by name. With none, `plugin`
+/// itself and no version.
 fn newest(plugin: &Path) -> (PathBuf, Option<String>) {
     let mut versions: Vec<PathBuf> = fs::read_dir(plugin)
         .into_iter()
@@ -119,7 +120,12 @@ fn newest(plugin: &Path) -> (PathBuf, Option<String>) {
         .map(|entry| entry.path())
         .filter(|path| path.is_dir())
         .collect();
-    versions.sort();
+    versions.sort_by_key(|folder| {
+        let name = folder
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        (name.as_deref().and_then(release), name)
+    });
     match versions.pop() {
         Some(folder) => {
             let version = folder
@@ -129,4 +135,10 @@ fn newest(plugin: &Path) -> (PathBuf, Option<String>) {
         }
         None => (plugin.to_owned(), None),
     }
+}
+
+/// A folder name's release numbers, `v` allowed, such as `0.10.0`; `None` for a commit id.
+fn release(name: &str) -> Option<Vec<u64>> {
+    let core = name.strip_prefix('v').unwrap_or(name);
+    core.split('.').map(|part| part.parse().ok()).collect()
 }

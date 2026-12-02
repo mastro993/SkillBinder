@@ -10,9 +10,12 @@ fn id(plugins: &Plugins, name: &str) -> PluginId {
     plugin_named(&plugins.current().unwrap(), name).id.clone()
 }
 
+/// Install of `name` into `agent`, confirming the plan as it stands.
 fn install(plugins: &Plugins, name: &str, agent: PluginAgent) -> PluginChange {
+    let plugin = id(plugins, name);
     PluginChange {
-        plugin: id(plugins, name),
+        confirmed: plugins.plan_install(&plugin, agent).ok(),
+        plugin,
         agent,
         action: PluginAction::Install,
     }
@@ -336,6 +339,7 @@ fn copilot_and_codex_update_and_uninstall_run_their_own_commands_and_write_nothi
         plugin: id(&plugins, name),
         agent,
         action,
+        confirmed: None,
     };
     for change in [
         // Check 9: Copilot's behind install updates by its key, without a dialog.
@@ -361,4 +365,34 @@ fn copilot_and_codex_update_and_uninstall_run_their_own_commands_and_write_nothi
     assert_eq!(tree(&world.home()), before);
     let update = change("fstack", PluginAgent::Codex, PluginAction::Update);
     assert!(plugins.change(&installers, &update).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn install_runs_only_the_plan_the_user_confirmed() {
+    let world = World::new();
+    world.codex();
+    let (plugins, installers, bin) = setup_for(&world, &["claude-code", "codex"]);
+    let calls = world.root.path().join("calls");
+    recorder(&bin, "codex", &calls, "");
+    // Confirmed while Codex lacked claude-plugins-official, so with the marketplace step.
+    let confirmed = install(&plugins, "mattpocock-skills", PluginAgent::Codex);
+    assert!(confirmed.confirmed.as_ref().unwrap().marketplace.is_some());
+    // Codex added the marketplace meanwhile; a read sees it before the user clicks Install.
+    let config = fs::read_to_string(world.codex_config()).unwrap();
+    write(
+        &world.codex_config(),
+        config
+            + "\n[marketplaces.claude-plugins-official]\nsource_type = \"git\"\n\
+               source = \"https://github.com/anthropics/claude-plugins-official.git\"\n",
+    );
+    world.refresh(&plugins, &["claude-code", "codex"]);
+    let error = plugins.change(&installers, &confirmed).unwrap_err();
+    assert_eq!(error.category, ErrorCategory::Stale);
+    let unconfirmed = PluginChange {
+        confirmed: None,
+        ..confirmed
+    };
+    assert!(plugins.change(&installers, &unconfirmed).is_err());
+    assert!(lines(&calls).is_empty(), "nothing ran");
 }

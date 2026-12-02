@@ -34,6 +34,7 @@ fn change(plugins: &Plugins, name: &str, action: PluginAction) -> PluginChange {
         plugin: plugin_named(&plugins.current().unwrap(), name).id.clone(),
         agent: PluginAgent::ClaudeCode,
         action,
+        confirmed: None,
     }
 }
 
@@ -127,6 +128,7 @@ fn a_plugin_the_last_read_does_not_list_runs_nothing() {
         plugin: PluginId("gone@fedemas".into()),
         agent: PluginAgent::ClaudeCode,
         action: PluginAction::Uninstall,
+        confirmed: None,
     };
     let error = plugins.change(&installers, &gone).unwrap_err();
     assert_eq!(error.message, "The plugin is no longer installed.");

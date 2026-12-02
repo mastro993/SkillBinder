@@ -106,6 +106,7 @@ impl NativeView {
             plugin: pending.plugin.clone(),
             agent: pending.agent,
             action: PluginAction::Install,
+            confirmed: Some(pending.plan.clone()),
         };
         let install = Button::new("install-plugin-confirm")
             .label("Install")

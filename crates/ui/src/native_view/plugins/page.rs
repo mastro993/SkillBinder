@@ -90,6 +90,7 @@ impl NativeView {
                 plugin: plugin.id.clone(),
                 agent,
                 action: PluginAction::Update,
+                confirmed: None,
             };
             Button::new(format!("{id}-update"))
                 .small()

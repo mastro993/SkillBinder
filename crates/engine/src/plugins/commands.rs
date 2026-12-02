@@ -13,11 +13,22 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 
 impl Plugins {
     /// Runs `change` through its agent's installer, after the user's consent: Install's and
-    /// Uninstall's confirmations in the app. An install stops at its first failing command.
+    /// Uninstall's confirmations in the app. An install runs only the plan the user confirmed,
+    /// refusing when it has changed since, and stops at its first failing command.
     pub(crate) fn change(&self, installers: &Installers, change: &PluginChange) -> AppResult<()> {
         let row = row(change.agent);
         let commands = match change.action {
-            PluginAction::Install => self.install(&change.plugin, change.agent)?.1,
+            PluginAction::Install => {
+                let (plan, commands) = self.install(&change.plugin, change.agent)?;
+                if change.confirmed.as_ref() != Some(&plan) {
+                    return Err(AppError::new(
+                        ErrorCategory::Stale,
+                        "What this install runs has changed.",
+                        "Click Install again to review it.",
+                    ));
+                }
+                commands
+            }
             action => {
                 let key = self.key(&change.plugin, change.agent)?;
                 let arguments = (row.arguments)(action, &key).ok_or_else(|| {

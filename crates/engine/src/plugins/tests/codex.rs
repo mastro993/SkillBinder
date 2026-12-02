@@ -84,3 +84,15 @@ fn codex_home_moves_its_records_and_bad_toml_is_its_error() {
     let agents: Vec<PluginAgent> = found.errors.iter().map(|(agent, _)| *agent).collect();
     assert_eq!(agents, [PluginAgent::Codex]);
 }
+
+#[test]
+fn codexs_version_is_its_highest_release_folder() {
+    let world = World::new();
+    world.codex();
+    let cache = world.home().join(".codex/plugins/cache/fedemas/fstack");
+    skill(&cache.join("0.10.0/skills"), "newer");
+    let found = world.read(&["codex"]);
+    let fstack = plugin(&found, "fstack");
+    assert_eq!(fstack.installs[0].version.as_deref(), Some("0.10.0"));
+    assert_eq!(fstack.skills.len(), 1, "the newest folder's skills");
+}

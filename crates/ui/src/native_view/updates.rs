@@ -7,7 +7,7 @@ use super::library::LibraryTab;
 use super::library_folders::FolderEdit;
 use super::route::{self, Route};
 use super::sidebar_presets::PresetEdit;
-use super::{DialogState, NativeView, progress_strip, sidebar, toasts, undo};
+use super::{DialogState, NativeView, plugins, progress_strip, sidebar, toasts, undo};
 use crate::gate::Gate;
 
 /// What a finished operation leaves the view to do.
@@ -78,6 +78,13 @@ impl NativeView {
             if matches!(&self.folder_edit, Some(FolderEdit::Rename(id)) if !folder_exists(id)) {
                 self.folder_edit = None;
             }
+        }
+        let shown_plugin = match &self.route {
+            Route::Plugin(id) | Route::PluginSkill(id, _) => self.plugin(id),
+            _ => None,
+        };
+        if let Some(route) = plugins::renamed(&self.route, shown_plugin, &latest) {
+            self.route = route;
         }
         if !self.plugin_rows.hold(&self.route, &latest) {
             self.route = route::fallback(&latest, self.route.clone());

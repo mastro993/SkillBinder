@@ -266,6 +266,9 @@ pub struct PluginChange {
     pub agent: PluginAgent,
     /// What the command does.
     pub action: PluginAction,
+    /// For Install, the plan the user consented to (P11); the install runs only while the plan is
+    /// still the same, so it never runs a step the user didn't see.
+    pub confirmed: Option<PluginInstallPlan>,
 }
 
 /// What installing a plugin into an agent does, which its consent names (P11): where it comes

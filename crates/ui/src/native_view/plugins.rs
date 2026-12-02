@@ -10,7 +10,7 @@ mod page;
 mod skill_page;
 mod skill_row;
 
-pub(super) use commands::PluginRows;
+pub(super) use commands::{PluginRows, renamed};
 pub(super) use install::PendingInstall;
 pub(super) use list::read_error;
 
