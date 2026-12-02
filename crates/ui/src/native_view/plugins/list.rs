@@ -222,6 +222,7 @@ mod tests {
             installs: Vec::new(),
             no_source: Vec::new(),
             cant_use: Vec::new(),
+            pinned: Vec::new(),
         };
         let snapshot = PluginsSnapshot {
             plugins: vec![plugin("caveman"), plugin("fstack")],
@@ -259,6 +260,7 @@ mod tests {
             installs: Vec::new(),
             no_source: Vec::new(),
             cant_use: Vec::new(),
+            pinned: Vec::new(),
         });
         assert_eq!(nothing_shown(&snapshot), Nothing::NoMatch);
     }
@@ -283,6 +285,7 @@ mod tests {
             ],
             no_source: Vec::new(),
             cant_use: Vec::new(),
+            pinned: Vec::new(),
         };
         assert_eq!(
             installed_in(&plugin),

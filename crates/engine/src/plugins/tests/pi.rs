@@ -268,3 +268,42 @@ fn reading_pi_and_gemini_cli_leaves_their_folders_byte_identical() {
     }
     assert_eq!(tree(&world.home()), before);
 }
+
+#[test]
+fn a_pinned_source_never_shows_update() {
+    let world = World::new();
+    world.pi();
+    world.pi_packages(&[
+        json!("git:github.com/mastro993/fstack@v0.8.0"),
+        json!("npm:@northwind/pi-tools@1.0.0"),
+    ]);
+    let found = world.read(&BOTH);
+    // Pi's update doesn't move a ref, so the release behind Claude Code's offers no Update (A10).
+    let fstack = plugin(&found, "fstack");
+    assert_eq!(fstack.pinned, [PluginAgent::Pi]);
+    assert!(!fstack.behind(PluginAgent::Pi));
+    let tools = plugin(&found, "@northwind/pi-tools");
+    assert_eq!(tools.pinned, [PluginAgent::Pi]);
+    world.pi_packages(&[json!("npm:@northwind/pi-tools")]);
+    let found = world.read(&BOTH);
+    assert!(plugin(&found, "@northwind/pi-tools").pinned.is_empty());
+}
+
+#[test]
+fn a_pi_only_repository_links_to_its_own_host() {
+    let world = World::new();
+    world.pi();
+    let found = world.read(&BOTH);
+    let fstack = plugin(&found, "fstack");
+    let repository = fstack.source.repository().unwrap();
+    assert_eq!(
+        repository_url(repository),
+        "https://github.com/mastro993/fstack"
+    );
+    let pi_only = world.read(&["pi"]);
+    let repository = plugin(&pi_only, "fstack").source.repository().unwrap();
+    assert_eq!(
+        repository_url(repository),
+        "https://github.com/mastro993/fstack"
+    );
+}

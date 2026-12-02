@@ -75,7 +75,8 @@ impl PluginAgent {
 /// can differ from its marketplace's repository.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PluginLocation {
-    /// The repository as the record gives it: `owner/repo` on GitHub, or a Git URL.
+    /// The repository as the record gives it: `owner/repo` on GitHub, `host/path` as Pi writes
+    /// it, or a Git URL.
     pub repository: String,
     /// The plugin's folder in the repository, `/`-separated; `None` at its root.
     pub path: Option<String>,
@@ -90,8 +91,9 @@ impl PluginLocation {
     }
 }
 
-/// `repository`'s web address: a GitHub `owner/repo` on github.com, an SSH address such as
-/// `git@github.com:owner/repo.git` on its host over HTTPS, a URL as it is; each without `.git`.
+/// `repository`'s web address: a GitHub `owner/repo` on github.com, `host/path` and an SSH
+/// address such as `git@github.com:owner/repo.git` on their host over HTTPS, a URL as it is; each
+/// without `.git`.
 pub fn repository_url(repository: &str) -> String {
     let address = if repository.contains("://") {
         repository.to_owned()
@@ -100,6 +102,12 @@ pub fn repository_url(repository: &str) -> String {
         .and_then(|rest| rest.split_once(':'))
     {
         format!("https://{host}/{path}")
+    } else if repository
+        .split('/')
+        .next()
+        .is_some_and(|host| host.contains('.'))
+    {
+        format!("https://{repository}")
     } else {
         format!("https://github.com/{repository}")
     };
@@ -213,6 +221,9 @@ pub struct Plugin {
     /// its formats, or take only a repository's root while it lives in a folder of one, or where
     /// no agent records.
     pub cant_use: Vec<PluginAgent>,
+    /// The agents whose install pins its version, such as Pi's `npm:<package>@<version>` or a Git
+    /// ref: their installer's update never moves it, so they never get Update (A10).
+    pub pinned: Vec<PluginAgent>,
 }
 
 impl Plugin {
@@ -230,7 +241,7 @@ impl Plugin {
     /// where its installer updates one plugin (A8). Versions that aren't releases, such as
     /// commit ids, never compare.
     pub fn behind(&self, agent: PluginAgent) -> bool {
-        if !agent.updates() {
+        if !agent.updates() || self.pinned.contains(&agent) {
             return false;
         }
         let Some(own) = self
@@ -386,6 +397,7 @@ mod tests {
                 .collect(),
             no_source: Vec::new(),
             cant_use: Vec::new(),
+            pinned: Vec::new(),
         }
     }
 
@@ -415,6 +427,10 @@ mod tests {
         // A commit id never compares (A10).
         assert!(!behind(&["d9e78ca5fbf5", "1.0.0"]));
         assert!(!behind(&["1.0.0", "e1f2a3b4c5d6"]));
+        // A pinned install's update never moves it.
+        let mut pinned = plugin(&["0.8.0", "0.9.0"]);
+        pinned.pinned.push(PluginAgent::ClaudeCode);
+        assert!(!pinned.behind(PluginAgent::ClaudeCode));
     }
 
     #[test]
@@ -442,6 +458,10 @@ mod tests {
         assert_eq!(
             repository_url("git@github.com:expo/skills.git"),
             "https://github.com/expo/skills"
+        );
+        assert_eq!(
+            repository_url("gitlab.com/northwind/review-extension"),
+            "https://gitlab.com/northwind/review-extension"
         );
     }
 }

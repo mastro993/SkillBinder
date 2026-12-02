@@ -179,6 +179,7 @@ mod tests {
             installs: vec![install(Some("0.9.0"), false)],
             no_source: Vec::new(),
             cant_use: vec![PluginAgent::GeminiCli],
+            pinned: Vec::new(),
         };
         assert_eq!(
             agent_status(&plugin, PluginAgent::GeminiCli),

@@ -46,6 +46,11 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
             installs: installs.iter().map(|i| i.install.clone()).collect(),
             no_source: Vec::new(),
             cant_use: Vec::new(),
+            pinned: installs
+                .iter()
+                .filter(|i| pinned(i))
+                .map(|i| i.install.agent)
+                .collect(),
         };
         // The newest install's folder says what the plugin holds.
         let newest = plugin.version().map(str::to_owned);
@@ -97,6 +102,17 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
         .plugins
         .sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
     found
+}
+
+/// The install pins its version: a Git ref, or an npm spec with a version, which the agent's
+/// update never moves (A10).
+fn pinned(install: &Installed) -> bool {
+    let versioned = |spec: &str| super::pi::npm_name(spec) != spec;
+    match &install.source {
+        PluginSource::Git(location) => location.git_ref.is_some(),
+        PluginSource::Npm(_) => install.key.strip_prefix("npm:").is_some_and(versioned),
+        PluginSource::Marketplace { .. } | PluginSource::Local => false,
+    }
 }
 
 /// Where the install's plugin itself lives, when its agent records it.

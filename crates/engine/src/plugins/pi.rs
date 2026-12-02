@@ -4,9 +4,10 @@
 //! (the object filters the package's resources): `npm:<package>[@<version>]`, a Git repository
 //! (`git:<host>/<path>[@<ref>]`, or an HTTPS or SSH URL), or a local path. Pi checks a repository
 //! out in `git/<host>/<path>/` and installs a package in `npm/node_modules/<name>/`; a package's
-//! name, version, and description are its plugin manifest's, else its `package.json`'s. `pi
-//! install|update|remove` take the source as written. Pi turns resources off, never a whole
-//! package, so a package is never Off.
+//! name, version, and description are its plugin manifest's or Gemini extension manifest's,
+//! else its `package.json`'s, so a plugin Pi installed matches its other agents' installs. `pi
+//! install|update|remove` take the source as written; an update never moves a versioned npm spec
+//! or a Git ref. Pi turns resources off, never a whole package, so a package is never Off.
 
 use super::{Installed, Records, json, manifest, merge::address};
 use crate::{logging::Logger, places::Places};
@@ -15,7 +16,12 @@ use skillbinder_proto::*;
 use std::path::{Path, PathBuf};
 
 /// The files that name a package, in the order they are trusted.
-const ABOUT: [&str; 3] = [".claude-plugin/plugin.json", "plugin.json", "package.json"];
+const ABOUT: [&str; 4] = [
+    ".claude-plugin/plugin.json",
+    "plugin.json",
+    "gemini-extension.json",
+    "package.json",
+];
 
 #[derive(Deserialize, Default)]
 struct Settings {
@@ -91,7 +97,7 @@ fn installed(places: &Places, folder: &Path, source: String) -> Installed {
 }
 
 /// An npm spec's package, without its version: `@scope/name@1.0.0` is `@scope/name`.
-fn npm_name(spec: &str) -> &str {
+pub(super) fn npm_name(spec: &str) -> &str {
     let at = match spec.strip_prefix('@') {
         Some(scoped) => scoped.find('@').map(|index| index + 1),
         None => spec.find('@'),

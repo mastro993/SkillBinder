@@ -223,6 +223,7 @@ mod tests {
             }],
             no_source: Vec::new(),
             cant_use: Vec::new(),
+            pinned: Vec::new(),
         }
     }
 

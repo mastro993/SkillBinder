@@ -165,3 +165,29 @@ fn gemini_cli_installs_a_repositorys_root_extension_and_updates_and_uninstalls_b
     );
     assert_eq!(tree(&world.home()), before);
 }
+
+#[test]
+fn a_gemini_extension_pi_installed_is_one_plugin_with_gemini_clis() {
+    let world = World::new();
+    world.gemini();
+    let review = world
+        .home()
+        .join(".pi/agent/git/github.com/northwind/review-extension");
+    copy(
+        &world.home().join(".gemini/extensions/northwind-review"),
+        &review,
+    );
+    world.pi_packages(&[json!("git:github.com/northwind/review-extension")]);
+    let found = world.read(&["pi", "gemini-cli"]);
+    // Pi names it from its gemini-extension.json, so it joins Gemini CLI's row (A5).
+    let review = plugin(&found, "northwind-review");
+    let agents: Vec<_> = review.installs.iter().map(|i| i.agent).collect();
+    assert_eq!(agents, [PluginAgent::Pi, PluginAgent::GeminiCli]);
+}
+
+/// Copies the files of `from` to `to`.
+fn copy(from: &Path, to: &Path) {
+    for (path, bytes) in tree(from) {
+        write(&to.join(path.strip_prefix(from).unwrap()), bytes);
+    }
+}
