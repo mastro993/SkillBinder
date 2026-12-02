@@ -1,11 +1,11 @@
 //! A plugin's page, one scroll (variant C): its header, the Agents card with each of your plugin
-//! agents' status, its Skills, then its README rendered like a skill's SKILL.md. Read-only until
-//! the slices that add Install, Update, and Uninstall.
+//! agents' status with Update and Uninstall where an agent has it, its Skills, then its README
+//! rendered like a skill's SKILL.md.
 
-use super::super::NativeView;
 use super::super::controls::agent_logo;
 use super::super::route::Route;
 use super::super::skill_page::untrusted_markdown;
+use super::super::{DialogState, NativeView};
 use super::{chosen_plugin_agents, fact, install_status, plugin_tile};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, text::MarkdownExtensions, v_flex};
 use gpui_kit::{
@@ -14,9 +14,13 @@ use gpui_kit::{
 };
 use skillbinder_design::tokens::{space, text};
 use skillbinder_design::{
-    CardList, Chip, ChipVariant, IconSize, ListRow, SectionHeader, Text, icon,
+    Button, CardList, Chip, ChipVariant, IconSize, ListRow, SectionHeader, Status, Text, TextTone,
+    icon,
 };
-use skillbinder_proto::{Plugin, PluginFile, PluginId, PluginSource, repository_url};
+use skillbinder_proto::{
+    Plugin, PluginAction, PluginAgent, PluginChange, PluginFile, PluginId, PluginSource,
+    repository_url,
+};
 
 impl NativeView {
     pub(in super::super) fn render_plugin(
@@ -30,32 +34,86 @@ impl NativeView {
         v_flex()
             .gap(px(space::XXL))
             .child(header(plugin, cx))
-            .child(self.agents_card(plugin))
+            .child(self.agents_card(plugin, cx))
             .child(self.skills_card(plugin, cx))
             .children(self.readme(id))
             .into_any_element()
     }
 
-    /// Each of your plugin agents with its logo and whether it has the plugin.
-    fn agents_card(&self, plugin: &Plugin) -> AnyElement {
+    /// Each of your plugin agents with its logo, whether it has the plugin, its Update and
+    /// Uninstall, and the error its last command left.
+    fn agents_card(&self, plugin: &Plugin, cx: &mut Context<Self>) -> AnyElement {
         let rows = chosen_plugin_agents(&self.snapshot)
             .into_iter()
             .map(|agent| {
-                ListRow::new(format!("plugin-agent-{}", agent.id()))
+                let id = format!("plugin-agent-{}", agent.id());
+                let error = self.plugin_rows.error(&plugin.id, agent).map(|error| {
+                    Text::labeled(format!("{id}-error"), error.clone())
+                        .level(text::CAPTION)
+                        .tone(TextTone::Status(Status::Danger.text()))
+                });
+                let row = ListRow::new(id.clone())
                     .leading(agent_logo(agent.id()).element(IconSize::Md, false))
-                    .title(Text::labeled(
-                        format!("plugin-agent-{}-name", agent.id()),
-                        agent.name(),
-                    ))
+                    .title(Text::labeled(format!("{id}-name"), agent.name()))
                     .subtitle(Text::labeled(
-                        format!("plugin-agent-{}-status", agent.id()),
+                        format!("{id}-status"),
                         install_status(plugin.install(agent)),
                     ))
+                    .children(error);
+                match plugin.install(agent) {
+                    Some(_) => row.trailing(self.agent_buttons(plugin, agent, cx)),
+                    None => row,
+                }
             });
         section(
             SectionHeader::new("plugin-agents-header", "Agents"),
             CardList::new("plugin-agents").rows(rows),
         )
+    }
+
+    /// An installed row's Update, while it is behind (P8), and Uninstall, which asks first (A1).
+    /// The running command's button turns; the agent's others wait.
+    fn agent_buttons(
+        &self,
+        plugin: &Plugin,
+        agent: PluginAgent,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = format!("plugin-agent-{}", agent.id());
+        let running = self.plugin_rows.running(&plugin.id, agent);
+        let busy = self.plugin_rows.busy(agent);
+        let update = plugin.behind(agent).then(|| {
+            let change = PluginChange {
+                plugin: plugin.id.clone(),
+                agent,
+                action: PluginAction::Update,
+            };
+            Button::new(format!("{id}-update"))
+                .small()
+                .label("Update")
+                .accessibility_label(format!("Update {} in {}", plugin.name, agent.name()))
+                .loading(running == Some(PluginAction::Update))
+                .inactive(busy)
+                .on_click(cx.listener(move |view, _, _, cx| {
+                    view.change_plugin(change.clone(), cx);
+                }))
+        });
+        let target = plugin.id.clone();
+        let uninstall = Button::new(format!("{id}-uninstall"))
+            .small()
+            .label("Uninstall")
+            .accessibility_label(format!("Uninstall {} from {}", plugin.name, agent.name()))
+            .loading(running == Some(PluginAction::Uninstall))
+            .inactive(busy)
+            .on_click(cx.listener(move |view, _, _, cx| {
+                view.dialog = DialogState::UninstallPlugin(target.clone(), agent);
+                cx.notify();
+            }));
+        h_flex()
+            .gap(px(space::MD))
+            .children(update)
+            .child(uninstall)
+            .into_any_element()
     }
 
     /// The plugin's skills, each opening its page.

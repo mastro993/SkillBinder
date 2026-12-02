@@ -79,7 +79,9 @@ impl NativeView {
                 self.folder_edit = None;
             }
         }
-        self.route = route::fallback(&latest, self.route.clone());
+        if !self.plugin_rows.hold(&self.route, &latest) {
+            self.route = route::fallback(&latest, self.route.clone());
+        }
         self.follow_plugin_fallback(&shown);
         let workspace_exists = |id: &WorkspaceId| latest.workspaces.iter().any(|p| &p.id == id);
         if self.route != shown {

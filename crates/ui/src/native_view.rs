@@ -141,6 +141,8 @@ enum DialogState {
     UpdateReview(Box<update_review::ReviewDialog>),
     AddRepository(Box<explore::AddRepository>),
     RemoveRepository(Box<Repository>),
+    /// A plugin row's Uninstall, which asks first (A1).
+    UninstallPlugin(PluginId, PluginAgent),
     /// Unticking a skill's last folder on a workspace's page asks before removing it there.
     RemoveFromWorkspace {
         workspace: WorkspaceId,
@@ -280,6 +282,8 @@ pub struct NativeView {
     preview: Option<SkillPreview>,
     /// The open plugin page's README, or plugin skill page's SKILL.md, with the route it is for.
     plugin_file: Option<(Route, PluginFile)>,
+    /// The plugin commands that run, and the open plugin page's errors and kept plugin.
+    plugin_rows: plugins::PluginRows,
     /// The last Update or Update all result, shown until the page changes.
     update_outcome: Option<UpdateOutcome>,
     /// The found skill Stop ignoring brought back on a page, which flashes once (U7).
