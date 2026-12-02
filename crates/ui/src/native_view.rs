@@ -143,6 +143,8 @@ enum DialogState {
     RemoveRepository(Box<Repository>),
     /// A plugin row's Uninstall, which asks first (A1).
     UninstallPlugin(PluginId, PluginAgent),
+    /// A plugin row's Install, which asks first, naming what it runs (P11).
+    InstallPlugin(Box<plugins::PendingInstall>),
     /// Unticking a skill's last folder on a workspace's page asks before removing it there.
     RemoveFromWorkspace {
         workspace: WorkspaceId,

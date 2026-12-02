@@ -1,4 +1,5 @@
-//! Update and Uninstall on a plugin page's agent rows (design T6, A1, A3, A9). A command runs
+//! Install, Update, and Uninstall on a plugin page's agent rows (design T6, A1, A3, A9); Install's
+//! consent is in `install.rs`. A command runs
 //! through the agent's own installer: its row's button turns while it runs and that agent's other
 //! buttons wait, while other agents' rows stay usable; a failure shows the installer's last error
 //! line under the row until the row's next command or the page is left. A plugin uninstalled
@@ -9,7 +10,9 @@ use super::super::{DialogState, NativeView};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::{Context, SharedString};
 use skillbinder_design::{Button, DialogFooter, DialogHeader, DialogSize};
-use skillbinder_proto::{AppSnapshot, Plugin, PluginAction, PluginAgent, PluginChange, PluginId};
+use skillbinder_proto::{
+    AppError, AppSnapshot, Plugin, PluginAction, PluginAgent, PluginChange, PluginId, PluginSource,
+};
 use std::collections::BTreeMap;
 
 /// The plugin commands that run, and what the open plugin page keeps.
@@ -45,6 +48,25 @@ impl PluginRows {
     /// The kept plugin `id`, once no read lists it.
     pub(super) fn kept(&self, id: &PluginId) -> Option<&Plugin> {
         self.kept.as_ref().filter(|plugin| &plugin.id == id)
+    }
+
+    /// Clears the error under `agent`'s row on `plugin`'s page, as its next command starts.
+    pub(super) fn clear_error(&mut self, plugin: &PluginId, agent: PluginAgent) {
+        self.errors.remove(&(plugin.clone(), agent));
+    }
+
+    /// Shows `error` under `agent`'s row while `route` is still `plugin`'s page; a page left
+    /// meanwhile drops it.
+    pub(super) fn fail(
+        &mut self,
+        route: &Route,
+        plugin: PluginId,
+        agent: PluginAgent,
+        error: AppError,
+    ) {
+        if matches!(route, Route::Plugin(id) if id == &plugin) {
+            self.errors.insert((plugin, agent), error.message.into());
+        }
     }
 
     /// Opens `route`: a plugin page keeps its plugin as `snapshot` lists it.
@@ -84,6 +106,40 @@ impl PluginRows {
     }
 }
 
+/// `route` on the plugin `latest` lists in place of `old`, the one it showed, when `old`'s id
+/// changed because the only install recording where it lives came or went (A5): the plugin of the
+/// same name from the same marketplace. `None` while `latest` still lists `old`'s id, or when an
+/// agent that had it couldn't be read, whose page falls back to the tab that says why.
+pub(in crate::native_view) fn renamed(
+    route: &Route,
+    old: Option<&Plugin>,
+    latest: &AppSnapshot,
+) -> Option<Route> {
+    let old = old?;
+    let unread = latest
+        .plugins
+        .errors
+        .iter()
+        .any(|(agent, _)| old.install(*agent).is_some());
+    if unread || latest.plugins.plugin(&old.id).is_some() {
+        return None;
+    }
+    let PluginSource::Marketplace { name: market, .. } = &old.source else {
+        return None;
+    };
+    let new = latest.plugins.plugins.iter().find(|plugin| {
+        plugin.name == old.name
+            && matches!(&plugin.source, PluginSource::Marketplace { name, .. } if name == market)
+    })?;
+    match route {
+        Route::Plugin(id) if id == &old.id => Some(Route::Plugin(new.id.clone())),
+        Route::PluginSkill(id, slug) if id == &old.id => {
+            Some(Route::PluginSkill(new.id.clone(), slug.clone()))
+        }
+        _ => None,
+    }
+}
+
 impl NativeView {
     /// Runs `change` unless its agent runs another command, clearing its row's error first.
     pub(super) fn change_plugin(&mut self, change: PluginChange, cx: &mut Context<Self>) {
@@ -91,20 +147,17 @@ impl NativeView {
         if rows.busy(change.agent) {
             return;
         }
-        let row = (change.plugin.clone(), change.agent);
-        rows.errors.remove(&row);
+        rows.clear_error(&change.plugin, change.agent);
         rows.running
             .insert(change.agent, (change.plugin.clone(), change.action));
+        let (plugin, agent) = (change.plugin.clone(), change.agent);
         let client = self.client.clone();
         self.ask(
             async move { client.change_plugin(change).await },
             move |view, changed, cx| {
-                view.plugin_rows.running.remove(&row.1);
-                // A page left meanwhile drops its errors.
-                if let (Err(error), Route::Plugin(id)) = (changed, &view.route)
-                    && id == &row.0
-                {
-                    view.plugin_rows.errors.insert(row, error.message.into());
+                view.plugin_rows.running.remove(&agent);
+                if let Err(error) = changed {
+                    view.plugin_rows.fail(&view.route, plugin, agent, error);
                 }
                 cx.notify();
             },
@@ -128,6 +181,7 @@ impl NativeView {
             plugin: plugin.clone(),
             agent,
             action: PluginAction::Uninstall,
+            confirmed: None,
         };
         let uninstall = Button::new("uninstall-plugin-confirm")
             .label("Uninstall")
@@ -153,7 +207,7 @@ impl NativeView {
 mod tests {
     use super::super::super::snapshot_query::fixture::Fixture;
     use super::*;
-    use skillbinder_proto::{AppError, PluginInstall, PluginSource};
+    use skillbinder_proto::PluginInstall;
 
     fn fstack() -> Plugin {
         Plugin {
@@ -167,6 +221,7 @@ mod tests {
                 version: Some("0.9.0".into()),
                 off: false,
             }],
+            no_source: Vec::new(),
         }
     }
 
@@ -194,6 +249,93 @@ mod tests {
         rows.open(&Route::Library, &snapshot(Vec::new()));
         assert!(rows.kept(&plugin.id).is_none());
         assert!(!rows.hold(&route, &snapshot(Vec::new())));
+    }
+
+    #[test]
+    fn a_failure_shows_under_its_row_only_while_its_page_is_open_until_the_next_command() {
+        let plugin = fstack().id;
+        let agent = PluginAgent::GitHubCopilot;
+        let mut rows = PluginRows::default();
+        let failed = || AppError::validation("copilot not found.");
+        rows.fail(&Route::Library, plugin.clone(), agent, failed());
+        assert!(rows.error(&plugin, agent).is_none(), "a page left drops it");
+        rows.fail(
+            &Route::Plugin(plugin.clone()),
+            plugin.clone(),
+            agent,
+            failed(),
+        );
+        assert_eq!(
+            rows.error(&plugin, agent).map(|error| error.as_ref()),
+            Some("copilot not found.")
+        );
+        assert!(rows.error(&plugin, PluginAgent::ClaudeCode).is_none());
+        rows.clear_error(&plugin, agent);
+        assert!(rows.error(&plugin, agent).is_none());
+    }
+
+    /// `fstack` from `fedemas` under `id`, installed in `agents`.
+    fn from_fedemas(id: &str, agents: &[PluginAgent]) -> Plugin {
+        Plugin {
+            id: PluginId(id.into()),
+            source: PluginSource::Marketplace {
+                name: "fedemas".into(),
+                repository: Some("mastro993/fstack".into()),
+                plugin: None,
+            },
+            installs: agents
+                .iter()
+                .map(|agent| PluginInstall {
+                    agent: *agent,
+                    version: Some("0.9.0".into()),
+                    off: false,
+                })
+                .collect(),
+            ..fstack()
+        }
+    }
+
+    #[test]
+    fn a_page_follows_its_plugin_when_the_install_recording_its_location_comes_or_goes() {
+        use PluginAgent::{ClaudeCode, GitHubCopilot};
+        let located = from_fedemas(
+            "fstack@github.com/mastro993/fstack",
+            &[ClaudeCode, GitHubCopilot],
+        );
+        let by_market = from_fedemas("fstack@fedemas", &[GitHubCopilot]);
+        // Uninstalled from Claude Code, whose install alone records where fstack lives.
+        let route = Route::Plugin(located.id.clone());
+        let after = snapshot(vec![by_market.clone()]);
+        assert_eq!(
+            renamed(&route, Some(&located), &after),
+            Some(Route::Plugin(by_market.id.clone()))
+        );
+        // Installed into Claude Code from Copilot alone, so a location now names it.
+        let skill = Route::PluginSkill(by_market.id.clone(), "tdd".into());
+        assert_eq!(
+            renamed(&skill, Some(&by_market), &snapshot(vec![located.clone()])),
+            Some(Route::PluginSkill(located.id.clone(), "tdd".into()))
+        );
+        // Still listed, or gone everywhere: nothing to follow.
+        assert_eq!(
+            renamed(&route, Some(&located), &snapshot(vec![located.clone()])),
+            None
+        );
+        assert_eq!(renamed(&route, Some(&located), &snapshot(Vec::new())), None);
+        // Missing because Claude Code couldn't be read: the tab says why instead.
+        let mut unread = snapshot(vec![by_market.clone()]);
+        unread
+            .plugins
+            .errors
+            .push((ClaudeCode, AppError::storage()));
+        assert_eq!(renamed(&route, Some(&located), &unread), None);
+        // A plugin of that name from another marketplace is another plugin.
+        let mut other = by_market;
+        other.source = PluginSource::Local;
+        assert_eq!(
+            renamed(&route, Some(&located), &snapshot(vec![other])),
+            None
+        );
     }
 
     #[test]

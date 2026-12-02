@@ -1,6 +1,9 @@
 #![expect(clippy::unwrap_used, reason = "Fixture failures must abort the test.")]
 
+mod codex;
 mod commands;
+mod copilot;
+mod install;
 
 use super::*;
 use crate::logging::{LogConfig, Logger};
@@ -13,6 +16,9 @@ struct World {
     root: TempDir,
     environment: BTreeMap<String, String>,
 }
+
+/// Every plugin agent.
+const ALL: [&str; 3] = ["claude-code", "github-copilot", "codex"];
 
 const FSTACK_SKILLS: [&str; 10] = [
     "code-review",
@@ -168,6 +174,14 @@ impl World {
     fn read(&self, chosen: &[&str]) -> Found {
         let chosen = chosen.iter().map(|id| (*id).to_owned()).collect();
         read(&self.places(), &chosen, &self.log())
+    }
+
+    /// Reads the `chosen` agents' plugins into `plugins`.
+    fn refresh(&self, plugins: &Plugins, chosen: &[&str]) {
+        let chosen = chosen.iter().map(|id| (*id).to_owned()).collect();
+        plugins
+            .refresh(&self.places(), &chosen, &self.log())
+            .unwrap();
     }
 
     fn installed_plugins(&self) -> PathBuf {
@@ -456,12 +470,11 @@ fn tree(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 #[test]
 fn reading_and_previews_leave_the_agents_folders_byte_identical() {
     let world = World::new();
+    world.copilot(true);
+    world.codex();
     let before = tree(&world.home());
     let plugins = Plugins::default();
-    let chosen = BTreeSet::from(["claude-code".to_owned()]);
-    plugins
-        .refresh(&world.places(), &chosen, &world.log())
-        .unwrap();
+    world.refresh(&plugins, &ALL);
     for plugin in plugins.current().unwrap().plugins {
         let _ = plugins.readme(&plugin.id).unwrap();
         for skill in &plugin.skills {

@@ -1,6 +1,6 @@
 //! A plugin's page, one scroll (variant C): its header, the Agents card with each of your plugin
-//! agents' status with Update and Uninstall where an agent has it, its Skills, then its README
-//! rendered like a skill's SKILL.md.
+//! agents' status with Update and Uninstall where an agent has it and Install where it doesn't,
+//! its Skills, then its README rendered like a skill's SKILL.md.
 
 use super::super::controls::agent_logo;
 use super::super::route::Route;
@@ -40,8 +40,8 @@ impl NativeView {
             .into_any_element()
     }
 
-    /// Each of your plugin agents with its logo, whether it has the plugin, its Update and
-    /// Uninstall, and the error its last command left.
+    /// Each of your plugin agents with its logo, whether it has the plugin, its Install, Update,
+    /// and Uninstall, and the error its last command left.
     fn agents_card(&self, plugin: &Plugin, cx: &mut Context<Self>) -> AnyElement {
         let rows = chosen_plugin_agents(&self.snapshot)
             .into_iter()
@@ -60,8 +60,11 @@ impl NativeView {
                         install_status(plugin.install(agent)),
                     ))
                     .children(error);
+                // A page kept after the plugin's last Uninstall offers nothing to install (A9).
+                let listed = self.snapshot.plugins.plugin(&plugin.id).is_some();
                 match plugin.install(agent) {
                     Some(_) => row.trailing(self.agent_buttons(plugin, agent, cx)),
+                    None if listed => row.trailing(self.install_button(plugin, agent, cx)),
                     None => row,
                 }
             });
@@ -87,6 +90,7 @@ impl NativeView {
                 plugin: plugin.id.clone(),
                 agent,
                 action: PluginAction::Update,
+                confirmed: None,
             };
             Button::new(format!("{id}-update"))
                 .small()

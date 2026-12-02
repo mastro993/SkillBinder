@@ -1,7 +1,11 @@
-//! Claude Code's plugin records in the synthetic home, written at build time because Claude Code
-//! records each install's folder as an absolute path. The plugins' own files are in
+//! Agents' plugin records in the synthetic home, written at build time because Claude Code and
+//! GitHub Copilot record each install's folder as an absolute path. The plugins' own files are in
 //! `fixtures/synthetic/home/.claude/plugins`; `settings.json` there turns `frontend-design` off.
+//! Copilot's `fstack` is a copy of Claude Code's, recorded one release behind; Copilot's
+//! `settings.json` and Codex's `config.toml`, which knows `fedemas` and nothing else, are in
+//! the fixture as they are.
 
+use super::copy_tree;
 use serde_json::json;
 use std::{fs, path::Path};
 
@@ -46,6 +50,34 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
     fs::write(
         plugins.join("known_marketplaces.json"),
         serde_json::to_string_pretty(&marketplaces)? + "\n",
+    )?;
+    copilot(home)
+}
+
+/// Writes GitHub Copilot's `config.json` with `fstack` from `fedemas` at 0.8.0, one release
+/// behind Claude Code's, its files copied from Claude Code's install.
+fn copilot(home: &Path) -> anyhow::Result<()> {
+    let copilot = home.join(".copilot");
+    let fstack = copilot.join("installed-plugins/fedemas/fstack");
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &fstack,
+    )?;
+    let config = json!({"installedPlugins": [{
+        "name": "fstack",
+        "marketplace": "fedemas",
+        "version": "0.8.0",
+        "installed_at": "2026-11-20T10:00:00.000Z",
+        "enabled": true,
+        "cache_path": fstack,
+        "installed_source": {"source": "github", "repo": "mastro993/fstack"},
+    }]});
+    fs::write(
+        copilot.join("config.json"),
+        "// User settings belong in settings.json.\n// This file is managed automatically.\n"
+            .to_owned()
+            + &serde_json::to_string_pretty(&config)?
+            + "\n",
     )?;
     Ok(())
 }

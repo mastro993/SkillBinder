@@ -10,16 +10,22 @@ use crate::AppError;
 pub enum PluginAgent {
     /// Reads `~/.claude/plugins`.
     ClaudeCode,
+    /// GitHub Copilot CLI; reads `~/.copilot`.
+    GitHubCopilot,
+    /// Reads `~/.codex`.
+    Codex,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 1] = [Self::ClaudeCode];
+    pub const ALL: [Self; 3] = [Self::ClaudeCode, Self::GitHubCopilot, Self::Codex];
 
     /// The agent's name as the user knows it.
     pub fn name(self) -> &'static str {
         match self {
             Self::ClaudeCode => "Claude Code",
+            Self::GitHubCopilot => "GitHub Copilot",
+            Self::Codex => "Codex",
         }
     }
 
@@ -27,6 +33,17 @@ impl PluginAgent {
     pub fn id(self) -> &'static str {
         match self {
             Self::ClaudeCode => "claude-code",
+            Self::GitHubCopilot => "github-copilot",
+            Self::Codex => "codex",
+        }
+    }
+
+    /// Its installer updates one plugin, so a behind install gets Update; Codex's only update
+    /// refreshes a whole marketplace (A8).
+    pub fn updates(self) -> bool {
+        match self {
+            Self::ClaudeCode | Self::GitHubCopilot => true,
+            Self::Codex => false,
         }
     }
 }
@@ -166,6 +183,9 @@ pub struct Plugin {
     pub skills: Vec<PluginSkill>,
     /// One install per agent that has it, in [`PluginAgent::ALL`]'s order.
     pub installs: Vec<PluginInstall>,
+    /// Your plugin agents without it that have no source to install it from (A2): it is local,
+    /// or it comes from a marketplace they lack whose repository no agent records.
+    pub no_source: Vec<PluginAgent>,
 }
 
 impl Plugin {
@@ -179,9 +199,13 @@ impl Plugin {
         self.installs.iter().any(|install| !install.off)
     }
 
-    /// `agent`'s install is a release lower than another install's (P8, A10): it gets Update.
-    /// Versions that aren't releases, such as commit ids, never compare.
+    /// `agent`'s install is a release lower than another install's (P8, A10): it gets Update
+    /// where its installer updates one plugin (A8). Versions that aren't releases, such as
+    /// commit ids, never compare.
     pub fn behind(&self, agent: PluginAgent) -> bool {
+        if !agent.updates() {
+            return false;
+        }
         let Some(own) = self
             .install(agent)
             .and_then(|install| release(install.version.as_deref()?))
@@ -224,6 +248,9 @@ fn release(version: &str) -> Option<Vec<u64>> {
 /// What a plugin command does to one agent's install (design T6).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PluginAction {
+    /// Installs the plugin, adding its marketplace first when the agent lacks it, after the user
+    /// confirmed the plan (P6, P11).
+    Install,
     /// Updates the install, which is behind (P8).
     Update,
     /// Uninstalls it, after the user confirmed (A1).
@@ -239,6 +266,37 @@ pub struct PluginChange {
     pub agent: PluginAgent,
     /// What the command does.
     pub action: PluginAction,
+    /// For Install, the plan the user consented to (P11); the install runs only while the plan is
+    /// still the same, so it never runs a step the user didn't see.
+    pub confirmed: Option<PluginInstallPlan>,
+}
+
+/// What installing a plugin into an agent does, which its consent names (P11): where it comes
+/// from, what it adds, any marketplace the agent must add first (P6), and the commands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PluginInstallPlan {
+    /// The source as the list names it, such as `fedemas`.
+    pub source: String,
+    /// The skills the plugin adds.
+    pub skills: usize,
+    /// The hook commands it adds.
+    pub hooks: usize,
+    /// The MCP servers it adds.
+    pub mcp_servers: usize,
+    /// The marketplace added first, when the agent lacks it.
+    pub marketplace: Option<MarketplaceStep>,
+    /// Each command run, in order, as a terminal would show it.
+    pub commands: Vec<String>,
+}
+
+/// A marketplace an install adds first: its name, and the repository `marketplace add` takes,
+/// the marketplace's own and never the plugin's.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketplaceStep {
+    /// The marketplace's name, such as `claude-plugins-official`.
+    pub name: String,
+    /// Its repository, as the agent that knows it records it.
+    pub repository: String,
 }
 
 /// Every plugin your plugin agents have installed, as the last read found them.
@@ -299,6 +357,7 @@ mod tests {
                     off: false,
                 })
                 .collect(),
+            no_source: Vec::new(),
         }
     }
 

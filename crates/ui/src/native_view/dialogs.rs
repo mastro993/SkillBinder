@@ -168,6 +168,7 @@ impl NativeView {
             DialogState::UninstallPlugin(plugin, agent) => {
                 self.uninstall_plugin_dialog(dialog, plugin, *agent, cx)
             }
+            DialogState::InstallPlugin(pending) => self.install_plugin_dialog(dialog, pending, cx),
             DialogState::MoveToApplications { failed } => {
                 self.move_to_applications_dialog(dialog, *failed, cx)
             }

@@ -1,11 +1,14 @@
-//! What an installed plugin holds (design T3): its manifest's description, and its skills from
-//! `skills/*/SKILL.md` and any `skills` paths the manifest names. Reads are bounded like the
-//! scan's, so a huge plugin can't stall the read; a manifest that can't be read only loses its
-//! description, since the plugin is still installed.
+//! What an installed plugin holds (design T3): its manifest's description, its skills from
+//! `skills/*/SKILL.md` and any `skills` paths the manifest names, and the hook commands and MCP
+//! servers an install's consent names (P11), from the manifest's `hooks` and `mcpServers`, else
+//! `hooks/hooks.json` and `.mcp.json`. Reads are bounded like the scan's, so a huge plugin can't
+//! stall the read; a manifest that can't be read only loses what it says, since the plugin is
+//! still installed.
 
 use super::PREVIEW_LIMIT;
 use crate::payload;
 use serde::Deserialize;
+use serde_json::Value;
 use skillbinder_proto::PluginSkill;
 use std::{
     collections::BTreeMap,
@@ -24,6 +27,9 @@ struct Manifest {
     description: Option<String>,
     #[serde(default)]
     skills: Paths,
+    hooks: Option<Value>,
+    #[serde(rename = "mcpServers")]
+    mcp_servers: Option<Value>,
 }
 
 /// A manifest's `skills`: one path or several.
@@ -46,6 +52,8 @@ pub(super) struct Contents {
     pub description: Option<String>,
     /// Each skill, by slug, with its folder.
     pub skills: BTreeMap<String, (PluginSkill, PathBuf)>,
+    pub hooks: usize,
+    pub mcp_servers: usize,
 }
 
 pub(super) fn read(root: &Path) -> Contents {
@@ -56,6 +64,13 @@ pub(super) fn read(root: &Path) -> Contents {
             serde_json::from_slice::<Manifest>(&bytes).ok()
         })
         .unwrap_or_default();
+    let hooks = counted(
+        root,
+        manifest.hooks.as_ref(),
+        "hooks/hooks.json",
+        hook_commands,
+    );
+    let mcp_servers = counted(root, manifest.mcp_servers.as_ref(), ".mcp.json", servers);
     let named = match manifest.skills {
         Paths::One(path) => vec![path],
         Paths::Many(paths) => paths,
@@ -85,7 +100,61 @@ pub(super) fn read(root: &Path) -> Contents {
     Contents {
         description: manifest.description.filter(|text| !text.trim().is_empty()),
         skills,
+        hooks,
+        mcp_servers,
     }
+}
+
+/// What `declared` counts: a configuration inline, a file of one under `root`, or a list of
+/// either; when the manifest declares nothing, the `default` file's.
+fn counted(
+    root: &Path,
+    declared: Option<&Value>,
+    default: &str,
+    count: fn(&Value) -> usize,
+) -> usize {
+    let file = |relative: &str| {
+        inside(root, relative)
+            .and_then(|path| bounded(&path))
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .map_or(0, |config| count(&config))
+    };
+    match declared {
+        None => file(default),
+        Some(Value::String(relative)) => file(relative),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| counted(root, Some(item), default, count))
+            .sum(),
+        Some(config) => count(config),
+    }
+}
+
+/// The commands of a hooks configuration, `{"hooks": {event: [{matcher, hooks: [..]}]}}`.
+fn hook_commands(config: &Value) -> usize {
+    let events = config.get("hooks").unwrap_or(config);
+    events
+        .as_object()
+        .into_iter()
+        .flat_map(|events| events.values())
+        .filter_map(Value::as_array)
+        .flatten()
+        .map(|matcher| {
+            matcher
+                .get("hooks")
+                .and_then(Value::as_array)
+                .map_or(1, Vec::len)
+        })
+        .sum()
+}
+
+/// The servers of an MCP configuration, `{"mcpServers": {name: ..}}` or the servers alone.
+fn servers(config: &Value) -> usize {
+    config
+        .get("mcpServers")
+        .unwrap_or(config)
+        .as_object()
+        .map_or(0, |servers| servers.len())
 }
 
 /// `relative` under `root`, unless it climbs out of it.
