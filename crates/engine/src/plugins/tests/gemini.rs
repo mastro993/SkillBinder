@@ -39,7 +39,7 @@ impl World {
         write(
             &extensions.join("extension-enablement.json"),
             json!({"scratch": {"overrides": [format!("!{home}/*")]},
-                "northwind-review": {"overrides": [format!("!{home}/work/app/")]}})
+                "northwind-review": {"overrides": [format!("{home}/*"), format!("!{home}/work/app/")]}})
             .to_string(),
         );
     }
@@ -100,7 +100,7 @@ fn gemini_cli_and_claude_code_cant_use_each_others_plugins() {
 
 #[cfg(unix)]
 #[test]
-fn gemini_cli_installs_a_repositorys_root_extension_and_updates_and_uninstalls_by_name() {
+fn gemini_cli_installs_a_repositorys_root_extension_and_uninstalls_it_by_name() {
     let world = World::new();
     world.gemini();
     let style = world
@@ -142,26 +142,28 @@ fn gemini_cli_installs_a_repositorys_root_extension_and_updates_and_uninstalls_b
         &format!("echo \"$*\" >> '{}'\nexit 0", calls.display()),
     );
     let before = tree(&world.home());
+    let change = |plugin: &PluginId, action, confirmed| PluginChange {
+        plugin: plugin.clone(),
+        agent: PluginAgent::GeminiCli,
+        action,
+        confirmed,
+    };
     let changes = [
-        (style, PluginAction::Install, Some(plan)),
-        (review.id.clone(), PluginAction::Update, None),
-        (review.id.clone(), PluginAction::Uninstall, None),
+        change(&style, PluginAction::Install, Some(plan)),
+        change(&review.id, PluginAction::Uninstall, None),
     ];
-    for (plugin, action, confirmed) in changes {
-        let change = PluginChange {
-            plugin,
-            agent: PluginAgent::GeminiCli,
-            action,
-            confirmed,
-        };
+    for change in changes {
         plugins.change(&installers, &change).unwrap();
     }
+    // Gemini CLI's update asks its own consent again whenever the extension's files change, and
+    // takes no `--consent`, so it can't run from SkillBinder (A8).
+    let update = change(&review.id, PluginAction::Update, None);
+    assert!(plugins.change(&installers, &update).is_err());
     // Check 18: Gemini CLI's own commands; check 21: nothing else written.
     assert_eq!(
         fs::read_to_string(&calls).unwrap(),
         "extensions install https://github.com/northwind/style-extension --consent \
-         --skip-settings\nextensions update northwind-review\n\
-         extensions uninstall northwind-review\n"
+         --skip-settings\nextensions uninstall northwind-review\n"
     );
     assert_eq!(tree(&world.home()), before);
 }

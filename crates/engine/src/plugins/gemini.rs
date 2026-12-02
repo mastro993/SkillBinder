@@ -1,14 +1,14 @@
-//! Gemini CLI's row, confirmed against Gemini CLI 0.72.0's source (`packages/cli/src/commands/
-//! extensions/`, whose command definitions are its `--help`, and `config/extensions/`). Its home
-//! is `GEMINI_CLI_HOME`, else the user's. Each extension is a folder of `.gemini/extensions/`
-//! holding `gemini-extension.json`, its name, version, and description, and
+//! Gemini CLI's row, confirmed against Gemini CLI 0.72.0's `--help` and a real install, update,
+//! and uninstall. Its home is `GEMINI_CLI_HOME`, else the user's. Each extension is a folder of
+//! `.gemini/extensions/` holding `gemini-extension.json`, its name, version, and description, and
 //! `.gemini-extension-install.json`, where it came from: `source`, `type` (`git` and
 //! `github-release` from a repository, `local` and `link` from a folder), and `ref`. It is Off at
 //! user scope when the last of its `overrides` in `extension-enablement.json` that matches the
 //! home folder disables it. `gemini extensions install <url>` takes a repository whose root holds
 //! `gemini-extension.json`, with `--consent` because the install dialog asked instead (P11) and
-//! `--skip-settings` because nothing could answer its questions; `update` and `uninstall` take
-//! the extension's name.
+//! `--skip-settings` because nothing could answer its questions; `uninstall` takes the
+//! extension's name. No Update (A8): `update` asks its consent again whenever the extension's
+//! files change, takes no `--consent`, and exits 0 when the closed input declines.
 
 use super::{Installed, Records, json, manifest};
 use crate::{logging::Logger, places::Places, storage};
@@ -34,12 +34,11 @@ struct Enablement {
     overrides: Vec<String>,
 }
 
-/// `gemini extensions install <url> --consent --skip-settings`, `update <name>`, and
-/// `uninstall <name>`.
+/// `gemini extensions install <url> --consent --skip-settings` and `uninstall <name>`; no Update.
 pub(super) fn arguments(action: PluginAction, key: &str) -> Option<Vec<String>> {
     let arguments: &[&str] = match action {
         PluginAction::Install => &["install", key, "--consent", "--skip-settings"],
-        PluginAction::Update => &["update", key],
+        PluginAction::Update => return None,
         PluginAction::Uninstall => &["uninstall", key],
     };
     let extensions = std::iter::once("extensions").chain(arguments.iter().copied());

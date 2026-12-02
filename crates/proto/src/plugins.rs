@@ -53,11 +53,11 @@ impl PluginAgent {
     }
 
     /// Its installer updates one plugin, so a behind install gets Update; Codex's only update
-    /// refreshes a whole marketplace (A8).
+    /// refreshes a whole marketplace, and Gemini CLI's asks its own consent again (A8).
     pub fn updates(self) -> bool {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi | Self::GeminiCli => true,
-            Self::Codex => false,
+            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi => true,
+            Self::Codex | Self::GeminiCli => false,
         }
     }
 
