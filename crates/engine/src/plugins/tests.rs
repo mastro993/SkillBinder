@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used, reason = "Fixture failures must abort the test.")]
 
+mod codebuddy;
 mod codex;
 mod commands;
 mod copilot;

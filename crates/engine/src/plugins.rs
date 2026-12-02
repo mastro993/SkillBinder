@@ -5,6 +5,7 @@
 //! owns its files and settings.
 
 mod claude;
+mod codebuddy;
 mod codex;
 mod commands;
 mod copilot;
@@ -82,7 +83,7 @@ struct Row {
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 10] = [
+const TABLE: [Row; 11] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
@@ -153,6 +154,13 @@ const TABLE: [Row; 10] = [
         program: "qwen",
         arguments: qwen::arguments,
     },
+    Row {
+        agent: PluginAgent::CodeBuddy,
+        read: codebuddy::read,
+        takes: Takes::Marketplace,
+        program: "codebuddy",
+        arguments: codebuddy::arguments,
+    },
 ];
 
 fn row(agent: PluginAgent) -> &'static Row {
@@ -167,6 +175,7 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::Kode => &TABLE[7],
         PluginAgent::Grok => &TABLE[8],
         PluginAgent::QwenCode => &TABLE[9],
+        PluginAgent::CodeBuddy => &TABLE[10],
     }
 }
 

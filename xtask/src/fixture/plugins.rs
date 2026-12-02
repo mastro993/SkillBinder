@@ -8,7 +8,8 @@
 //! Qoder, and Kode each have a copy of `fstack` from `fedemas`, the only marketplace they know.
 //! Grok's `frontend-design` is a copy of Claude Code's, on in Grok; its `config.toml`, which
 //! knows `claude-plugins-official` and nothing else, is in the fixture.
-//! Qwen Code's `fstack` extension is a copy of Claude Code's, converted from `fedemas`.
+//! Qwen Code's `fstack` extension is a copy of Claude Code's, converted from `fedemas`, and
+//! CodeBuddy's `fstack`, recorded as Claude Code records it, is too.
 
 use super::copy_tree;
 use serde_json::json;
@@ -62,7 +63,8 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
     qoder(home)?;
     kode(home)?;
     grok(home)?;
-    qwen(home)
+    qwen(home)?;
+    codebuddy(home)
 }
 
 /// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`
@@ -231,6 +233,44 @@ fn qwen(home: &Path) -> anyhow::Result<()> {
     fs::write(
         fstack.join(".qwen-extension-install.json"),
         serde_json::to_string_pretty(&install)? + "\n",
+    )?;
+    Ok(())
+}
+
+/// Writes CodeBuddy's records with `fstack` from `fedemas` at 0.9.0, its files copied from
+/// Claude Code's install; it knows `fedemas` and nothing else.
+fn codebuddy(home: &Path) -> anyhow::Result<()> {
+    let plugins = home.join(".codebuddy/plugins");
+    let fstack = plugins.join("cache/fedemas/fstack/0.9.0");
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &fstack,
+    )?;
+    let records = json!({"version": 2, "plugins": {"fstack@fedemas": [{
+        "scope": "user",
+        "installPath": fstack,
+        "version": "0.9.0",
+        "installedAt": "2026-11-20T10:00:00.000Z",
+        "lastUpdated": "2026-11-20T10:00:00.000Z",
+    }]}});
+    let marketplaces = json!({"fedemas": {
+        "manifestName": "fedemas",
+        "type": "github",
+        "source": {"source": "github", "repo": "mastro993/fstack"},
+        "installLocation": plugins.join("marketplaces/fedemas"),
+        "autoUpdate": true,
+    }});
+    fs::write(
+        plugins.join("installed_plugins.json"),
+        serde_json::to_string_pretty(&records)? + "\n",
+    )?;
+    fs::write(
+        plugins.join("known_marketplaces.json"),
+        serde_json::to_string_pretty(&marketplaces)? + "\n",
+    )?;
+    fs::write(
+        home.join(".codebuddy/settings.json"),
+        "{\n  \"enabledPlugins\": {\n    \"fstack@fedemas\": true\n  }\n}\n",
     )?;
     Ok(())
 }
