@@ -1,9 +1,11 @@
 //! Agents' plugins (ADR 0034, 0041). One table row per plugin agent reads that agent's records
 //! into the same [`Installed`], so nothing outside the row knows the agent's format; plugins are
-//! then matched across agents (A5) and their manifests read. SkillBinder only reads here: the
-//! agent that installed a plugin owns its files and settings.
+//! then matched across agents (A5) and their manifests read. SkillBinder only reads here, and
+//! changes a plugin only by running the agent's own installer: the agent that installed a plugin
+//! owns its files and settings.
 
 mod claude;
+mod commands;
 mod json;
 mod manifest;
 mod merge;
@@ -31,6 +33,8 @@ const PREVIEW_LIMIT: u64 = 128 * 1024;
 #[derive(Debug)]
 struct Installed {
     name: String,
+    /// The agent's own name for it, which its installer takes, such as `fstack@fedemas`.
+    key: String,
     source: PluginSource,
     install: PluginInstall,
     /// The folder the agent installed it in.
@@ -39,16 +43,27 @@ struct Installed {
     listed_description: Option<String>,
 }
 
-/// One plugin agent's row: what reads its user-scope installs, logging what it reads around.
+/// One plugin agent's row: what reads its user-scope installs, logging what it reads around,
+/// and the program and arguments that change one, given the agent's own name for it.
 struct Row {
     agent: PluginAgent,
     read: fn(&Places, &Logger) -> AppResult<Vec<Installed>>,
+    program: &'static str,
+    arguments: fn(PluginAction, &str) -> Vec<String>,
 }
 
 const TABLE: [Row; 1] = [Row {
     agent: PluginAgent::ClaudeCode,
     read: claude::read,
+    program: "claude",
+    arguments: claude::arguments,
 }];
+
+fn row(agent: PluginAgent) -> &'static Row {
+    match agent {
+        PluginAgent::ClaudeCode => &TABLE[0],
+    }
+}
 
 /// Where a listed plugin's files are, for its page's README and its skills' pages.
 #[derive(Clone, Debug, Default)]
@@ -56,6 +71,8 @@ struct Files {
     root: PathBuf,
     /// Each skill's folder, by slug.
     skills: BTreeMap<String, PathBuf>,
+    /// Each agent's own name for the plugin, which its installer takes.
+    keys: BTreeMap<PluginAgent, String>,
 }
 
 /// What a read found: the plugins and errors to show, and where each plugin's files are.
@@ -95,6 +112,8 @@ struct Last {
     /// Reads started, so a read that finishes after a later one does not replace it.
     started: u64,
     shown: u64,
+    /// The agents running a plugin command, one at a time each.
+    busy: BTreeSet<PluginAgent>,
 }
 
 impl Plugins {
@@ -153,6 +172,14 @@ impl Plugins {
             .get(slug)
             .ok_or_else(|| AppError::not_found("The plugin no longer has this skill."))?;
         text_file(&folder.join("SKILL.md"))
+    }
+
+    /// `agent`'s own name for plugin `id`, as the last read found it.
+    fn key(&self, id: &PluginId, agent: PluginAgent) -> AppResult<String> {
+        self.files(id)?
+            .keys
+            .remove(&agent)
+            .ok_or_else(|| AppError::not_found("The plugin is no longer installed."))
     }
 
     fn files(&self, id: &PluginId) -> AppResult<Files> {

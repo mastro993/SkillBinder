@@ -1,5 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "Fixture failures must abort the test.")]
 
+mod commands;
+
 use super::*;
 use crate::logging::{LogConfig, Logger};
 use serde_json::json;

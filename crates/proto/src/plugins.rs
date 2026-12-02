@@ -225,8 +225,11 @@ pub enum PluginAction {
 /// A plugin command: `action` on `plugin` in `agent`, run through the agent's own installer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PluginChange {
+    /// The plugin, as the last read lists it.
     pub plugin: PluginId,
+    /// The agent whose install changes.
     pub agent: PluginAgent,
+    /// What the command does.
     pub action: PluginAction,
 }
 
