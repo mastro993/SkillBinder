@@ -86,10 +86,12 @@ impl Engine {
             ("agent", change.agent.id().to_owned()),
             ("action", action.to_owned()),
         ];
-        self.action(Action::ChangePlugin, subject, |_| {
+        self.action(Action::ChangePlugin, subject, |engine| async move {
+            let log = engine.call(|state| Ok(state.log.clone())).await?;
             on_own_thread("skillbinder-plugins", move || {
-                plugins.change(&installers, &change)
+                plugins.change(&installers, &change, &log)
             })
+            .await
         })
         .await
     }

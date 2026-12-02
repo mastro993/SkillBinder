@@ -6,7 +6,7 @@ use super::super::controls::agent_logo;
 use super::super::route::Route;
 use super::super::skill_page::untrusted_markdown;
 use super::super::{DialogState, NativeView};
-use super::{agent_status, chosen_plugin_agents, fact, plugin_tile};
+use super::{agent_status, chosen_plugin_agents, fact, plugin_tile, word_tip};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, text::MarkdownExtensions, v_flex};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
@@ -15,7 +15,7 @@ use gpui_kit::{
 use skillbinder_design::tokens::{space, text};
 use skillbinder_design::{
     Button, CardList, Chip, ChipVariant, IconSize, ListRow, SectionHeader, Status, Text, TextTone,
-    icon,
+    icon, tooltip,
 };
 use skillbinder_proto::{
     Plugin, PluginAction, PluginAgent, PluginChange, PluginFile, PluginId, PluginSource,
@@ -54,7 +54,7 @@ impl NativeView {
                 });
                 let row = ListRow::new(id.clone())
                     .leading(agent_logo(agent.id()).element(IconSize::Md, false))
-                    .title(Text::labeled(format!("{id}-name"), agent.name()))
+                    .title(agent_name(agent, &id))
                     .subtitle(Text::labeled(
                         format!("{id}-status"),
                         agent_status(plugin, agent),
@@ -237,4 +237,18 @@ fn header(plugin: &Plugin, cx: &Context<NativeView>) -> AnyElement {
                 ),
         )
         .into_any_element()
+}
+
+/// An agent row's name, with the agent's own word for a plugin in its tooltip when it has
+/// another (P5).
+fn agent_name(agent: PluginAgent, id: &str) -> AnyElement {
+    let name = Text::labeled(format!("{id}-name"), agent.name());
+    match word_tip(agent) {
+        Some(tip) => div()
+            .id(format!("{id}-word"))
+            .child(name)
+            .tooltip(tooltip(tip))
+            .into_any_element(),
+        None => name.into_any_element(),
+    }
 }

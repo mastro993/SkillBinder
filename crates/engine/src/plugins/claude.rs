@@ -73,9 +73,9 @@ pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Records> {
     read_records(&records, &config, &plugins, PluginAgent::ClaudeCode, log)
 }
 
-/// Reads records in Claude Code's format, which Qoder also writes: installs from `path`
-/// (version 2), Off from `enabledPlugins` in `config`'s `settings.json`, and marketplaces from
-/// `plugins`' `known_marketplaces.json`.
+/// Reads records in Claude Code's format, which Qoder and CodeBuddy also write: installs from
+/// `path` (version 2), Off from `enabledPlugins` in `config`'s `settings.json`, and marketplaces
+/// from `plugins`' `known_marketplaces.json`.
 pub(super) fn read_records(
     path: &Path,
     config: &Path,

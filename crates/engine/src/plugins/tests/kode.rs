@@ -147,14 +147,17 @@ fn kode_commands_run_kode_at_user_scope_and_it_has_no_update() {
     };
     let update = change("fstack", PluginAction::Update, None);
     assert_eq!(
-        plugins.change(&installers, &update).unwrap_err().message,
+        plugins
+            .change(&installers, &update, &world.log())
+            .unwrap_err()
+            .message,
         "Kode's installer can't do this."
     );
     for change in [
         change("fstack", PluginAction::Uninstall, None),
         change("frontend-design", PluginAction::Install, Some(plan)),
     ] {
-        plugins.change(&installers, &change).unwrap();
+        plugins.change(&installers, &change, &world.log()).unwrap();
     }
     assert_eq!(
         fs::read_to_string(&calls)

@@ -1,5 +1,6 @@
-//! Claude Code's marketplaces: each one's repository from `known_marketplaces.json`, and where each
-//! of its plugins lives from its clone's listing (design T4).
+//! Marketplaces recorded as Claude Code records them, as Qoder, Kode, and CodeBuddy do too: each
+//! one's repository from `known_marketplaces.json`, and where each of its plugins lives from its
+//! clone's listing (design T4).
 
 use super::super::{json, listing};
 use crate::logging::Logger;
@@ -19,7 +20,7 @@ struct Known {
 }
 
 /// The marketplaces an agent knows from a `known_marketplaces.json` in Claude Code's format, as
-/// Claude Code, Qoder, and Kode write it, each listing read once.
+/// Claude Code, Qoder, Kode, and CodeBuddy write it, each listing read once.
 pub(in crate::plugins) struct Marketplaces<'a> {
     agent: PluginAgent,
     log: &'a Logger,

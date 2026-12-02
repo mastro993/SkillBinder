@@ -1,14 +1,18 @@
 #![expect(clippy::unwrap_used, reason = "Fixture failures must abort the test.")]
 
+mod codebuddy;
 mod codex;
 mod commands;
 mod copilot;
 mod deepagents;
+mod droid;
 mod gemini;
+mod grok;
 mod install;
 mod kode;
 mod pi;
 mod qoder;
+mod qwen;
 
 use super::*;
 use crate::logging::{LogConfig, Logger};
@@ -23,13 +27,17 @@ struct World {
 }
 
 /// Every plugin agent.
-const ALL: [&str; 6] = [
+const ALL: [&str; 10] = [
     "claude-code",
     "github-copilot",
     "codex",
     "deepagents",
     "qoder",
     "kode",
+    "grok",
+    "qwen-code",
+    "codebuddy",
+    "droid",
 ];
 
 const FSTACK_SKILLS: [&str; 10] = [

@@ -19,8 +19,13 @@ use std::{
 
 /// The most skill folders looked at in one plugin.
 const MAX_SKILLS: usize = 1000;
-/// Manifests, in the order they are looked for.
-const MANIFESTS: [&str; 2] = [".claude-plugin/plugin.json", "plugin.json"];
+/// Manifests, in the order they are looked for (design T3); Droid's converted copy keeps
+/// `.factory-plugin/plugin.json` in place of `.claude-plugin/plugin.json`.
+const MANIFESTS: [&str; 3] = [
+    ".claude-plugin/plugin.json",
+    "plugin.json",
+    ".factory-plugin/plugin.json",
+];
 
 #[derive(Deserialize, Default)]
 struct Manifest {

@@ -244,6 +244,7 @@ impl McpClients {
     fn run_tool(&self, entry: &Entry, args: &[impl AsRef<OsStr>]) -> AppResult<()> {
         self.installers
             .run_tool(entry.tool.unwrap_or(NAME), args, INSTALL)
+            .map(drop)
     }
 
     fn find(&self, tool: &str) -> Option<PathBuf> {

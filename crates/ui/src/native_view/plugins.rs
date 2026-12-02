@@ -103,6 +103,13 @@ fn install_status(install: Option<&PluginInstall>) -> String {
     status
 }
 
+/// What an agent row's name says in its tooltip when the agent has another word for a plugin
+/// (P5): "Qwen Code calls plugins extensions".
+fn word_tip(agent: PluginAgent) -> Option<String> {
+    let word = agent.word();
+    (word != "plugin").then(|| format!("{} calls plugins {word}s", agent.name()))
+}
+
 /// "10 skills", or "1 skill".
 fn skills_label(count: usize) -> String {
     let unit = if count == 1 { "skill" } else { "skills" };
@@ -190,6 +197,15 @@ mod tests {
             agent_status(&plugin, PluginAgent::ClaudeCode),
             "Installed · 0.9.0"
         );
+    }
+
+    #[test]
+    fn an_agent_with_its_own_word_for_a_plugin_names_it() {
+        assert_eq!(
+            word_tip(PluginAgent::QwenCode).as_deref(),
+            Some("Qwen Code calls plugins extensions")
+        );
+        assert_eq!(word_tip(PluginAgent::ClaudeCode), None);
     }
 
     #[test]

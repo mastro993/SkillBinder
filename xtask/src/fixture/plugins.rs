@@ -6,6 +6,11 @@
 //! the fixture as they are. Pi's checkout of `fstack` is a copy of Claude Code's too; its
 //! `settings.json`, its npm package, and Gemini CLI's extension are in the fixture. Deep Agents,
 //! Qoder, and Kode each have a copy of `fstack` from `fedemas`, the only marketplace they know.
+//! Grok's `frontend-design` is a copy of Claude Code's, on in Grok; its `config.toml`, which
+//! knows `claude-plugins-official` and nothing else, is in the fixture.
+//! Qwen Code's `fstack` extension is a copy of Claude Code's, converted from `fedemas`, and
+//! CodeBuddy's `fstack`, recorded as Claude Code records it, is too. Droid's `fstack` is a copy
+//! converted as Droid converts it, from the marketplace Droid names `fstack` after its repository.
 
 use super::copy_tree;
 use serde_json::json;
@@ -57,7 +62,11 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
     pi(home)?;
     deepagents(home)?;
     qoder(home)?;
-    kode(home)
+    kode(home)?;
+    grok(home)?;
+    qwen(home)?;
+    codebuddy(home)?;
+    droid(home)
 }
 
 /// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`
@@ -171,4 +180,151 @@ fn kode(home: &Path) -> anyhow::Result<()> {
             "installLocation": root.join("plugins/marketplaces/fedemas"),
             "lastUpdated": "2026-11-20T10:00:00.000Z"}}),
     )
+}
+
+/// Writes Grok's `registry.json` with `frontend-design` from `claude-plugins-official`, its
+/// files copied from Claude Code's install as Grok copies them out of the marketplace's clone.
+fn grok(home: &Path) -> anyhow::Result<()> {
+    let installed = home.join(".grok/installed-plugins");
+    let frontend = installed.join("frontend-design-a187e751");
+    copy_tree(
+        &home.join(".claude/plugins/cache/claude-plugins-official/frontend-design/1.1.1"),
+        &frontend,
+    )?;
+    let registry = json!({"version": 1, "repos": {"frontend-design-a187e751": {
+        "kind": {"type": "Local", "source_path":
+            home.join(".grok/marketplace-cache/783232b622f8182e/plugins/frontend-design")},
+        "installed_at": "2026-11-20T10:00:00.000000+00:00",
+        "updated_at": "2026-11-20T10:00:00.000000+00:00",
+        "path": frontend,
+        "plugins": {"frontend-design": {"version": "1.1.1"}},
+        "marketplace": {
+            "source_url_or_path": "https://github.com/anthropics/claude-plugins-official.git",
+            "source_display_name": "claude-plugins-official",
+            "plugin_subdir": "plugins/frontend-design",
+        },
+    }}});
+    fs::write(
+        installed.join("registry.json"),
+        serde_json::to_string_pretty(&registry)? + "\n",
+    )?;
+    Ok(())
+}
+
+/// Writes Qwen Code's `fstack` extension as converting `fstack` from `fedemas` leaves it, its
+/// files copied from Claude Code's install.
+fn qwen(home: &Path) -> anyhow::Result<()> {
+    let fstack = home.join(".qwen/extensions/fstack");
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &fstack,
+    )?;
+    let manifest = json!({"name": "fstack", "version": "0.9.0",
+        "description": "Design, prototype, plan, and ship features with coding agents."});
+    let install = json!({
+        "source": "https://github.com/mastro993/fstack",
+        "type": "git",
+        "pluginName": "fstack",
+        "originSource": "Claude",
+        "marketplaceConfig": {"name": "fedemas", "plugins": [{"name": "fstack", "source": "./"}]},
+    });
+    fs::write(
+        fstack.join("qwen-extension.json"),
+        serde_json::to_string_pretty(&manifest)? + "\n",
+    )?;
+    fs::write(
+        fstack.join(".qwen-extension-install.json"),
+        serde_json::to_string_pretty(&install)? + "\n",
+    )?;
+    Ok(())
+}
+
+/// Writes CodeBuddy's records with `fstack` from `fedemas` at 0.9.0, its files copied from
+/// Claude Code's install; it knows `fedemas` and nothing else.
+fn codebuddy(home: &Path) -> anyhow::Result<()> {
+    let plugins = home.join(".codebuddy/plugins");
+    let fstack = plugins.join("cache/fedemas/fstack/0.9.0");
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &fstack,
+    )?;
+    let records = json!({"version": 2, "plugins": {"fstack@fedemas": [{
+        "scope": "user",
+        "installPath": fstack,
+        "version": "0.9.0",
+        "installedAt": "2026-11-20T10:00:00.000Z",
+        "lastUpdated": "2026-11-20T10:00:00.000Z",
+    }]}});
+    let marketplaces = json!({"fedemas": {
+        "manifestName": "fedemas",
+        "type": "github",
+        "source": {"source": "github", "repo": "mastro993/fstack"},
+        "installLocation": plugins.join("marketplaces/fedemas"),
+        "autoUpdate": true,
+    }});
+    fs::write(
+        plugins.join("installed_plugins.json"),
+        serde_json::to_string_pretty(&records)? + "\n",
+    )?;
+    fs::write(
+        plugins.join("known_marketplaces.json"),
+        serde_json::to_string_pretty(&marketplaces)? + "\n",
+    )?;
+    fs::write(
+        home.join(".codebuddy/settings.json"),
+        "{\n  \"enabledPlugins\": {\n    \"fstack@fedemas\": true\n  }\n}\n",
+    )?;
+    Ok(())
+}
+
+/// Writes Droid's records with `fstack` at 0.9.0 from `mastro993/fstack`, which Droid names
+/// `fstack` though its listing says `fedemas`; its files are copied from Claude Code's install,
+/// converted to `.factory-plugin/plugin.json` as Droid converts them.
+fn droid(home: &Path) -> anyhow::Result<()> {
+    let plugins = home.join(".factory/plugins");
+    let fstack = plugins.join("cache/fstack-a3fd608dda39/fstack-a3fd608dda39/d9e78ca5fbf5");
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &fstack,
+    )?;
+    fs::create_dir_all(fstack.join(".factory-plugin"))?;
+    fs::rename(
+        fstack.join(".claude-plugin/plugin.json"),
+        fstack.join(".factory-plugin/plugin.json"),
+    )?;
+    fs::remove_dir(fstack.join(".claude-plugin"))?;
+    let clone = plugins.join("marketplaces/fstack");
+    let install = json!({"schemaVersion": 1, "pluginId": "fstack@fstack", "entry": {
+        "scope": "user",
+        "installPath": fstack,
+        "version": "d9e78ca5fbf5",
+        "source": "fstack",
+        "installedAt": "2026-11-20T10:00:00.000Z",
+        "lastUpdated": "2026-11-20T10:00:00.000Z",
+    }});
+    let marketplace = json!({"name": "fstack", "entry": {
+        "autoUpdate": true,
+        "source": {"source": "github", "repo": "mastro993/fstack"},
+        "installLocation": clone,
+    }});
+    let listing = json!({"name": "fedemas", "plugins": [{"name": "fstack", "source": "./"}]});
+    for (path, value) in [
+        (
+            plugins.join("installed_plugins/fstack-fstack-user-08c4a5014982.json"),
+            install,
+        ),
+        (
+            plugins.join("known_marketplaces/fstack-a3fd608dda39.json"),
+            marketplace,
+        ),
+        (clone.join(".claude-plugin/marketplace.json"), listing),
+    ] {
+        fs::create_dir_all(path.parent().unwrap_or(&plugins))?;
+        fs::write(path, serde_json::to_string_pretty(&value)? + "\n")?;
+    }
+    fs::write(
+        home.join(".factory/settings.json"),
+        "{\n  \"enabledPlugins\": {\n    \"fstack@fstack\": true\n  }\n}\n",
+    )?;
+    Ok(())
 }

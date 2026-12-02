@@ -5,11 +5,14 @@
 //! owns its files and settings.
 
 mod claude;
+mod codebuddy;
 mod codex;
 mod commands;
 mod copilot;
 mod deepagents;
+mod droid;
 mod gemini;
+mod grok;
 mod install;
 mod install_from;
 mod json;
@@ -19,10 +22,11 @@ mod manifest;
 mod merge;
 mod pi;
 mod qoder;
+mod qwen;
 #[cfg(test)]
 mod tests;
 
-use install_from::{Formats, Takes};
+use install_from::{Called, Formats, Takes};
 
 use crate::{
     logging::{Area, Level, Logger},
@@ -80,25 +84,25 @@ struct Row {
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 8] = [
+const TABLE: [Row; 12] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
-        takes: Takes::Marketplace,
+        takes: Takes::Marketplace(Called::Name),
         program: "claude",
         arguments: claude::arguments,
     },
     Row {
         agent: PluginAgent::GitHubCopilot,
         read: copilot::read,
-        takes: Takes::Marketplace,
+        takes: Takes::Marketplace(Called::Name),
         program: "copilot",
         arguments: copilot::arguments,
     },
     Row {
         agent: PluginAgent::Codex,
         read: codex::read,
-        takes: Takes::Marketplace,
+        takes: Takes::Marketplace(Called::Name),
         program: "codex",
         arguments: codex::arguments,
     },
@@ -119,23 +123,51 @@ const TABLE: [Row; 8] = [
     Row {
         agent: PluginAgent::DeepAgents,
         read: deepagents::read,
-        takes: Takes::Marketplace,
+        takes: Takes::Marketplace(Called::Name),
         program: "dcode",
         arguments: deepagents::arguments,
     },
     Row {
         agent: PluginAgent::Qoder,
         read: qoder::read,
-        takes: Takes::Marketplace,
+        takes: Takes::Marketplace(Called::Name),
         program: "qodercli",
         arguments: qoder::arguments,
     },
     Row {
         agent: PluginAgent::Kode,
         read: kode::read,
-        takes: Takes::Marketplace,
+        takes: Takes::Marketplace(Called::Name),
         program: "kode",
         arguments: kode::arguments,
+    },
+    Row {
+        agent: PluginAgent::Grok,
+        read: grok::read,
+        takes: Takes::Marketplace(Called::Name),
+        program: "grok",
+        arguments: grok::arguments,
+    },
+    Row {
+        agent: PluginAgent::QwenCode,
+        read: qwen::read,
+        takes: Takes::Marketplace(Called::GitHubRepository),
+        program: "qwen",
+        arguments: qwen::arguments,
+    },
+    Row {
+        agent: PluginAgent::CodeBuddy,
+        read: codebuddy::read,
+        takes: Takes::Marketplace(Called::Name),
+        program: "codebuddy",
+        arguments: codebuddy::arguments,
+    },
+    Row {
+        agent: PluginAgent::Droid,
+        read: droid::read,
+        takes: Takes::Marketplace(Called::RepositoryName),
+        program: "droid",
+        arguments: droid::arguments,
     },
 ];
 
@@ -149,6 +181,10 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::DeepAgents => &TABLE[5],
         PluginAgent::Qoder => &TABLE[6],
         PluginAgent::Kode => &TABLE[7],
+        PluginAgent::Grok => &TABLE[8],
+        PluginAgent::QwenCode => &TABLE[9],
+        PluginAgent::CodeBuddy => &TABLE[10],
+        PluginAgent::Droid => &TABLE[11],
     }
 }
 

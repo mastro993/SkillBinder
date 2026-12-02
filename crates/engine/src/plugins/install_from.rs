@@ -1,25 +1,38 @@
 //! Where an agent installs a plugin from (design T6, P9), from what its installer takes: a
-//! marketplace's `name@marketplace`, a repository's root, or an npm package. A plugin's formats
-//! are read from its installs' folders. An installer that takes only a repository's root can't
-//! use a plugin that lives in a folder of one, or whose location no agent records; one that takes
-//! Claude Code plugins can't use a plugin from no marketplace without a Claude manifest. A local
-//! plugin has no source to install from (A2), and an agent whose records couldn't be read is
+//! marketplace, as the installer calls it, a repository's root, or an npm package. A plugin's
+//! formats are read from its installs' folders. An installer that takes only a repository's root
+//! can't use a plugin that lives in a folder of one, or whose location no agent records; one that
+//! takes Claude Code plugins can't use a plugin from no marketplace without a Claude manifest. A
+//! local plugin has no source to install from (A2), and an agent whose records couldn't be read is
 //! never offered Install, since what it knows is unknown.
 
-use super::{Files, Marketplaces, merge::address};
+use super::{Files, Marketplaces, droid, merge::address, qwen};
 use skillbinder_proto::*;
 use std::{collections::BTreeMap, path::Path};
 
 /// What an agent's installer takes.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Takes {
-    /// Claude Code plugins, as `name@marketplace`, adding the marketplace first.
-    Marketplace,
+    /// Claude Code plugins from a marketplace, as the installer calls it.
+    Marketplace(Called),
     /// Pi packages: an npm package, or a repository's root holding `skills/` or a `package.json`
     /// `pi` key, as `npm:<package>` or `git:<host>/<path>`.
     PiPackage,
     /// Gemini extensions: a repository's root holding `gemini-extension.json`, as its URL.
     GeminiExtension,
+}
+
+/// What a marketplace installer calls a marketplace, which its key for a plugin names.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Called {
+    /// Its name, as `<p>@<m>`, adding the marketplace first.
+    Name,
+    /// Its repository's last path segment, as Droid names a marketplace it adds:
+    /// `<p>@<segment>`, adding the marketplace first.
+    RepositoryName,
+    /// Its GitHub repository as `owner/repo`, as `<owner/repo>:<p>`, which reads the marketplace
+    /// from the repository, so none is added: Qwen Code's extensions.
+    GitHubRepository,
 }
 
 /// The formats a plugin's folders hold, each one some installer takes.
@@ -60,9 +73,10 @@ impl Formats {
 /// Where an install comes from.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Source {
-    /// A marketplace, added first when the agent lacks it.
+    /// A marketplace, added first when the agent lacks it, and what the installer calls it.
     Marketplace {
         name: String,
+        called: String,
         step: Option<MarketplaceStep>,
     },
     /// A repository's root, as `host/owner/repo`.
@@ -84,7 +98,10 @@ impl Source {
     /// Plugin `name` from here, as the installer taking `takes` writes it.
     pub(super) fn key(&self, name: &str, takes: Takes) -> String {
         match (self, takes) {
-            (Self::Marketplace { name: market, .. }, _) => format!("{name}@{market}"),
+            (Self::Marketplace { called, .. }, Takes::Marketplace(Called::GitHubRepository)) => {
+                format!("{called}:{name}")
+            }
+            (Self::Marketplace { called, .. }, _) => format!("{name}@{called}"),
             (Self::Repository(address), Takes::GeminiExtension) => format!("https://{address}"),
             (Self::Repository(address), _) => format!("git:{address}"),
             (Self::Npm(package), _) => format!("npm:{package}"),
@@ -119,11 +136,11 @@ pub(super) fn install_from(
         return Err(no_source());
     }
     match super::row(agent).takes {
-        Takes::Marketplace if !files.markets.is_empty() => {
-            marketplace(files, known, marketplaces).map(InstallFrom::Source)
+        Takes::Marketplace(calls) if !files.markets.is_empty() => {
+            marketplace(files, calls, known, marketplaces).map(InstallFrom::Source)
         }
-        Takes::Marketplace if files.formats.claude => Err(no_source()),
-        Takes::Marketplace => Ok(InstallFrom::CantUse),
+        Takes::Marketplace(_) if files.formats.claude => Err(no_source()),
+        Takes::Marketplace(_) => Ok(InstallFrom::CantUse),
         Takes::PiPackage => Ok(match &files.npm {
             Some(package) => InstallFrom::Source(Source::Npm(package.clone())),
             None => root(files, files.formats.pi),
@@ -143,37 +160,63 @@ fn root(files: &Files, format: bool) -> InstallFrom {
 }
 
 /// The marketplace an agent installs from, of those the plugin's installs came from: one it knows,
-/// else one whose repository an agent records, which it adds first.
+/// else one whose repository an agent records, which it adds first unless its installer reads
+/// the marketplace from the repository; either only when its installer can take it.
 fn marketplace(
     files: &Files,
+    calls: Called,
     known: &Marketplaces,
     marketplaces: &BTreeMap<PluginAgent, Marketplaces>,
 ) -> AppResult<Source> {
     let markets = &files.markets;
-    if let Some((name, _)) = markets.iter().find(|(name, _)| known.contains_key(name)) {
-        return Ok(Source::Marketplace {
+    let knows = markets.iter().find_map(|(name, _)| {
+        let called = calls.name(name, known.get(name)?.as_deref())?;
+        Some(Source::Marketplace {
             name: name.clone(),
+            called,
             step: None,
-        });
+        })
+    });
+    if let Some(source) = knows {
+        return Ok(source);
     }
     markets
         .iter()
+        .filter(|(name, _)| !known.contains_key(name))
         .find_map(|(name, repository)| {
             let repository = repository.clone().or_else(|| {
                 marketplaces
                     .values()
                     .find_map(|known| known.get(name).cloned().flatten())
             })?;
-            let step = MarketplaceStep {
-                name: name.clone(),
-                repository,
+            let called = calls.name(name, Some(&repository))?;
+            let step = match calls {
+                Called::GitHubRepository => None,
+                _ => Some(MarketplaceStep {
+                    name: name.clone(),
+                    repository,
+                }),
             };
             Some(Source::Marketplace {
                 name: name.clone(),
-                step: Some(step),
+                called,
+                step,
             })
         })
         .ok_or_else(no_source)
+}
+
+impl Called {
+    /// What the installer calls marketplace `name` at `repository`; `None` when it can't name it.
+    fn name(self, name: &str, repository: Option<&str>) -> Option<String> {
+        match self {
+            Self::Name => Some(name.to_owned()),
+            Self::RepositoryName => {
+                repository.map(|repository| droid::marketplace_name(repository).to_owned())
+            }
+            Self::GitHubRepository => repository.and_then(qwen::repository),
+        }
+    }
 }
 
 fn no_source() -> AppError {

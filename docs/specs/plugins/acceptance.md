@@ -35,7 +35,7 @@ Companion to [the Plugins spec](../plugins.md). Each check names the slice that 
 3. **S2. Plugin skills in Library and on agent pages.** `ListEntry::Plugin` and `plugins_sharing` (T8), the plugin skill row and tile, filters and counts over both kinds, "Also in <plugin>" and "Also in Library", the agent page's plugin rows; `docs/features/native/library-rows.md` and the agent page doc. Checks: 7, 23, 22. Depends on S1.
 4. **S3. Claude Code uninstall and update.** `change_plugin` and the command runner (T6), Uninstall with confirmation, Update with T7, row spinner and error. Checks: 8, 9, 12, 21, 22. Depends on S1.
 5. **S4. GitHub Copilot and Codex.** Their rows; Install with the marketplace flow (P6) and identity across agents (T4), the first install into another agent. Checks: 9–15, 18, 21, 22. Depends on S3.
-6. **S5. Droid, Grok, CodeBuddy, Qwen Code.** Claude-format installers. Checks: 18, 21, 22. Depends on S4.
+6. **S5. Droid, Grok, CodeBuddy, Qwen Code.** Claude-format installers ([Agents](plugin-agents.md)). Checks: 18, 21, 22. Depends on S4.
 7. **S6. Deep Agents, Qoder, Kode.** Claude-format installers whose records and commands S6 confirmed against their sources; OpenClaw and Augment moved to Later ([Agents](plugin-agents.md)). Checks: 18, 21, 22. Depends on S4; parallel with S5.
 8. **S7. Pi, Gemini CLI (Antigravity CLI moved to Later, A14).** Installs from a repository or npm package (T6) and the can't-use row (P9). Checks: 15–18, 21, 22. Depends on S4.
 9. **S8. Cortex, Devin and Windsurf, Hermes, Goose, Kiro CLI, Reasonix, Autohand, AstrBot.** Repository installers. Checks: 18, 21, 22. Depends on S7.

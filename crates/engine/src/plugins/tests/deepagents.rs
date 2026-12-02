@@ -244,7 +244,7 @@ fn deep_agents_commands_run_dcode_and_change_only_what_it_writes() {
         change("langchain-docs", PluginAction::Uninstall),
         install,
     ] {
-        plugins.change(&installers, &change).unwrap();
+        plugins.change(&installers, &change, &world.log()).unwrap();
     }
     assert_eq!(
         fs::read_to_string(&calls)

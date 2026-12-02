@@ -1,8 +1,9 @@
 //! Installing a plugin into another agent (P6, P9, P11, A2, design T6): from where its installer
 //! takes it ([`install_from`]). A marketplace install adds the marketplace first when the agent
 //! lacks it; `marketplace add` takes the marketplace's own repository, as an agent that knows the
-//! marketplace records it, never the plugin's own location, and every marketplace row so far adds
-//! one with `<program> plugin marketplace add <repository>`.
+//! marketplace records it, never the plugin's own location, and every marketplace row adds one
+//! with `<program> plugin marketplace add <repository>` but Qwen Code's, which installs
+//! `<owner/repo>:<p>` straight from the marketplace's GitHub repository.
 
 use super::install_from::{InstallFrom, Source, cant_use, install_from};
 use super::{Found, Plugins, gone, row};
@@ -18,15 +19,16 @@ impl Plugins {
         id: &PluginId,
         agent: PluginAgent,
     ) -> AppResult<PluginInstallPlan> {
-        self.install(id, agent).map(|(plan, _)| plan)
+        self.install(id, agent).map(|(plan, ..)| plan)
     }
 
-    /// The plan for installing plugin `id` into `agent`, and the commands it runs.
+    /// The plan for installing plugin `id` into `agent`, the commands it runs, and the name its
+    /// installer takes for the plugin.
     pub(super) fn install(
         &self,
         id: &PluginId,
         agent: PluginAgent,
-    ) -> AppResult<(PluginInstallPlan, Commands)> {
+    ) -> AppResult<(PluginInstallPlan, Commands, String)> {
         let last = self.lock()?;
         let found = last.found.as_ref().ok_or_else(gone)?;
         let plugin = found
@@ -78,7 +80,7 @@ impl Plugins {
                 .map(|arguments| format!("{} {}", row.program, arguments.join(" ")))
                 .collect(),
         };
-        Ok((plan, commands))
+        Ok((plan, commands, key))
     }
 }
 

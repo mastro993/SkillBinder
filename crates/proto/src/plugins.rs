@@ -24,11 +24,19 @@ pub enum PluginAgent {
     Qoder,
     /// Kode CLI; reads `~/.kode`.
     Kode,
+    /// Grok Build; reads `~/.grok`.
+    Grok,
+    /// Reads `~/.qwen`, whose plugins are extensions.
+    QwenCode,
+    /// Reads `~/.codebuddy`.
+    CodeBuddy,
+    /// Factory's Droid; reads `~/.factory`.
+    Droid,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::ClaudeCode,
         Self::GitHubCopilot,
         Self::Codex,
@@ -37,6 +45,10 @@ impl PluginAgent {
         Self::DeepAgents,
         Self::Qoder,
         Self::Kode,
+        Self::Grok,
+        Self::QwenCode,
+        Self::CodeBuddy,
+        Self::Droid,
     ];
 
     /// The agent's name as the user knows it.
@@ -50,6 +62,10 @@ impl PluginAgent {
             Self::DeepAgents => "Deep Agents",
             Self::Qoder => "Qoder",
             Self::Kode => "Kode",
+            Self::Grok => "Grok Build",
+            Self::QwenCode => "Qwen Code",
+            Self::CodeBuddy => "CodeBuddy",
+            Self::Droid => "Droid",
         }
     }
 
@@ -64,6 +80,10 @@ impl PluginAgent {
             Self::DeepAgents => "deepagents",
             Self::Qoder => "qoder",
             Self::Kode => "kode",
+            Self::Grok => "grok",
+            Self::QwenCode => "qwen-code",
+            Self::CodeBuddy => "codebuddy",
+            Self::Droid => "droid",
         }
     }
 
@@ -72,9 +92,15 @@ impl PluginAgent {
     /// (A8).
     pub fn updates(self) -> bool {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi | Self::DeepAgents | Self::Qoder => {
-                true
-            }
+            Self::ClaudeCode
+            | Self::GitHubCopilot
+            | Self::Pi
+            | Self::DeepAgents
+            | Self::Qoder
+            | Self::Grok
+            | Self::QwenCode
+            | Self::CodeBuddy
+            | Self::Droid => true,
             Self::Codex | Self::GeminiCli | Self::Kode => false,
         }
     }
@@ -87,9 +113,12 @@ impl PluginAgent {
             | Self::Codex
             | Self::DeepAgents
             | Self::Qoder
-            | Self::Kode => "plugin",
+            | Self::Kode
+            | Self::Grok
+            | Self::CodeBuddy
+            | Self::Droid => "plugin",
             Self::Pi => "package",
-            Self::GeminiCli => "extension",
+            Self::GeminiCli | Self::QwenCode => "extension",
         }
     }
 }

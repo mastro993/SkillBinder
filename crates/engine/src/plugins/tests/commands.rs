@@ -68,9 +68,11 @@ fn uninstall_and_update_run_claudes_own_commands_and_write_nothing_else() {
     expected.insert(records.clone(), after.into_bytes());
 
     let update = change(&plugins, "review-kit", PluginAction::Update);
-    plugins.change(&installers, &update).unwrap();
+    plugins.change(&installers, &update, &world.log()).unwrap();
     let uninstall = change(&plugins, "fstack", PluginAction::Uninstall);
-    plugins.change(&installers, &uninstall).unwrap();
+    plugins
+        .change(&installers, &uninstall, &world.log())
+        .unwrap();
 
     let home = world.home();
     assert_eq!(
@@ -107,7 +109,9 @@ fn a_failing_installer_reports_its_last_line_of_error_output() {
         "echo 'Uninstalling fstack' >&2\necho 'Error: plugin is in use' >&2\nexit 1",
     );
     let uninstall = change(&plugins, "fstack", PluginAction::Uninstall);
-    let error = plugins.change(&installers, &uninstall).unwrap_err();
+    let error = plugins
+        .change(&installers, &uninstall, &world.log())
+        .unwrap_err();
     assert_eq!(error.message, "Error: plugin is in use");
 }
 
@@ -116,7 +120,9 @@ fn a_missing_program_says_so_as_connect_does() {
     let world = World::new();
     let (plugins, installers, _) = setup(&world);
     let uninstall = change(&plugins, "fstack", PluginAction::Uninstall);
-    let error = plugins.change(&installers, &uninstall).unwrap_err();
+    let error = plugins
+        .change(&installers, &uninstall, &world.log())
+        .unwrap_err();
     assert_eq!(error.message, "claude not found.");
 }
 
@@ -130,7 +136,9 @@ fn a_plugin_the_last_read_does_not_list_runs_nothing() {
         action: PluginAction::Uninstall,
         confirmed: None,
     };
-    let error = plugins.change(&installers, &gone).unwrap_err();
+    let error = plugins
+        .change(&installers, &gone, &world.log())
+        .unwrap_err();
     assert_eq!(error.message, "The plugin is no longer installed.");
 }
 
@@ -154,17 +162,21 @@ fn an_agent_runs_one_plugin_command_at_a_time() {
     );
     let update = change(&plugins, "review-kit", PluginAction::Update);
     let first = {
-        let (plugins, installers) = (plugins.clone(), installers.clone());
-        thread::spawn(move || plugins.change(&installers, &update))
+        let (plugins, installers, log) = (plugins.clone(), installers.clone(), world.log());
+        thread::spawn(move || plugins.change(&installers, &update, &log))
     };
     while !started.exists() {
         thread::yield_now();
     }
     let uninstall = change(&plugins, "fstack", PluginAction::Uninstall);
-    let refused = plugins.change(&installers, &uninstall).unwrap_err();
+    let refused = plugins
+        .change(&installers, &uninstall, &world.log())
+        .unwrap_err();
     assert_eq!(refused.category, ErrorCategory::Busy);
     write(&go, "");
     first.join().unwrap().unwrap();
     // Once the first ends, the agent takes the next command.
-    plugins.change(&installers, &uninstall).unwrap();
+    plugins
+        .change(&installers, &uninstall, &world.log())
+        .unwrap();
 }
