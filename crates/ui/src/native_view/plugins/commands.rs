@@ -108,14 +108,20 @@ impl PluginRows {
 
 /// `route` on the plugin `latest` lists in place of `old`, the one it showed, when `old`'s id
 /// changed because the only install recording where it lives came or went (A5): the plugin of the
-/// same name from the same marketplace. `None` while `latest` still lists `old`'s id.
+/// same name from the same marketplace. `None` while `latest` still lists `old`'s id, or when an
+/// agent that had it couldn't be read, whose page falls back to the tab that says why.
 pub(in crate::native_view) fn renamed(
     route: &Route,
     old: Option<&Plugin>,
     latest: &AppSnapshot,
 ) -> Option<Route> {
     let old = old?;
-    if latest.plugins.plugin(&old.id).is_some() {
+    let unread = latest
+        .plugins
+        .errors
+        .iter()
+        .any(|(agent, _)| old.install(*agent).is_some());
+    if unread || latest.plugins.plugin(&old.id).is_some() {
         return None;
     }
     let PluginSource::Marketplace { name: market, .. } = &old.source else {
@@ -316,6 +322,13 @@ mod tests {
             None
         );
         assert_eq!(renamed(&route, Some(&located), &snapshot(Vec::new())), None);
+        // Missing because Claude Code couldn't be read: the tab says why instead.
+        let mut unread = snapshot(vec![by_market.clone()]);
+        unread
+            .plugins
+            .errors
+            .push((ClaudeCode, AppError::storage()));
+        assert_eq!(renamed(&route, Some(&located), &unread), None);
         // A plugin of that name from another marketplace is another plugin.
         let mut other = by_market;
         other.source = PluginSource::Local;
