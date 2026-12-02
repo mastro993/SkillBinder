@@ -27,7 +27,7 @@ impl Plugins {
         let name = self.name(&change.plugin)?;
         let (commands, key) = match change.action {
             PluginAction::Install => {
-                let (plan, commands) = self.install(&change.plugin, change.agent)?;
+                let (plan, commands, key) = self.install(&change.plugin, change.agent)?;
                 if change.confirmed.as_ref() != Some(&plan) {
                     return Err(AppError::new(
                         ErrorCategory::Stale,
@@ -35,7 +35,7 @@ impl Plugins {
                         "Click Install again to review it.",
                     ));
                 }
-                (commands, None)
+                (commands, key)
             }
             action => {
                 let key = self.key(&change.plugin, change.agent)?;
@@ -46,15 +46,13 @@ impl Plugins {
                         "Use the agent's own command.",
                     )
                 })?;
-                (vec![arguments], Some(key))
+                (vec![arguments], key)
             }
         };
         let _busy = Busy::claim(self, change.agent)?;
-        // The install the command changes: by its key, or by the plugin's name for an install.
-        let target = |installed: &Installed| match &key {
-            Some(key) => &installed.key == key,
-            None => installed.name == name,
-        };
+        // The install the command changes, by the name its installer takes, which CodeBuddy
+        // records; Qwen Code's install takes another, but its install isn't read back.
+        let target = |installed: &Installed| installed.key == key;
         let unreported = unreported(change.agent, change.action);
         let before = if unreported {
             recorded(installers, change.agent, log, &target)?

@@ -6,7 +6,8 @@
 //! `.factory-plugin/plugin.json`. Each marketplace is a file of `plugins/known_marketplaces/`
 //! with its repository and clone. Droid names a marketplace after its repository's last path
 //! segment, so `mastro993/fstack`, whose listing calls itself `fedemas`, is `fstack`: the row
-//! lists it by the listing's name, as other agents do, and installs `<p>@<repository's segment>`.
+//! lists it by the listing's name, as other agents do, and installs `<p>@<repository's segment>`,
+//! so a marketplace Droid knows from a folder, with no repository, offers no Install.
 //! A plugin loads only while `enabledPlugins` in `settings.json` is `true`. `droid plugin
 //! install|update|uninstall <p>@<m> --scope user` and `droid plugin marketplace add <repository>`
 //! ask nothing. Older versions' single `installed_plugins.json` and `known_marketplaces.json`,

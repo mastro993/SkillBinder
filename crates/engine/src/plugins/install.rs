@@ -19,15 +19,16 @@ impl Plugins {
         id: &PluginId,
         agent: PluginAgent,
     ) -> AppResult<PluginInstallPlan> {
-        self.install(id, agent).map(|(plan, _)| plan)
+        self.install(id, agent).map(|(plan, ..)| plan)
     }
 
-    /// The plan for installing plugin `id` into `agent`, and the commands it runs.
+    /// The plan for installing plugin `id` into `agent`, the commands it runs, and the name its
+    /// installer takes for the plugin.
     pub(super) fn install(
         &self,
         id: &PluginId,
         agent: PluginAgent,
-    ) -> AppResult<(PluginInstallPlan, Commands)> {
+    ) -> AppResult<(PluginInstallPlan, Commands, String)> {
         let last = self.lock()?;
         let found = last.found.as_ref().ok_or_else(gone)?;
         let plugin = found
@@ -79,7 +80,7 @@ impl Plugins {
                 .map(|arguments| format!("{} {}", row.program, arguments.join(" ")))
                 .collect(),
         };
-        Ok((plan, commands))
+        Ok((plan, commands, key))
     }
 }
 

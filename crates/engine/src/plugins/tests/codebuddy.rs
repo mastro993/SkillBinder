@@ -185,6 +185,15 @@ fn codebuddy_runs_its_own_commands_at_user_scope() {
 fn a_codebuddy_command_its_records_dont_show_fails_with_what_it_said() {
     let world = World::new();
     world.codebuddy();
+    // A `review-kit` from another marketplace is another plugin, which doesn't show the install.
+    let records = world
+        .home()
+        .join(".codebuddy/plugins/installed_plugins.json");
+    let mut state: serde_json::Value =
+        serde_json::from_slice(&fs::read(&records).unwrap()).unwrap();
+    state["plugins"]["review-kit@acme"] =
+        json!([{"scope": "user", "installPath": "/nowhere", "version": "1.0.0"}]);
+    write(&records, state.to_string());
     let (plugins, installers, bin) = setup_for(&world, &["claude-code", "codebuddy"]);
     stub(
         &bin,
@@ -199,15 +208,21 @@ fn a_codebuddy_command_its_records_dont_show_fails_with_what_it_said() {
         confirmed: None,
     };
     let log = world.log();
+    let claudes = current
+        .plugins
+        .iter()
+        .find(|p| p.name == "review-kit" && p.install(PluginAgent::ClaudeCode).is_some())
+        .unwrap()
+        .id
+        .clone();
     let plan = plugins
-        .plan_install(
-            &change("review-kit", PluginAction::Install).plugin,
-            PluginAgent::CodeBuddy,
-        )
+        .plan_install(&claudes, PluginAgent::CodeBuddy)
         .unwrap();
     let install = PluginChange {
+        plugin: claudes,
+        agent: PluginAgent::CodeBuddy,
+        action: PluginAction::Install,
         confirmed: Some(plan),
-        ..change("review-kit", PluginAction::Install)
     };
     let error = plugins.change(&installers, &install, &log).unwrap_err();
     assert_eq!(
