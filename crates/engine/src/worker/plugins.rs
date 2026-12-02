@@ -1,6 +1,7 @@
 //! The engine's side of agents' plugins (ADR 0034, 0041): reading your plugin agents' plugins on
-//! a thread of their own, since a plugin's skills are many small files, and their README and
-//! SKILL.md for the plugin pages. Nothing is stored (ADR 0004).
+//! a thread of their own, since a plugin's skills are many small files, their README and SKILL.md
+//! for the plugin pages, and Update and Uninstall through the agents' own installers, which take
+//! a moment. Nothing is stored (ADR 0004).
 
 use super::{Engine, action::Action, command_line::on_own_thread};
 use crate::{agents::chosen_agents, places::Places};
@@ -53,6 +54,27 @@ impl Engine {
         let subject = vec![("plugin", id.to_string()), ("slug", slug.clone())];
         self.action(Action::PreviewPlugin, subject, |_| {
             on_own_thread("skillbinder-plugins", move || plugins.skill_md(&id, &slug))
+        })
+        .await
+    }
+
+    /// Runs `change` through its agent's own installer; the program's full output goes to the
+    /// log with the failure. Read the plugins again afterwards, whether it failed or not.
+    pub async fn change_plugin(&self, change: PluginChange) -> AppResult<()> {
+        let (plugins, installers) = (self.owner.plugins.clone(), self.owner.installers.clone());
+        let action = match change.action {
+            PluginAction::Update => "update",
+            PluginAction::Uninstall => "uninstall",
+        };
+        let subject = vec![
+            ("plugin", change.plugin.to_string()),
+            ("agent", change.agent.id().to_owned()),
+            ("action", action.to_owned()),
+        ];
+        self.action(Action::ChangePlugin, subject, |_| {
+            on_own_thread("skillbinder-plugins", move || {
+                plugins.change(&installers, &change)
+            })
         })
         .await
     }

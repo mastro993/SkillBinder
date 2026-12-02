@@ -115,6 +115,7 @@ actions! {
     DisconnectMcp => Mcp, Change, "agent disconnect";
     ReadPlugins => Plugins, Detail, "plugins read";
     PreviewPlugin => Plugins, Detail, "plugin preview";
+    ChangePlugin => Plugins, Change, "plugin change";
     CheckAppUpdate => AppUpdate, Job, "check";
     SetUpdateChannel => AppUpdate, Change, "channel set";
     SetUpdateAutoCheck => AppUpdate, Change, "automatic check set";

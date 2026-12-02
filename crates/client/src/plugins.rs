@@ -1,6 +1,6 @@
 //! Agents' plugins (ADR 0034, 0041): read beside the scan on launch and focus and after your agents
 //! change, published once each read lands; a plugin's README and its skills' SKILL.md are read
-//! when their page opens.
+//! when their page opens. Update and Uninstall run the agent's own installer, then read again.
 
 use crate::{Client, Shared};
 use skillbinder_proto::*;
@@ -17,6 +17,14 @@ impl Client {
                 client.background_error(error);
             }
         });
+    }
+    /// Runs `change`, then reads and publishes the plugins again, also after a failure, which
+    /// may have changed the agent's records part way.
+    pub async fn change_plugin(&self, change: PluginChange) -> AppResult<()> {
+        let engine = &self.shared.engine;
+        let changed = engine.change_plugin(change).await;
+        let read = engine.read_plugins().await;
+        changed.and(read.and_then(|()| self.shared.publish_plugins()))
     }
     /// Plugin `id`'s README.
     pub async fn preview_plugin(&self, id: PluginId) -> AppResult<PluginFile> {

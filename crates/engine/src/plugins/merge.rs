@@ -43,6 +43,10 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
         let mut files = Files {
             root: primary.root.clone(),
             skills: BTreeMap::new(),
+            keys: installs
+                .iter()
+                .map(|i| (i.install.agent, i.key.clone()))
+                .collect(),
         };
         for (slug, (skill, folder)) in contents.skills {
             plugin.skills.push(skill);

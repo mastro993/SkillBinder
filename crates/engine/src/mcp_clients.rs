@@ -8,18 +8,11 @@ mod settings;
 #[cfg(test)]
 mod tests;
 
-use crate::{
-    places::Places,
-    programs::{self, Stopped},
-    shutdown::Shutdown,
-};
-use skillbinder_proto::{
-    AppError, AppResult, ErrorCategory, McpClient, McpClientState, McpClientStatus,
-};
+use crate::{places::Places, programs::Installers};
+use skillbinder_proto::{AppError, AppResult, McpClient, McpClientState, McpClientStatus};
 use std::{
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
-    process::Command,
     time::Duration,
 };
 
@@ -167,24 +160,12 @@ fn cursor_files(places: &Places) -> Vec<PathBuf> {
 /// The agents' programs and settings, as this app finds them.
 #[derive(Clone)]
 pub(crate) struct McpClients {
-    places: Places,
-    /// Where their programs are looked for, in order; also the `PATH` they run with, before the
-    /// system's folders, so a script such as an npm install finds `node`.
-    directories: Vec<PathBuf>,
-    shutdown: Shutdown,
+    installers: Installers,
 }
 
 impl McpClients {
-    /// Looks for the agents' programs on the environment's `PATH` and in their usual install
-    /// locations.
-    pub(crate) fn new(places: Places, shutdown: Shutdown) -> Self {
-        let path = places.get("PATH").map(OsStr::new);
-        let directories = programs::directories(path, settings::install_folders(&places));
-        Self {
-            places,
-            directories,
-            shutdown,
-        }
+    pub(crate) fn new(installers: Installers) -> Self {
+        Self { installers }
     }
 
     /// Every agent on this computer, in the table's order, with its state.
@@ -208,7 +189,7 @@ impl McpClients {
             .iter()
             .filter(|entry| match entry.tool {
                 Some(tool) => self.find(tool).is_some(),
-                None => (entry.folder)(&self.places).is_dir(),
+                None => (entry.folder)(&self.installers.places).is_dir(),
             })
             .map(|entry| entry.client)
             .collect()
@@ -217,16 +198,16 @@ impl McpClients {
     /// `entry`'s state, or `None` when the agent is not on this computer.
     fn state(&self, entry: &Entry) -> Option<McpClientState> {
         let program = entry.tool.and_then(|tool| self.find(tool));
-        if program.is_none() && !(entry.folder)(&self.places).is_dir() {
+        if program.is_none() && !(entry.folder)(&self.installers.places).is_dir() {
             return None;
         }
         let connected = match &entry.connected {
             Connected::Names { files, key } => {
-                settings::names_server(&files(&self.places), key, NAME)
+                settings::names_server(&files(&self.installers.places), key, NAME)
             }
             Connected::Succeeds(args) => program
                 .as_ref()
-                .is_some_and(|program| self.run(program, args, CHECK).is_ok()),
+                .is_some_and(|program| self.installers.run(program, args, CHECK).is_ok()),
         };
         Some(match (connected, entry.tool, program) {
             (true, ..) => McpClientState::Connected,
@@ -261,91 +242,11 @@ impl McpClients {
     }
 
     fn run_tool(&self, entry: &Entry, args: &[impl AsRef<OsStr>]) -> AppResult<()> {
-        let tool = entry.tool.unwrap_or(NAME);
-        let program = self
-            .find(tool)
-            .ok_or_else(|| AppError::not_found(format!("{tool} not found.")))?;
-        self.run(&program, args, INSTALL).map_err(|failure| {
-            let line = failure.lines().last().unwrap_or_default().trim().to_owned();
-            AppError::new(
-                ErrorCategory::Storage,
-                if line.is_empty() {
-                    format!("{tool} failed.")
-                } else {
-                    line
-                },
-                "Try again. See logs for details.",
-            )
-            .because(format_args!("{tool} failed: {failure}"))
-        })
+        self.installers
+            .run_tool(entry.tool.unwrap_or(NAME), args, INSTALL)
     }
 
-    /// The first `tool` in the search directories, not resolved, so a script's own folder stays
-    /// the one it was found in.
     fn find(&self, tool: &str) -> Option<PathBuf> {
-        let names: Vec<String> = if cfg!(windows) {
-            vec![format!("{tool}.exe"), format!("{tool}.cmd")]
-        } else {
-            vec![tool.to_owned()]
-        };
-        self.directories.iter().find_map(|directory| {
-            names
-                .iter()
-                .map(|name| directory.join(name))
-                .find(|candidate| candidate.is_file())
-        })
-    }
-
-    /// Runs `program` in the home, as that home's user; a failure is its error output, else its
-    /// output, else what stopped it.
-    fn run(
-        &self,
-        program: &Path,
-        args: &[impl AsRef<OsStr>],
-        timeout: Duration,
-    ) -> Result<(), String> {
-        let mut command = Command::new(program);
-        command
-            .args(args)
-            .current_dir(&self.places.home)
-            .env("HOME", &self.places.home);
-        if cfg!(windows) {
-            command.env("USERPROFILE", &self.places.home);
-        }
-        // The system's own folders come last, so a script's `#!/usr/bin/env bash` runs even when
-        // the app's PATH is empty.
-        let system = if cfg!(windows) {
-            &[][..]
-        } else {
-            &["/usr/bin", "/bin", "/usr/sbin", "/sbin"][..]
-        };
-        let path = self.directories.iter().map(PathBuf::as_path);
-        if let Ok(path) = std::env::join_paths(path.chain(system.iter().map(Path::new))) {
-            command.env("PATH", path);
-        }
-        let output =
-            programs::run(&mut command, timeout, Some(&self.shutdown)).map_err(|stopped| {
-                let tool = program.file_stem().unwrap_or_default().to_string_lossy();
-                match stopped {
-                    Stopped::Start => format!("{tool} could not start."),
-                    Stopped::TimedOut | Stopped::OutputTimedOut => {
-                        format!("{tool} took too long. Try again.")
-                    }
-                    Stopped::Cancelled => "SkillBinder is shutting down.".to_owned(),
-                    Stopped::Pipes | Stopped::Wait | Stopped::Unreadable => {
-                        format!("{tool} failed.")
-                    }
-                }
-            })?;
-        if output.status.success() {
-            return Ok(());
-        }
-        let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
-        let error = said(&output.stderr);
-        Err(if error.is_empty() {
-            said(&output.stdout)
-        } else {
-            error
-        })
+        self.installers.find(tool)
     }
 }

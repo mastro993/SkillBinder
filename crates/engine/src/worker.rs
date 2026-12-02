@@ -13,6 +13,7 @@ use crate::{
     mcp_clients::McpClients,
     places::Places,
     plugins::Plugins,
+    programs::Installers,
     scan::{LibraryIndex, Scans},
     shutdown::Shutdown,
     sources::Updates,
@@ -76,8 +77,10 @@ struct Owner {
     command_line: CommandLine,
     /// The agents Settings connects to the MCP server, checked on threads of their own.
     mcp_clients: McpClients,
-    /// Your plugin agents' plugins, read on threads of their own.
+    /// Your plugin agents' plugins, read and changed on threads of their own.
     plugins: Plugins,
+    /// The agents' own programs, which plugin commands run.
+    installers: Installers,
     /// Stops in-flight commands when the application quits.
     shutdown: Shutdown,
     /// The last action's `op`, counting from 1 each session.
@@ -182,13 +185,14 @@ impl Engine {
         );
         let command_line = CommandLine::platform(&config, log.clone());
         command_line.refresh_in_background();
-        let mcp_clients = McpClients::new(
+        let installers = Installers::new(
             Places {
                 home: config.home.clone(),
                 environment: config.environment.clone(),
             },
             shutdown.clone(),
         );
+        let mcp_clients = McpClients::new(installers.clone());
         let plugins = Plugins::default();
         let (git, outdated_git) = config.find_git(shutdown.clone());
         log.git(git.as_ref(), outdated_git.as_deref());
@@ -283,6 +287,7 @@ impl Engine {
                 command_line,
                 mcp_clients,
                 plugins,
+                installers,
                 shutdown,
                 ops: AtomicU64::new(0),
             }),

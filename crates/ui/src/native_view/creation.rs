@@ -147,6 +147,7 @@ impl NativeView {
             settings: settings::Settings::new(window, cx),
             library_tab: library::LibraryTab::All,
             plugin_file: None,
+            plugin_rows: Default::default(),
             library_filter: snapshot_query::LibraryFilter::default(),
             place_filter: snapshot_query::PlaceFilter::default(),
             library_reveal: None,

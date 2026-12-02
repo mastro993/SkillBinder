@@ -54,6 +54,7 @@ impl NativeView {
                 }
             }
             self.load_plugin_file(&route, cx);
+            self.plugin_rows.open(&route, &self.snapshot);
             if route == Route::Explore {
                 self.client.explore_opened();
             }

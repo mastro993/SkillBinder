@@ -4,7 +4,7 @@ use super::library::LibraryTab;
 use super::{NativeView, Route};
 use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
 use gpui_kit::{Context, IntoElement, Styled};
-use skillbinder_proto::{AppSnapshot, PluginId};
+use skillbinder_proto::{Plugin, PluginId};
 
 /// One breadcrumb step; `target` is the route it opens, with the Library tab it shows when it
 /// chooses one, and the last step opens nothing.
@@ -33,13 +33,11 @@ impl Crumb {
 /// The steps leading to `route`, ending in its title. A section without a page of its own is
 /// plain text. A plugin's pages sit under Library › Plugins, which open All skills and the
 /// Plugins tab.
-pub(super) fn crumbs(route: &Route, snapshot: &AppSnapshot) -> Vec<Crumb> {
-    let plugin_name = |id: &PluginId| {
-        snapshot
-            .plugins
-            .plugin(id)
-            .map_or_else(|| id.to_string(), |plugin| plugin.name.clone())
-    };
+pub(super) fn crumbs<'a>(
+    route: &Route,
+    plugin: impl Fn(&PluginId) -> Option<&'a Plugin>,
+) -> Vec<Crumb> {
+    let plugin_name = |id: &PluginId| plugin(id).map_or_else(|| id.to_string(), |p| p.name.clone());
     let plugins = || {
         [
             Crumb::link("Library", Route::Library, Some(LibraryTab::All)),
@@ -75,7 +73,7 @@ pub(super) fn crumbs(route: &Route, snapshot: &AppSnapshot) -> Vec<Crumb> {
 impl NativeView {
     pub(super) fn render_breadcrumb(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let weak = cx.entity().downgrade();
-        let steps = crumbs(&self.route, &self.snapshot);
+        let steps = crumbs(&self.route, |id| self.plugin(id));
         Breadcrumb::new()
             .min_w_0()
             .children(steps.into_iter().map(|crumb| {
@@ -103,7 +101,8 @@ mod tests {
     use skillbinder_proto::{SkillId, WorkspaceId};
 
     fn labels(route: Route) -> Vec<String> {
-        crumbs(&route, &Fixture::new().build())
+        let snapshot = Fixture::new().build();
+        crumbs(&route, |id| snapshot.plugins.plugin(id))
             .into_iter()
             .map(|crumb| crumb.label)
             .collect()
@@ -125,10 +124,7 @@ mod tests {
 
     #[test]
     fn a_skill_page_follows_library_and_links_back() {
-        let skill = crumbs(
-            &Route::Skill(SkillId("pdf".into())),
-            &Fixture::new().build(),
-        );
+        let skill = crumbs(&Route::Skill(SkillId("pdf".into())), |_| None);
         assert_eq!(skill[0].target, Some((Route::Library, None)));
         assert_eq!(skill[1].label, "pdf");
     }
@@ -137,7 +133,8 @@ mod tests {
     fn plugin_pages_sit_under_library_and_plugins() {
         let id = PluginId("fstack@fedemas".to_owned());
         let route = Route::PluginSkill(id.clone(), "feature-design".to_owned());
-        let steps = crumbs(&route, &Fixture::new().build());
+        let snapshot = Fixture::new().build();
+        let steps = crumbs(&route, |id| snapshot.plugins.plugin(id));
         let labels: Vec<&str> = steps.iter().map(|crumb| crumb.label.as_str()).collect();
         // A plugin no read lists names itself by its id.
         assert_eq!(

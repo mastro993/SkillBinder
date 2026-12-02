@@ -1,6 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "Fixture failures must abort the test.")]
 
 use super::*;
+use crate::shutdown::Shutdown;
 use std::{collections::BTreeMap, fs};
 
 /// A command path a shell would split and a JSON string would need to escape.
@@ -11,14 +12,11 @@ fn os(args: &[&str]) -> Vec<OsString> {
 }
 
 fn clients(home: &Path, directories: Vec<PathBuf>) -> McpClients {
-    McpClients {
-        places: Places {
-            home: home.to_owned(),
-            environment: BTreeMap::new(),
-        },
-        directories,
-        shutdown: Shutdown::default(),
-    }
+    let places = Places {
+        home: home.to_owned(),
+        environment: BTreeMap::new(),
+    };
+    McpClients::new(Installers::at(places, directories, Shutdown::default()))
 }
 
 #[test]
@@ -277,7 +275,7 @@ fn programs_are_found_on_the_environments_path_whatever_its_case_on_windows() {
         home: root.path().join("home"),
         environment: BTreeMap::from([(key.to_owned(), root.path().display().to_string())]),
     };
-    let clients = McpClients::new(places, Shutdown::default());
+    let clients = McpClients::new(Installers::new(places, Shutdown::default()));
     assert_eq!(clients.find("codex"), Some(root.path().join(tool)));
 }
 

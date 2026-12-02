@@ -79,11 +79,14 @@ impl NativeView {
                 self.folder_edit = None;
             }
         }
-        self.route = route::fallback(&latest, self.route.clone());
+        if !self.plugin_rows.hold(&self.route, &latest) {
+            self.route = route::fallback(&latest, self.route.clone());
+        }
         self.follow_plugin_fallback(&shown);
         let workspace_exists = |id: &WorkspaceId| latest.workspaces.iter().any(|p| &p.id == id);
         if self.route != shown {
             self.leave_page();
+            self.plugin_rows.open(&self.route, &latest);
             // A plugin skill its plugin no longer ships falls back to the plugin's page.
             self.load_plugin_file(&self.route.clone(), cx);
         }

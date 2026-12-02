@@ -1,12 +1,15 @@
 //! Agents' plugins in Library (ADR 0034, 0041): the Plugins tab, a plugin's page, and a plugin
-//! skill's page, all read-only. Plugins come from the snapshot; a page reads its README or
-//! SKILL.md from the engine when it opens.
+//! skill's page, read-only but for the plugin page's Update and Uninstall, which run the agent's
+//! own installer. Plugins come from the snapshot; a page reads its README or SKILL.md from the
+//! engine when it opens.
 
+mod commands;
 mod list;
 mod page;
 mod skill_page;
 mod skill_row;
 
+pub(super) use commands::PluginRows;
 pub(super) use list::read_error;
 
 use super::NativeView;
@@ -19,9 +22,12 @@ use skillbinder_design::{IconSize, Logo, icon};
 use skillbinder_proto::{AppError, AppSnapshot, Plugin, PluginAgent, PluginId, PluginInstall};
 
 impl NativeView {
-    /// The plugin `id`, while the last read lists it.
-    fn plugin(&self, id: &PluginId) -> Option<&Plugin> {
-        self.snapshot.plugins.plugin(id)
+    /// The plugin `id`, while the last read lists it or its open page keeps it (A9).
+    pub(super) fn plugin(&self, id: &PluginId) -> Option<&Plugin> {
+        self.snapshot
+            .plugins
+            .plugin(id)
+            .or_else(|| self.plugin_rows.kept(id))
     }
 
     /// Reads the README of `route`'s plugin, or the SKILL.md of its plugin skill, off the GPUI

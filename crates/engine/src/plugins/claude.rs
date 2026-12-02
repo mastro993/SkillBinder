@@ -1,6 +1,7 @@
 //! Claude Code's row: its user-scope installs from `installed_plugins.json` (version 2), each
 //! marketplace's repository from `known_marketplaces.json`, where each plugin lives from its
-//! marketplace's `marketplace.json`, and Off from `enabledPlugins` in `settings.json`. The formats
+//! marketplace's `marketplace.json`, and Off from `enabledPlugins` in `settings.json`; Update and
+//! Uninstall run `claude plugin` on the record's key. The formats
 //! are undocumented; the tests pin the shapes seen on a real install (Claude Code 2.1).
 
 mod marketplace;
@@ -52,6 +53,17 @@ fn plugins_dir(places: &Places) -> PathBuf {
     }
 }
 
+/// `claude plugin update|uninstall <key> --scope user`, as Claude Code 2.1's `--help` gives them.
+pub(super) fn arguments(action: PluginAction, key: &str) -> Vec<String> {
+    let verb = match action {
+        PluginAction::Update => "update",
+        PluginAction::Uninstall => "uninstall",
+    };
+    ["plugin", verb, key, "--scope", "user"]
+        .map(str::to_owned)
+        .into()
+}
+
 pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Vec<Installed>> {
     let plugins = plugins_dir(places);
     let Some(records) = json::read::<Records>(&plugins.join("installed_plugins.json"))? else {
@@ -80,6 +92,7 @@ pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Vec<Installed>> {
             };
             installed.push(Installed {
                 name: name.to_owned(),
+                key: key.clone(),
                 source,
                 install: PluginInstall {
                     agent: PluginAgent::ClaudeCode,
