@@ -1,15 +1,18 @@
 //! Qwen Code's row, which calls a plugin an extension, confirmed against Qwen Code 0.29.2's
-//! shipped commands and the records its installer writes. Its folder is `QWEN_HOME`, else
-//! `~/.qwen`. Each extension is a folder of `extensions/`, holding `qwen-extension.json` (name,
-//! version, description) and `.qwen-extension-install.json`: where it came from (`source`,
-//! `type`) and, for one converted from a Claude plugin, its marketplace's whole `marketplace.json`
-//! (`marketplaceConfig`) with the plugin's name. A converted plugin keeps its
-//! `.claude-plugin/plugin.json` and `skills/`. `extensions/extension-enablement.json` holds each
-//! extension's activation rules, the last rule matching the home folder winning, and
-//! `extensions/marketplaces.json` the marketplaces added. `qwen extensions install
-//! <repository>:<p> --consent` reads the marketplace from its repository, so none is added first,
-//! `--consent` skipping the prompt P11's dialog replaces; `update` and `uninstall` take the
-//! extension's name. The formats are undocumented; the tests pin the shapes seen.
+//! `--help` and real installs in a throwaway home: `extensions install
+//! anthropics/claude-plugins-official:frontend-design --consent`, `disable`, `update`, `uninstall`,
+//! and `sources add`. Its folder is `QWEN_HOME`, else `~/.qwen`. Each extension is a folder of
+//! `extensions/`, holding `qwen-extension.json` (name, version, description) and
+//! `.qwen-extension-install.json`: where it came from (`source`, `type`; a repository given as
+//! `owner/repo` is recorded as its GitHub URL) and, for one converted from a Claude plugin, its
+//! marketplace's whole `marketplace.json` (`marketplaceConfig`) with the plugin's name. A converted
+//! plugin keeps its `.claude-plugin/plugin.json` and `skills/`.
+//! `extensions/extension-enablement.json` holds each extension's activation rules, the last rule
+//! matching the home folder winning, and `extensions/marketplaces.json` the marketplaces added.
+//! `qwen extensions install <repository>:<p> --consent` reads the marketplace from its repository,
+//! so none is added first, `--consent` skipping the prompt P11's dialog replaces; `update` and
+//! `uninstall` take the extension's name. `update` exits 0 even when it fails, so the command reads
+//! the version back. The formats are undocumented; the tests pin the shapes seen.
 
 use super::{Installed, Records, json, listing};
 use crate::{logging::Logger, places::Places, storage};
