@@ -136,6 +136,8 @@ mod tests {
             }],
             installs: Vec::new(),
             no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
         });
         assert_eq!(fallback(&snapshot, page.clone()), page);
         assert_eq!(fallback(&snapshot, skill("tdd")), skill("tdd"));

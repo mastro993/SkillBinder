@@ -1,0 +1,194 @@
+//! Where an agent installs a plugin from (design T6, P9), from what its installer takes: a
+//! marketplace's `name@marketplace`, a repository's root, or an npm package. A plugin's formats
+//! are read from its installs' folders. An installer that takes only a repository's root can't
+//! use a plugin that lives in a folder of one, or whose location no agent records; one that takes
+//! Claude Code plugins can't use a plugin from no marketplace without a Claude manifest. A local
+//! plugin has no source to install from (A2), and an agent whose records couldn't be read is
+//! never offered Install, since what it knows is unknown.
+
+use super::{Files, Marketplaces, merge::address};
+use skillbinder_proto::*;
+use std::{collections::BTreeMap, path::Path};
+
+/// What an agent's installer takes.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Takes {
+    /// Claude Code plugins, as `name@marketplace`, adding the marketplace first.
+    Marketplace,
+    /// Pi packages: an npm package, or a repository's root holding `skills/` or a `package.json`
+    /// `pi` key, as `npm:<package>` or `git:<host>/<path>`.
+    PiPackage,
+    /// Gemini extensions: a repository's root holding `gemini-extension.json`, as its URL.
+    GeminiExtension,
+}
+
+/// The formats a plugin's folders hold, each one some installer takes.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Formats {
+    /// `.claude-plugin/plugin.json`.
+    claude: bool,
+    /// `gemini-extension.json` at the root.
+    gemini: bool,
+    /// A root `skills/` folder or a `package.json` `pi` key.
+    pi: bool,
+}
+
+impl Formats {
+    /// What the plugin installed at `root` holds.
+    pub(super) fn of(root: &Path) -> Self {
+        let pi_key = super::json::read::<serde_json::Value>(&root.join("package.json"))
+            .ok()
+            .flatten()
+            .is_some_and(|package| package.get("pi").is_some());
+        Self {
+            claude: root.join(".claude-plugin/plugin.json").is_file(),
+            gemini: root.join("gemini-extension.json").is_file(),
+            pi: pi_key || root.join("skills").is_dir(),
+        }
+    }
+
+    /// Either's formats.
+    pub(super) fn union(self, other: Self) -> Self {
+        Self {
+            claude: self.claude || other.claude,
+            gemini: self.gemini || other.gemini,
+            pi: self.pi || other.pi,
+        }
+    }
+}
+
+/// Where an install comes from.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum Source {
+    /// A marketplace, added first when the agent lacks it.
+    Marketplace {
+        name: String,
+        step: Option<MarketplaceStep>,
+    },
+    /// A repository's root, as `host/owner/repo`.
+    Repository(String),
+    /// An npm package.
+    Npm(String),
+}
+
+impl Source {
+    /// How an install's consent names it: the marketplace, the repository, or the package.
+    pub(super) fn label(&self) -> &str {
+        match self {
+            Self::Marketplace { name, .. } => name,
+            Self::Repository(address) => address,
+            Self::Npm(package) => package,
+        }
+    }
+
+    /// Plugin `name` from here, as the installer taking `takes` writes it.
+    pub(super) fn key(&self, name: &str, takes: Takes) -> String {
+        match (self, takes) {
+            (Self::Marketplace { name: market, .. }, _) => format!("{name}@{market}"),
+            (Self::Repository(address), Takes::GeminiExtension) => format!("https://{address}"),
+            (Self::Repository(address), _) => format!("git:{address}"),
+            (Self::Npm(package), _) => format!("npm:{package}"),
+        }
+    }
+}
+
+/// What `agent` can do with a plugin it lacks.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum InstallFrom {
+    Source(Source),
+    /// Its installer doesn't take the plugin (P9).
+    CantUse,
+}
+
+/// Where `agent` installs the plugin whose files are `files` from, given what each agent read
+/// knows of marketplaces; no source (A2) or an unread agent is an error.
+pub(super) fn install_from(
+    files: &Files,
+    agent: PluginAgent,
+    marketplaces: &BTreeMap<PluginAgent, Marketplaces>,
+) -> AppResult<InstallFrom> {
+    let known = marketplaces.get(&agent).ok_or_else(|| {
+        AppError::new(
+            ErrorCategory::Validation,
+            format!("Couldn't read {}'s plugins.", agent.name()),
+            "Check the agent's plugins with its own command. See logs for details.",
+        )
+    })?;
+    let local = files.markets.is_empty() && files.location.is_none() && files.npm.is_none();
+    if local {
+        return Err(no_source());
+    }
+    match super::row(agent).takes {
+        Takes::Marketplace if !files.markets.is_empty() => {
+            marketplace(files, known, marketplaces).map(InstallFrom::Source)
+        }
+        Takes::Marketplace if files.formats.claude => Err(no_source()),
+        Takes::Marketplace => Ok(InstallFrom::CantUse),
+        Takes::PiPackage => Ok(match &files.npm {
+            Some(package) => InstallFrom::Source(Source::Npm(package.clone())),
+            None => root(files, files.formats.pi),
+        }),
+        Takes::GeminiExtension => Ok(root(files, files.formats.gemini)),
+    }
+}
+
+/// The plugin's repository, when it lives at the root of one with `format`.
+fn root(files: &Files, format: bool) -> InstallFrom {
+    match &files.location {
+        Some(location) if location.path.is_none() && format => {
+            InstallFrom::Source(Source::Repository(address(&location.repository)))
+        }
+        _ => InstallFrom::CantUse,
+    }
+}
+
+/// The marketplace an agent installs from, of those the plugin's installs came from: one it knows,
+/// else one whose repository an agent records, which it adds first.
+fn marketplace(
+    files: &Files,
+    known: &Marketplaces,
+    marketplaces: &BTreeMap<PluginAgent, Marketplaces>,
+) -> AppResult<Source> {
+    let markets = &files.markets;
+    if let Some((name, _)) = markets.iter().find(|(name, _)| known.contains_key(name)) {
+        return Ok(Source::Marketplace {
+            name: name.clone(),
+            step: None,
+        });
+    }
+    markets
+        .iter()
+        .find_map(|(name, repository)| {
+            let repository = repository.clone().or_else(|| {
+                marketplaces
+                    .values()
+                    .find_map(|known| known.get(name).cloned().flatten())
+            })?;
+            let step = MarketplaceStep {
+                name: name.clone(),
+                repository,
+            };
+            Some(Source::Marketplace {
+                name: name.clone(),
+                step: Some(step),
+            })
+        })
+        .ok_or_else(no_source)
+}
+
+fn no_source() -> AppError {
+    AppError::new(
+        ErrorCategory::Validation,
+        "No source to install from.",
+        "Install it with the agent's own command.",
+    )
+}
+
+/// The refusal of an install `agent` can't use (P9).
+pub(super) fn cant_use(agent: PluginAgent) -> AppError {
+    AppError::new(
+        ErrorCategory::Validation,
+        format!("{} can't use this plugin.", agent.name()),
+        "Install it in an agent that takes its format.",
+    )
+}

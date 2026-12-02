@@ -17,7 +17,7 @@ Library becomes the one place for every skill their agents load: it lists plugin
 In:
 
 - Plugin skills listed in Library and on agent pages, read-only (ADR 0041); Library's Plugins tab, a plugin page, and a read-only plugin skill page.
-- Reading user-scope plugins, and installing, updating, and uninstalling them through the agent's own installer, for the 24 agents with an installer SkillBinder can run ([Agents](plugins/plugin-agents.md#first-version-agents-with-an-installer-skillbinder-can-run-p2)), added a few per slice; adding a plugin's marketplace first after a confirmation.
+- Reading user-scope plugins, and installing, updating, and uninstalling them through the agent's own installer, for the 23 agents with an installer SkillBinder can run ([Agents](plugins/plugin-agents.md#first-version-agents-with-an-installer-skillbinder-can-run-p2)), added a few per slice; adding a plugin's marketplace first after a confirmation.
 - The "Also in <plugin>" mark on a library skill whose slug a plugin skill shares.
 - The command line tool and MCP server's plugin commands.
 
@@ -74,7 +74,7 @@ Decisions of 2026-11-27 ([decisions.md](../design/plugins/decisions.md#plugins-i
    - **Not installed · Gemini CLI can't use this plugin**, with no button, when the agent's installer doesn't take the plugin's format (P9). Which formats each agent takes is in [Agents](plugins/plugin-agents.md).
    - An agent whose installer lacks update or uninstall shows only the buttons it has (A8).
 3. Install opens P11's dialog; its Install runs, from the marketplace or straight from the plugin's own repository or npm package, whichever that agent takes (`pi install git:github.com/mastro993/fstack`), adding the marketplace first when the agent lacks it (P6). While a command runs, that row's button shows a spinner and the row's other buttons are disabled; other agents' rows stay usable. Success re-reads the plugins and the row shows its new state; failure shows the agent's last error line under the row in danger text, with the full output in the log (A3). A row's error clears on its next command or when the page is left.
-4. Uninstall confirms "Uninstall fstack from Claude Code?" with Uninstall as a danger button (A1). Update runs without confirmation; a row whose agent can update only a whole marketplace has no Update (A8).
+4. Uninstall confirms "Uninstall fstack from Claude Code?" with Uninstall as a danger button (A1). Update runs without confirmation; a row whose agent can update only a whole marketplace, or whose update asks the agent's own consent again, has no Update (A8).
 5. **Skills** lists the plugin's skills by name with their one-line description; a row opens the plugin skill page. A plugin with no skills shows "No skills" (its README says what else it holds).
 6. **README** renders the plugin's `README.md` like a skill's SKILL.md: local links and remote images are not followed. With none, the section is left out.
 7. A plugin uninstalled from its last agent stays on screen until the user leaves the page, then drops out of the list (A9).
@@ -143,7 +143,7 @@ See [Acceptance and slices](plugins/acceptance.md).
 
 ## Slices
 
-See [Acceptance and slices](plugins/acceptance.md#slices). In order: S0 docs, S1 Claude Code plugins listed, S2 Library mark, S3 Claude Code uninstall and update, S4 GitHub Copilot and Codex (the first installs into another agent), S5 Droid, Grok, CodeBuddy, Qwen Code, S6 Deep Agents, OpenClaw, Qoder, Kode, Augment, S7 Pi, Gemini CLI, Antigravity CLI, S8 Cortex, Devin, Hermes, Goose, Kiro CLI, Reasonix, Autohand, AstrBot, S9 command line and MCP server.
+See [Acceptance and slices](plugins/acceptance.md#slices). In order: S0 docs, S1 Claude Code plugins listed, S2 Library mark, S3 Claude Code uninstall and update, S4 GitHub Copilot and Codex (the first installs into another agent), S5 Droid, Grok, CodeBuddy, Qwen Code, S6 Deep Agents, OpenClaw, Qoder, Kode, Augment, S7 Pi, Gemini CLI (Antigravity CLI moved to Later), S8 Cortex, Devin, Hermes, Goose, Kiro CLI, Reasonix, Autohand, AstrBot, S9 command line and MCP server.
 
 ## Open questions
 

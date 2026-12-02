@@ -3,7 +3,7 @@
 //! install without one joins the plugin of its name and marketplace that has one. A local plugin
 //! is also keyed by its agent, so two agents' local plugins of one name stay apart.
 
-use super::{Files, Found, Installed, manifest};
+use super::{Files, Found, Installed, install_from::Formats, manifest};
 use skillbinder_proto::*;
 use std::collections::BTreeMap;
 
@@ -45,6 +45,12 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
             skills: Vec::new(),
             installs: installs.iter().map(|i| i.install.clone()).collect(),
             no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: installs
+                .iter()
+                .filter(|i| pinned(i))
+                .map(|i| i.install.agent)
+                .collect(),
         };
         // The newest install's folder says what the plugin holds.
         let newest = plugin.version().map(str::to_owned);
@@ -73,6 +79,15 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
                     _ => None,
                 })
                 .collect(),
+            location: installs.iter().find_map(|i| location(i).cloned()),
+            npm: installs.iter().find_map(|i| match &i.source {
+                PluginSource::Npm(package) => Some(package.clone()),
+                _ => None,
+            }),
+            formats: installs
+                .iter()
+                .map(|i| Formats::of(&i.root))
+                .fold(Formats::default(), Formats::union),
             hooks: contents.hooks,
             mcp_servers: contents.mcp_servers,
         };
@@ -87,6 +102,20 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
         .plugins
         .sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
     found
+}
+
+/// Pi's install pins its version: a Git ref, or an npm spec with a version, which `pi update`
+/// never moves (A10). No other agent's update is confirmed to leave a ref, so theirs keep Update.
+fn pinned(install: &Installed) -> bool {
+    if install.install.agent != PluginAgent::Pi {
+        return false;
+    }
+    let versioned = |spec: &str| super::pi::npm_name(spec) != spec;
+    match &install.source {
+        PluginSource::Git(location) => location.git_ref.is_some(),
+        PluginSource::Npm(_) => install.key.strip_prefix("npm:").is_some_and(versioned),
+        PluginSource::Marketplace { .. } | PluginSource::Local => false,
+    }
 }
 
 /// Where the install's plugin itself lives, when its agent records it.
@@ -126,10 +155,19 @@ fn identity(install: &Installed) -> PluginId {
 /// A location's repository and folder spelled one way, whether written `owner/repo`, as an
 /// HTTPS URL, or as an SSH address.
 pub(super) fn location_key(location: &PluginLocation) -> String {
-    let repository = location.repository.to_lowercase();
+    let repository = address(&location.repository).to_lowercase();
+    match &location.path {
+        Some(path) => format!("{repository}/{path}"),
+        None => repository,
+    }
+}
+
+/// `repository` as `host/owner/repo`, its case kept, however it is written: GitHub's
+/// `owner/repo`, a URL, or an SSH address, each with or without `.git`.
+pub(super) fn address(repository: &str) -> String {
     let repository = repository
         .split_once("://")
-        .map_or(repository.as_str(), |(_, rest)| rest);
+        .map_or(repository, |(_, rest)| rest);
     let repository = match repository.strip_prefix("git@") {
         Some(rest) => rest.replacen(':', "/", 1),
         // GitHub's `owner/repo` names no host.
@@ -143,11 +181,10 @@ pub(super) fn location_key(location: &PluginLocation) -> String {
         }
         None => repository.to_owned(),
     };
-    let repository = repository.trim_end_matches('/').trim_end_matches(".git");
-    match &location.path {
-        Some(path) => format!("{repository}/{path}"),
-        None => repository.to_owned(),
-    }
+    repository
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .to_owned()
 }
 
 #[cfg(test)]

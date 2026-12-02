@@ -1,5 +1,6 @@
 //! Library's Plugins tab: each plugin once, sorted by name, with its source, description, skill
-//! count, and the logos of the agents that have it; searched by name. An agent whose records
+//! count, and the logos of the agents that have it, each agent's own word for a plugin in their
+//! tooltip (P5); searched by name. An agent whose records
 //! can't be read adds a line above the list, and never reads as "No plugins"; a search that
 //! keeps none reads "No plugins match"; placeholder rows stand in while the first read runs.
 
@@ -140,6 +141,7 @@ impl NativeView {
             .gap(px(space::MD))
             .text_color(cx.theme().muted_foreground)
             .cursor_pointer()
+            .tooltip(tooltip(installed_in(plugin)))
             .child(Text::new(skills_label(plugin.skills.len())).level(text::BODY_SM))
             .child(AvatarStack::new(install_logos(plugin)).ring(cx.theme().background))
             .child(icon("chevron-right").with_size(IconSize::Sm))
@@ -157,6 +159,25 @@ impl NativeView {
                 view.navigate(row_open.clone(), window, cx);
             }))
     }
+}
+
+/// "Installed in Claude Code as a plugin", a line per agent that has `plugin`, each in the
+/// agent's own word (P5).
+fn installed_in(plugin: &Plugin) -> String {
+    plugin
+        .installs
+        .iter()
+        .map(|install| {
+            let (agent, word) = (install.agent, install.agent.word());
+            let article = if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+                "an"
+            } else {
+                "a"
+            };
+            format!("Installed in {} as {article} {word}", agent.name())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A row standing in for a plugin while the first read runs.
@@ -185,9 +206,9 @@ pub(in super::super) fn read_error(agent: PluginAgent, error: &AppError) -> AnyE
 
 #[cfg(test)]
 mod tests {
-    use super::{Nothing, matching, nothing_shown};
+    use super::{Nothing, installed_in, matching, nothing_shown};
     use skillbinder_proto::{
-        AppError, Plugin, PluginAgent, PluginId, PluginSource, PluginsSnapshot,
+        AppError, Plugin, PluginAgent, PluginId, PluginInstall, PluginSource, PluginsSnapshot,
     };
 
     #[test]
@@ -200,6 +221,8 @@ mod tests {
             skills: Vec::new(),
             installs: Vec::new(),
             no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
         };
         let snapshot = PluginsSnapshot {
             plugins: vec![plugin("caveman"), plugin("fstack")],
@@ -236,7 +259,38 @@ mod tests {
             skills: Vec::new(),
             installs: Vec::new(),
             no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
         });
         assert_eq!(nothing_shown(&snapshot), Nothing::NoMatch);
+    }
+
+    #[test]
+    fn the_agents_tooltip_names_each_agents_own_word() {
+        let install = |agent| PluginInstall {
+            agent,
+            version: None,
+            off: false,
+        };
+        let plugin = Plugin {
+            id: PluginId("fstack".to_owned()),
+            name: "fstack".to_owned(),
+            description: String::new(),
+            source: PluginSource::Local,
+            skills: Vec::new(),
+            installs: vec![
+                install(PluginAgent::ClaudeCode),
+                install(PluginAgent::Pi),
+                install(PluginAgent::GeminiCli),
+            ],
+            no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
+        };
+        assert_eq!(
+            installed_in(&plugin),
+            "Installed in Claude Code as a plugin\nInstalled in Pi as a package\n\
+             Installed in Gemini CLI as an extension"
+        );
     }
 }

@@ -105,6 +105,39 @@ pub(super) fn read(root: &Path) -> Contents {
     }
 }
 
+/// What a plugin's own files say of it, for a row whose agent records only where it came from.
+#[derive(Debug, Default)]
+pub(super) struct About {
+    pub name: Option<String>,
+    pub version: Option<String>,
+    pub description: Option<String>,
+}
+
+/// Each of name, version, and description as the first of `files` under `root` to give it says;
+/// a file that can't be read says nothing, since the plugin is still installed.
+pub(super) fn about(root: &Path, files: &[&str]) -> About {
+    let mut about = About::default();
+    for file in files {
+        let Some(value) = bounded(&root.join(file))
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        else {
+            continue;
+        };
+        let text = |key: &str| {
+            value
+                .get(key)
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(str::to_owned)
+        };
+        about.name = about.name.or_else(|| text("name"));
+        about.version = about.version.or_else(|| text("version"));
+        about.description = about.description.or_else(|| text("description"));
+    }
+    about
+}
+
 /// What `declared` counts: a configuration inline, a file of one under `root`, or a list of
 /// either; when the manifest declares nothing, the `default` file's.
 fn counted(

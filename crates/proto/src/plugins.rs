@@ -14,11 +14,21 @@ pub enum PluginAgent {
     GitHubCopilot,
     /// Reads `~/.codex`.
     Codex,
+    /// Reads `~/.pi/agent`; calls a plugin a package.
+    Pi,
+    /// Reads `~/.gemini/extensions`; calls a plugin an extension.
+    GeminiCli,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 3] = [Self::ClaudeCode, Self::GitHubCopilot, Self::Codex];
+    pub const ALL: [Self; 5] = [
+        Self::ClaudeCode,
+        Self::GitHubCopilot,
+        Self::Codex,
+        Self::Pi,
+        Self::GeminiCli,
+    ];
 
     /// The agent's name as the user knows it.
     pub fn name(self) -> &'static str {
@@ -26,6 +36,8 @@ impl PluginAgent {
             Self::ClaudeCode => "Claude Code",
             Self::GitHubCopilot => "GitHub Copilot",
             Self::Codex => "Codex",
+            Self::Pi => "Pi",
+            Self::GeminiCli => "Gemini CLI",
         }
     }
 
@@ -35,15 +47,26 @@ impl PluginAgent {
             Self::ClaudeCode => "claude-code",
             Self::GitHubCopilot => "github-copilot",
             Self::Codex => "codex",
+            Self::Pi => "pi",
+            Self::GeminiCli => "gemini-cli",
         }
     }
 
     /// Its installer updates one plugin, so a behind install gets Update; Codex's only update
-    /// refreshes a whole marketplace (A8).
+    /// refreshes a whole marketplace, and Gemini CLI's asks its own consent again (A8).
     pub fn updates(self) -> bool {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot => true,
-            Self::Codex => false,
+            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi => true,
+            Self::Codex | Self::GeminiCli => false,
+        }
+    }
+
+    /// The agent's own word for a plugin, which a tooltip shows beside "plugin" (P5).
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::ClaudeCode | Self::GitHubCopilot | Self::Codex => "plugin",
+            Self::Pi => "package",
+            Self::GeminiCli => "extension",
         }
     }
 }
@@ -52,7 +75,8 @@ impl PluginAgent {
 /// can differ from its marketplace's repository.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PluginLocation {
-    /// The repository as the record gives it: `owner/repo` on GitHub, or a Git URL.
+    /// The repository as the record gives it: `owner/repo` on GitHub, `host/path` as Pi writes
+    /// it, or a Git URL.
     pub repository: String,
     /// The plugin's folder in the repository, `/`-separated; `None` at its root.
     pub path: Option<String>,
@@ -67,8 +91,9 @@ impl PluginLocation {
     }
 }
 
-/// `repository`'s web address: a GitHub `owner/repo` on github.com, an SSH address such as
-/// `git@github.com:owner/repo.git` on its host over HTTPS, a URL as it is; each without `.git`.
+/// `repository`'s web address: a GitHub `owner/repo` on github.com, `host/path` and an SSH
+/// address such as `git@github.com:owner/repo.git` on their host over HTTPS, a URL as it is; each
+/// without `.git`.
 pub fn repository_url(repository: &str) -> String {
     let address = if repository.contains("://") {
         repository.to_owned()
@@ -77,6 +102,12 @@ pub fn repository_url(repository: &str) -> String {
         .and_then(|rest| rest.split_once(':'))
     {
         format!("https://{host}/{path}")
+    } else if repository
+        .split('/')
+        .next()
+        .is_some_and(|host| host.contains('.'))
+    {
+        format!("https://{repository}")
     } else {
         format!("https://github.com/{repository}")
     };
@@ -186,6 +217,13 @@ pub struct Plugin {
     /// Your plugin agents without it that have no source to install it from (A2): it is local,
     /// or it comes from a marketplace they lack whose repository no agent records.
     pub no_source: Vec<PluginAgent>,
+    /// Your plugin agents without it whose installers can't use it (P9): they don't take any of
+    /// its formats, or take only a repository's root while it lives in a folder of one, or where
+    /// no agent records.
+    pub cant_use: Vec<PluginAgent>,
+    /// The agents whose install pins its version, so far only Pi's `npm:<package>@<version>` or
+    /// Git ref: their installer's update never moves it, so they never get Update (A10).
+    pub pinned: Vec<PluginAgent>,
 }
 
 impl Plugin {
@@ -203,7 +241,7 @@ impl Plugin {
     /// where its installer updates one plugin (A8). Versions that aren't releases, such as
     /// commit ids, never compare.
     pub fn behind(&self, agent: PluginAgent) -> bool {
-        if !agent.updates() {
+        if !agent.updates() || self.pinned.contains(&agent) {
             return false;
         }
         let Some(own) = self
@@ -358,6 +396,8 @@ mod tests {
                 })
                 .collect(),
             no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
         }
     }
 
@@ -387,6 +427,10 @@ mod tests {
         // A commit id never compares (A10).
         assert!(!behind(&["d9e78ca5fbf5", "1.0.0"]));
         assert!(!behind(&["1.0.0", "e1f2a3b4c5d6"]));
+        // A pinned install's update never moves it.
+        let mut pinned = plugin(&["0.8.0", "0.9.0"]);
+        pinned.pinned.push(PluginAgent::ClaudeCode);
+        assert!(!pinned.behind(PluginAgent::ClaudeCode));
     }
 
     #[test]
@@ -414,6 +458,10 @@ mod tests {
         assert_eq!(
             repository_url("git@github.com:expo/skills.git"),
             "https://github.com/expo/skills"
+        );
+        assert_eq!(
+            repository_url("gitlab.com/northwind/review-extension"),
+            "https://gitlab.com/northwind/review-extension"
         );
     }
 }

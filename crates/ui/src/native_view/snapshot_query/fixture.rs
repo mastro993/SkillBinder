@@ -385,6 +385,8 @@ impl Fixture {
                 off,
             }],
             no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
         });
         plugins.plugins.sort_by(|a, b| a.name.cmp(&b.name));
         self

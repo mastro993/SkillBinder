@@ -6,7 +6,7 @@ use super::super::controls::agent_logo;
 use super::super::route::Route;
 use super::super::skill_page::untrusted_markdown;
 use super::super::{DialogState, NativeView};
-use super::{chosen_plugin_agents, fact, install_status, plugin_tile};
+use super::{agent_status, chosen_plugin_agents, fact, plugin_tile};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, text::MarkdownExtensions, v_flex};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
@@ -57,14 +57,18 @@ impl NativeView {
                     .title(Text::labeled(format!("{id}-name"), agent.name()))
                     .subtitle(Text::labeled(
                         format!("{id}-status"),
-                        install_status(plugin.install(agent)),
+                        agent_status(plugin, agent),
                     ))
                     .children(error);
-                // A page kept after the plugin's last Uninstall offers nothing to install (A9).
+                // A page kept after the plugin's last Uninstall offers nothing to install (A9),
+                // and an agent that can't use the plugin has no Install (P9).
                 let listed = self.snapshot.plugins.plugin(&plugin.id).is_some();
+                let usable = !plugin.cant_use.contains(&agent);
                 match plugin.install(agent) {
                     Some(_) => row.trailing(self.agent_buttons(plugin, agent, cx)),
-                    None if listed => row.trailing(self.install_button(plugin, agent, cx)),
+                    None if listed && usable => {
+                        row.trailing(self.install_button(plugin, agent, cx))
+                    }
                     None => row,
                 }
             });

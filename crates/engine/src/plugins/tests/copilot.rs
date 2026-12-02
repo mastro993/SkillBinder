@@ -114,6 +114,27 @@ fn a_plugin_from_its_marketplaces_repository_has_no_location_and_off_comes_from_
 }
 
 #[test]
+fn a_copilot_install_from_a_repository_ref_is_not_pinned() {
+    // Only Pi's update is confirmed to leave a ref in place (A10), so Copilot's keeps Update.
+    let world = World::new();
+    world.copilot(false);
+    let config = world.home().join(".copilot/config.json");
+    let records = fs::read_to_string(&config).unwrap().replace(
+        "\"repo\":\"mattpocock/skills\"",
+        "\"ref\":\"v1.3.2\",\"repo\":\"mattpocock/skills\"",
+    );
+    write(&config, records);
+    let found = world.read(&["github-copilot"]);
+    let matt = plugin(&found, "mattpocock-skills");
+    assert!(
+        matches!(&matt.source, PluginSource::Git(location) if location.git_ref.as_deref() == Some("v1.3.2")),
+        "{:?}",
+        matt.source
+    );
+    assert!(matt.pinned.is_empty());
+}
+
+#[test]
 fn copilot_home_moves_its_records() {
     let mut world = World::new();
     world.copilot(true);
