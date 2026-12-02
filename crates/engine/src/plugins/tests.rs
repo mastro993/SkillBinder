@@ -3,9 +3,12 @@
 mod codex;
 mod commands;
 mod copilot;
+mod deepagents;
 mod gemini;
 mod install;
+mod kode;
 mod pi;
+mod qoder;
 
 use super::*;
 use crate::logging::{LogConfig, Logger};
@@ -20,7 +23,14 @@ struct World {
 }
 
 /// Every plugin agent.
-const ALL: [&str; 3] = ["claude-code", "github-copilot", "codex"];
+const ALL: [&str; 6] = [
+    "claude-code",
+    "github-copilot",
+    "codex",
+    "deepagents",
+    "qoder",
+    "kode",
+];
 
 const FSTACK_SKILLS: [&str; 10] = [
     "code-review",
@@ -474,6 +484,9 @@ fn reading_and_previews_leave_the_agents_folders_byte_identical() {
     let world = World::new();
     world.copilot(true);
     world.codex();
+    world.deepagents();
+    world.qoder(&world.home().join(".qoder"));
+    world.kode(&world.home().join(".kode"));
     let before = tree(&world.home());
     let plugins = Plugins::default();
     world.refresh(&plugins, &ALL);

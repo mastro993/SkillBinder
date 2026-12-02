@@ -4,14 +4,17 @@
 //! Update, and Uninstall run `claude plugin` on the record's key. The formats are undocumented;
 //! the tests pin the shapes seen on a real install (Claude Code 2.1).
 
-mod marketplace;
+pub(super) mod marketplace;
 
 use super::{Installed, Records, json};
 use crate::{logging::Logger, places::Places};
 use serde::Deserialize;
 use serde_json::Value;
 use skillbinder_proto::*;
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 #[derive(Deserialize)]
 struct InstalledPlugins {
@@ -69,10 +72,24 @@ pub(super) fn arguments(action: PluginAction, key: &str) -> Option<Vec<String>> 
 }
 
 pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Records> {
+    let config = config_dir(places);
     let plugins = plugins_dir(places);
-    let mut marketplaces = marketplace::Marketplaces::read(&plugins, log)?;
-    let Some(records) = json::read::<InstalledPlugins>(&plugins.join("installed_plugins.json"))?
-    else {
+    let records = plugins.join("installed_plugins.json");
+    read_records(&records, &config, &plugins, PluginAgent::ClaudeCode, log)
+}
+
+/// Reads records in Claude Code's format, which Qoder also writes: installs from `path`
+/// (version 2), Off from `enabledPlugins` in `config`'s `settings.json`, and marketplaces from
+/// `plugins`' `known_marketplaces.json`.
+pub(super) fn read_records(
+    path: &Path,
+    config: &Path,
+    plugins: &Path,
+    agent: PluginAgent,
+    log: &Logger,
+) -> AppResult<Records> {
+    let mut marketplaces = marketplace::Marketplaces::read(plugins, agent, log)?;
+    let Some(records) = json::read::<InstalledPlugins>(path)? else {
         return Ok(Records {
             installed: Vec::new(),
             marketplaces: marketplaces.known(),
@@ -80,11 +97,12 @@ pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Records> {
     };
     if records.version != 2 {
         return Err(json::unreadable().because(format_args!(
-            "installed_plugins.json is version {}, not 2",
+            "{} is version {}, not 2",
+            path.display(),
             records.version
         )));
     }
-    let settings: Option<Settings> = json::read(&config_dir(places).join("settings.json"))?;
+    let settings: Option<Settings> = json::read(&config.join("settings.json"))?;
     let enabled = settings.map(|s| s.enabled_plugins).unwrap_or_default();
     let mut installed = Vec::new();
     for (key, records) in records.plugins {
@@ -103,7 +121,7 @@ pub(super) fn read(places: &Places, log: &Logger) -> AppResult<Records> {
                 key: key.clone(),
                 source,
                 install: PluginInstall {
-                    agent: PluginAgent::ClaudeCode,
+                    agent,
                     version: record.version,
                     off: enabled.get(&key) == Some(&Value::Bool(false)),
                 },

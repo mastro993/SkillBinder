@@ -8,14 +8,17 @@ mod claude;
 mod codex;
 mod commands;
 mod copilot;
+mod deepagents;
 mod gemini;
 mod install;
 mod install_from;
 mod json;
+mod kode;
 mod listing;
 mod manifest;
 mod merge;
 mod pi;
+mod qoder;
 #[cfg(test)]
 mod tests;
 
@@ -77,7 +80,7 @@ struct Row {
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 5] = [
+const TABLE: [Row; 8] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
@@ -113,6 +116,27 @@ const TABLE: [Row; 5] = [
         program: "gemini",
         arguments: gemini::arguments,
     },
+    Row {
+        agent: PluginAgent::DeepAgents,
+        read: deepagents::read,
+        takes: Takes::Marketplace,
+        program: "dcode",
+        arguments: deepagents::arguments,
+    },
+    Row {
+        agent: PluginAgent::Qoder,
+        read: qoder::read,
+        takes: Takes::Marketplace,
+        program: "qodercli",
+        arguments: qoder::arguments,
+    },
+    Row {
+        agent: PluginAgent::Kode,
+        read: kode::read,
+        takes: Takes::Marketplace,
+        program: "kode",
+        arguments: kode::arguments,
+    },
 ];
 
 fn row(agent: PluginAgent) -> &'static Row {
@@ -122,6 +146,9 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::Codex => &TABLE[2],
         PluginAgent::Pi => &TABLE[3],
         PluginAgent::GeminiCli => &TABLE[4],
+        PluginAgent::DeepAgents => &TABLE[5],
+        PluginAgent::Qoder => &TABLE[6],
+        PluginAgent::Kode => &TABLE[7],
     }
 }
 
