@@ -26,7 +26,7 @@ struct World {
 }
 
 /// Every plugin agent.
-const ALL: [&str; 8] = [
+const ALL: [&str; 9] = [
     "claude-code",
     "github-copilot",
     "codex",
@@ -35,6 +35,7 @@ const ALL: [&str; 8] = [
     "kode",
     "grok",
     "qwen-code",
+    "codebuddy",
 ];
 
 const FSTACK_SKILLS: [&str; 10] = [

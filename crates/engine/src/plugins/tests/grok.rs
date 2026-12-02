@@ -88,7 +88,8 @@ fn groks_installs_list_beside_claude_codes_with_their_own_locations() {
         pstack.source,
         PluginSource::Marketplace {
             name: "xAI Official".into(),
-            repository: Some("https://github.com/xai-org/plugin-marketplace.git".into()),
+            // Grok's own marketplace, which no other agent can add.
+            repository: None,
             plugin: Some(PluginLocation {
                 repository: "https://github.com/cursor/plugins.git".into(),
                 path: Some("pstack".into()),
@@ -105,6 +106,9 @@ fn groks_installs_list_beside_claude_codes_with_their_own_locations() {
         Some("https://github.com/anthropics/claude-plugins-official.git")
     );
     assert_eq!(known["Local Dev"], None);
+    assert_eq!(known["xAI Official"], None);
+    // So no other agent can install pstack (A2).
+    assert_eq!(pstack.no_source, [PluginAgent::ClaudeCode]);
 }
 
 #[test]

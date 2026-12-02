@@ -126,7 +126,10 @@ pub(super) fn read(places: &Places, _: &Logger) -> AppResult<Records> {
         .marketplace
         .sources
         .into_iter()
-        .map(|source| (source.name, source.git))
+        .map(|source| {
+            let repository = source.git.filter(|_| claude_format(&source.name));
+            (source.name, repository)
+        })
         .collect();
     let Some(registry) = json::read::<Registry>(&home.join("installed-plugins/registry.json"))?
     else {
@@ -147,13 +150,14 @@ pub(super) fn read(places: &Places, _: &Logger) -> AppResult<Records> {
             let source = match &repo.marketplace {
                 Some(market) => PluginSource::Marketplace {
                     name: market.source_display_name.clone(),
-                    repository: remote(&market.source_url_or_path),
+                    repository: remote(&market.source_url_or_path)
+                        .filter(|_| claude_format(&market.source_display_name)),
                     plugin: location(&repo.kind, market),
                 },
                 None => match &repo.kind {
                     Kind::Git { url, subdir } => PluginSource::Git(PluginLocation {
                         repository: url.clone(),
-                        path: subdir.clone().filter(|path| !path.is_empty()),
+                        path: folder(subdir.as_deref()),
                         git_ref: None,
                     }),
                     Kind::Other => PluginSource::Local,
@@ -188,6 +192,17 @@ fn remote(source: &str) -> Option<String> {
         .then(|| source.to_owned())
 }
 
+/// Whether a marketplace Grok names `name` is a Claude-format one other agents can add: Grok
+/// names those by their listing, which Claude Code requires in kebab case, while its own
+/// marketplaces, such as the built-in `xAI Official`, go by a display name and list their plugins
+/// in `.grok-plugin/marketplace.json`, which no other agent reads.
+fn claude_format(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | '.'))
+}
+
 /// Where a marketplace plugin lives: the repository Grok fetched it from, else its folder in the
 /// marketplace's own; a marketplace in a local folder gives none.
 fn location(kind: &Kind, market: &Marketplace) -> Option<PluginLocation> {
@@ -197,11 +212,14 @@ fn location(kind: &Kind, market: &Marketplace) -> Option<PluginLocation> {
     };
     Some(PluginLocation {
         repository,
-        path: path
-            .as_deref()
-            .map(|path| path.trim_matches('/').trim_start_matches("./"))
-            .filter(|path| !path.is_empty() && *path != ".")
-            .map(str::to_owned),
+        path: folder(path.as_deref()),
         git_ref: None,
     })
+}
+
+/// A folder of a repository as Grok writes it, `./x/` or `x`, as `x`; the root is `None`.
+fn folder(path: Option<&str>) -> Option<String> {
+    path.map(|path| path.trim_matches('/').trim_start_matches("./"))
+        .filter(|path| !path.is_empty() && *path != ".")
+        .map(str::to_owned)
 }

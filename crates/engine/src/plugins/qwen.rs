@@ -150,14 +150,17 @@ fn source(install: &Install) -> PluginSource {
         .and_then(|config| serde_json::from_value::<Market>(config.clone()).ok());
     match (market, &install.plugin_name) {
         (Some(market), Some(plugin)) => {
+            // A marketplace in a local folder has no repository.
+            let repository = (!matches!(install.kind.as_str(), "local" | "link"))
+                .then(|| install.source.clone());
             let location = market
                 .plugins
                 .iter()
                 .find(|entry| &entry.name == plugin)
-                .and_then(|entry| entry.location(Some(&install.source)));
+                .and_then(|entry| entry.location(repository.as_deref()));
             PluginSource::Marketplace {
                 name: market.name,
-                repository: Some(install.source.clone()),
+                repository,
                 plugin: location,
             }
         }

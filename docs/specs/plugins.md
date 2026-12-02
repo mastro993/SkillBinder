@@ -143,7 +143,7 @@ See [Acceptance and slices](plugins/acceptance.md).
 
 ## Slices
 
-See [Acceptance and slices](plugins/acceptance.md#slices). In order: S0 docs, S1 Claude Code plugins listed, S2 Library mark, S3 Claude Code uninstall and update, S4 GitHub Copilot and Codex (the first installs into another agent), S5 Droid, Grok, CodeBuddy, Qwen Code, S6 Deep Agents, Qoder, Kode (OpenClaw and Augment moved to Later), S7 Pi, Gemini CLI (Antigravity CLI moved to Later), S8 Cortex, Devin, Hermes, Goose, Kiro CLI, Reasonix, Autohand, AstrBot, S9 command line and MCP server.
+See [Acceptance and slices](plugins/acceptance.md#slices). In order: S0 docs, S1 Claude Code plugins listed, S2 Library mark, S3 Claude Code uninstall and update, S4 GitHub Copilot and Codex (the first installs into another agent), S5 Grok, CodeBuddy, Qwen Code (Droid moved to Later), S6 Deep Agents, Qoder, Kode (OpenClaw and Augment moved to Later), S7 Pi, Gemini CLI (Antigravity CLI moved to Later), S8 Cortex, Devin, Hermes, Goose, Kiro CLI, Reasonix, Autohand, AstrBot, S9 command line and MCP server.
 
 ## Open questions
 
