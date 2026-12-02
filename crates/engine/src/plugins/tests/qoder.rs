@@ -144,7 +144,7 @@ fn qoder_commands_run_qodercli_at_user_scope_and_write_nothing_else() {
         change("fstack", PluginAction::Uninstall, None),
         change("review-kit", PluginAction::Install, Some(plan)),
     ] {
-        plugins.change(&installers, &change).unwrap();
+        plugins.change(&installers, &change, &world.log()).unwrap();
     }
     assert_eq!(
         fs::read_to_string(&calls)

@@ -44,14 +44,15 @@ impl Installers {
         }
     }
 
-    /// Runs `tool` with `args`. A missing program is `{tool} not found.`; a failure is the
-    /// program's last line of error output, its whole output logged under the error's id.
+    /// Runs `tool` with `args`, returning its error output, where a program that exits 0 when
+    /// it fails says why. A missing program is `{tool} not found.`; a failure is the program's
+    /// last line of error output, its whole output logged under the error's id.
     pub(crate) fn run_tool(
         &self,
         tool: &str,
         args: &[impl AsRef<OsStr>],
         timeout: Duration,
-    ) -> AppResult<()> {
+    ) -> AppResult<String> {
         let program = self
             .find(tool)
             .ok_or_else(|| AppError::not_found(format!("{tool} not found.")))?;
@@ -86,14 +87,14 @@ impl Installers {
         })
     }
 
-    /// Runs `program` in the home, as that home's user; a failure is its error output, else its
-    /// output, else what stopped it.
+    /// Runs `program` in the home, as that home's user, returning its error output; a failure is
+    /// its error output, else its output, else what stopped it.
     pub(crate) fn run(
         &self,
         program: &Path,
         args: &[impl AsRef<OsStr>],
         timeout: Duration,
-    ) -> Result<(), String> {
+    ) -> Result<String, String> {
         let home = &self.places.home;
         let mut command = Command::new(program);
         command.args(args).current_dir(home).env("HOME", home);
@@ -122,11 +123,11 @@ impl Installers {
                 Stopped::Pipes | Stopped::Wait | Stopped::Unreadable => format!("{tool} failed."),
             }
         })?;
-        if output.status.success() {
-            return Ok(());
-        }
         let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
         let error = said(&output.stderr);
+        if output.status.success() {
+            return Ok(error);
+        }
         Err(if error.is_empty() {
             said(&output.stdout)
         } else {

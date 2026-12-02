@@ -181,15 +181,20 @@ fn grok_installs_by_marketplace_trusting_it_and_updates_and_uninstalls_by_name()
         confirmed: Some(plan),
         ..change("fstack", PluginAction::Install)
     };
-    plugins.change(&installers, &install).unwrap();
+    plugins.change(&installers, &install, &world.log()).unwrap();
     plugins
         .change(
             &installers,
             &change("frontend-design", PluginAction::Update),
+            &world.log(),
         )
         .unwrap();
     plugins
-        .change(&installers, &change("pstack", PluginAction::Uninstall))
+        .change(
+            &installers,
+            &change("pstack", PluginAction::Uninstall),
+            &world.log(),
+        )
         .unwrap();
     assert_eq!(
         fs::read_to_string(&calls)

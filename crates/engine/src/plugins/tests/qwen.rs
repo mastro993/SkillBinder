@@ -126,13 +126,25 @@ fn qwen_installs_from_the_marketplaces_repository_and_changes_extensions_by_name
     let world = World::new();
     world.qwen();
     let (plugins, installers, bin) = setup_for(&world, &["claude-code", "qwen-code"]);
+    let manifest = world
+        .home()
+        .join(".qwen/extensions/gemini-tools/qwen-extension.json");
+    let updated = json!({"name": "gemini-tools", "version": "0.4.0"}).to_string();
+    let next = world.root.path().join("next.json");
+    write(&next, &updated);
     let calls = world.root.path().join("calls");
     stub(
         &bin,
         "qwen",
-        &format!("echo \"$*\" >> '{}'\nexit 0", calls.display()),
+        &format!(
+            "echo \"$*\" >> '{}'\n[ \"$2\" = update ] && cp '{}' '{}'\nexit 0",
+            calls.display(),
+            next.display(),
+            manifest.display()
+        ),
     );
-    let before = tree(&world.home());
+    let mut expected = tree(&world.home());
+    expected.insert(manifest, updated.into_bytes());
     let current = plugins.current().unwrap();
     let id = |name: &str| plugin_named(&current, name).id.clone();
     let change = |name: &str, action| PluginChange {
@@ -154,16 +166,12 @@ fn qwen_installs_from_the_marketplaces_repository_and_changes_extensions_by_name
         confirmed: Some(plan),
         ..change("fstack", PluginAction::Install)
     };
-    plugins.change(&installers, &install).unwrap();
-    plugins
-        .change(&installers, &change("gemini-tools", PluginAction::Update))
-        .unwrap();
-    plugins
-        .change(
-            &installers,
-            &change("frontend-design", PluginAction::Uninstall),
-        )
-        .unwrap();
+    let log = world.log();
+    plugins.change(&installers, &install, &log).unwrap();
+    let update = change("gemini-tools", PluginAction::Update);
+    plugins.change(&installers, &update, &log).unwrap();
+    let uninstall = change("frontend-design", PluginAction::Uninstall);
+    plugins.change(&installers, &uninstall, &log).unwrap();
     assert_eq!(
         fs::read_to_string(&calls)
             .unwrap()
@@ -175,6 +183,33 @@ fn qwen_installs_from_the_marketplaces_repository_and_changes_extensions_by_name
             "extensions uninstall frontend-design",
         ]
     );
-    // Check 21: reading and running a fake installer that writes nothing change nothing.
-    assert_eq!(tree(&world.home()), before);
+    // Check 21: only what the installer wrote changed.
+    assert_eq!(tree(&world.home()), expected);
+}
+
+/// Qwen Code 0.29.2's `extensions update` exits 0 when it fails, saying the extension is up to
+/// date when it couldn't check its source, so an update counts once the version moved.
+#[cfg(unix)]
+#[test]
+fn a_qwen_update_that_leaves_the_version_fails() {
+    let world = World::new();
+    world.qwen();
+    let (plugins, installers, bin) = setup_for(&world, &["claude-code", "qwen-code"]);
+    stub(
+        &bin,
+        "qwen",
+        "echo 'Extension \"gemini-tools\" is already up to date.'\nexit 0",
+    );
+    let update = PluginChange {
+        plugin: plugin_named(&plugins.current().unwrap(), "gemini-tools")
+            .id
+            .clone(),
+        agent: PluginAgent::QwenCode,
+        action: PluginAction::Update,
+        confirmed: None,
+    };
+    let error = plugins
+        .change(&installers, &update, &world.log())
+        .unwrap_err();
+    assert_eq!(error.message, "Qwen Code didn't update gemini-tools.");
 }

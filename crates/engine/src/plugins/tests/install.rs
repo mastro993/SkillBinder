@@ -73,7 +73,7 @@ fn install_into_copilot_knowing_the_marketplace_runs_its_one_command() {
     assert_eq!(tree(&world.home()), before);
 
     let change = install(&plugins, "fstack", PluginAgent::GitHubCopilot);
-    plugins.change(&installers, &change).unwrap();
+    plugins.change(&installers, &change, &world.log()).unwrap();
     assert_eq!(lines(&calls), ["plugin install fstack@fedemas"]);
     // Check 21: only what the installer wrote changed.
     let mut expected = before;
@@ -112,7 +112,7 @@ fn install_into_codex_lacking_the_marketplace_adds_the_marketplaces_own_reposito
     let before = tree(&world.home());
 
     let change = install(&plugins, "mattpocock-skills", PluginAgent::Codex);
-    plugins.change(&installers, &change).unwrap();
+    plugins.change(&installers, &change, &world.log()).unwrap();
     let ran = lines(&calls);
     assert_eq!(
         ran,
@@ -139,7 +139,9 @@ fn a_failing_install_reports_its_last_error_line_and_runs_no_further_command() {
         ),
     );
     let change = install(&plugins, "mattpocock-skills", PluginAgent::Codex);
-    let error = plugins.change(&installers, &change).unwrap_err();
+    let error = plugins
+        .change(&installers, &change, &world.log())
+        .unwrap_err();
     // Check 12: the last line shows; the full output goes to the log with the error.
     assert_eq!(error.message, "Error: repository not found");
     assert!(error.cause.unwrap().contains("Cloning"));
@@ -155,7 +157,9 @@ fn a_missing_program_fails_the_install_as_connect_does() {
     world.copilot(false);
     let (plugins, installers, _) = setup_for(&world, &["claude-code", "github-copilot"]);
     let change = install(&plugins, "fstack", PluginAgent::GitHubCopilot);
-    let error = plugins.change(&installers, &change).unwrap_err();
+    let error = plugins
+        .change(&installers, &change, &world.log())
+        .unwrap_err();
     // Check 14.
     assert_eq!(error.message, "copilot not found.");
 }
@@ -351,7 +355,7 @@ fn copilot_and_codex_update_and_uninstall_run_their_own_commands_and_write_nothi
         ),
         change("fstack", PluginAgent::Codex, PluginAction::Uninstall),
     ] {
-        plugins.change(&installers, &change).unwrap();
+        plugins.change(&installers, &change, &world.log()).unwrap();
     }
     assert_eq!(
         lines(&calls),
@@ -364,7 +368,7 @@ fn copilot_and_codex_update_and_uninstall_run_their_own_commands_and_write_nothi
     // Check 21: the fakes wrote nothing, so nothing changed.
     assert_eq!(tree(&world.home()), before);
     let update = change("fstack", PluginAgent::Codex, PluginAction::Update);
-    assert!(plugins.change(&installers, &update).is_err());
+    assert!(plugins.change(&installers, &update, &world.log()).is_err());
 }
 
 #[cfg(unix)]
@@ -387,12 +391,18 @@ fn install_runs_only_the_plan_the_user_confirmed() {
                source = \"https://github.com/anthropics/claude-plugins-official.git\"\n",
     );
     world.refresh(&plugins, &["claude-code", "codex"]);
-    let error = plugins.change(&installers, &confirmed).unwrap_err();
+    let error = plugins
+        .change(&installers, &confirmed, &world.log())
+        .unwrap_err();
     assert_eq!(error.category, ErrorCategory::Stale);
     let unconfirmed = PluginChange {
         confirmed: None,
         ..confirmed
     };
-    assert!(plugins.change(&installers, &unconfirmed).is_err());
+    assert!(
+        plugins
+            .change(&installers, &unconfirmed, &world.log())
+            .is_err()
+    );
     assert!(lines(&calls).is_empty(), "nothing ran");
 }

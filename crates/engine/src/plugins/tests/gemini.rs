@@ -153,12 +153,12 @@ fn gemini_cli_installs_a_repositorys_root_extension_and_uninstalls_it_by_name() 
         change(&review.id, PluginAction::Uninstall, None),
     ];
     for change in changes {
-        plugins.change(&installers, &change).unwrap();
+        plugins.change(&installers, &change, &world.log()).unwrap();
     }
     // Gemini CLI's update asks its own consent again whenever the extension's files change, and
     // takes no `--consent`, so it can't run from SkillBinder (A8).
     let update = change(&review.id, PluginAction::Update, None);
-    assert!(plugins.change(&installers, &update).is_err());
+    assert!(plugins.change(&installers, &update, &world.log()).is_err());
     // Check 18: Gemini CLI's own commands; check 21: nothing else written.
     assert_eq!(
         fs::read_to_string(&calls).unwrap(),

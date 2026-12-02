@@ -185,7 +185,7 @@ fn install_into_pi_runs_pi_install_from_the_plugins_own_repository() {
         action: PluginAction::Install,
         confirmed: Some(plan),
     };
-    plugins.change(&installers, &change).unwrap();
+    plugins.change(&installers, &change, &world.log()).unwrap();
     assert_eq!(
         fs::read_to_string(&calls).unwrap(),
         "install git:github.com/mattpocock/skills\n"
@@ -240,7 +240,7 @@ fn update_and_remove_take_pis_source_as_written() {
             action,
             confirmed: None,
         };
-        plugins.change(&installers, &change).unwrap();
+        plugins.change(&installers, &change, &world.log()).unwrap();
     }
     // Check 18: Pi's own commands; check 21: nothing else written.
     assert_eq!(
