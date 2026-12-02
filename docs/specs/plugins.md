@@ -17,7 +17,7 @@ Library becomes the one place for every skill their agents load: it lists plugin
 In:
 
 - Plugin skills listed in Library and on agent pages, read-only (ADR 0041); Library's Plugins tab, a plugin page, and a read-only plugin skill page.
-- Reading user-scope plugins, and installing, updating, and uninstalling them through the agent's own installer, for the 23 agents with an installer SkillBinder can run ([Agents](plugins/plugin-agents.md#first-version-agents-with-an-installer-skillbinder-can-run-p2)), added a few per slice; adding a plugin's marketplace first after a confirmation.
+- Reading user-scope plugins, and installing, updating, and uninstalling them through the agent's own installer, for the 21 agents with an installer SkillBinder can run ([Agents](plugins/plugin-agents.md#first-version-agents-with-an-installer-skillbinder-can-run-p2)), added a few per slice; adding a plugin's marketplace first after a confirmation.
 - The "Also in <plugin>" mark on a library skill whose slug a plugin skill shares.
 - The command line tool and MCP server's plugin commands.
 
