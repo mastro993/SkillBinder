@@ -1,5 +1,6 @@
 //! Qwen Code's row, read from records shaped as Qwen Code 0.29.2 writes them.
 
+use super::super::install_from::{InstallFrom, Source};
 use super::commands::{setup_for, stub};
 use super::*;
 
@@ -207,6 +208,39 @@ fn qwen_installs_from_a_github_repository_written_as_owner_and_repo() {
             expected
         );
     }
+}
+
+#[test]
+fn qwen_skips_a_marketplace_off_github_for_one_on_it() {
+    let mirror = "https://git.example.com/acme/plugins.git";
+    let markets = [
+        ("mirror".to_owned(), Some(mirror.to_owned())),
+        ("fedemas".to_owned(), Some("mastro993/fstack".to_owned())),
+    ];
+    let qwen_knows = |known: &[(&str, Option<&str>)]| {
+        BTreeMap::from([(
+            PluginAgent::QwenCode,
+            known
+                .iter()
+                .map(|(name, repository)| ((*name).to_owned(), repository.map(str::to_owned)))
+                .collect(),
+        )])
+    };
+    let files = Files {
+        markets: markets.to_vec(),
+        ..Files::default()
+    };
+    let from = |known| {
+        super::super::install_from::install_from(&files, PluginAgent::QwenCode, &known).unwrap()
+    };
+    let fedemas = InstallFrom::Source(Source::Marketplace {
+        name: "fedemas".to_owned(),
+        called: "mastro993/fstack".to_owned(),
+        step: None,
+    });
+    assert_eq!(from(qwen_knows(&[])), fedemas);
+    // A marketplace Qwen Code knows but can't read doesn't stop it from another.
+    assert_eq!(from(qwen_knows(&[("mirror", Some(mirror))])), fedemas);
 }
 
 /// Qwen Code 0.29.2's `extensions update` exits 0 when it fails, saying the extension is up to
