@@ -75,6 +75,17 @@ fn chosen_plugin_agents(snapshot: &AppSnapshot) -> Vec<PluginAgent> {
     agents
 }
 
+/// `agent`'s row's status on `plugin`'s page: its install's, or, when it lacks the plugin and
+/// can't use it, "Not installed · Gemini CLI can't use this plugin" (P9).
+fn agent_status(plugin: &Plugin, agent: PluginAgent) -> String {
+    match plugin.install(agent) {
+        None if plugin.cant_use.contains(&agent) => {
+            format!("Not installed · {} can't use this plugin", agent.name())
+        }
+        install => install_status(install),
+    }
+}
+
 /// An agent row's status: "Installed · 0.9.0", with "· Off" when the agent turned it off (P7),
 /// or "Not installed".
 fn install_status(install: Option<&PluginInstall>) -> String {
@@ -155,6 +166,29 @@ mod tests {
         );
         assert_eq!(install_status(Some(&install(None, false))), "Installed");
         assert_eq!(install_status(None), "Not installed");
+    }
+
+    #[test]
+    fn an_agent_that_cant_use_the_plugin_says_so() {
+        let plugin = Plugin {
+            id: PluginId("fstack".into()),
+            name: "fstack".into(),
+            description: String::new(),
+            source: skillbinder_proto::PluginSource::Local,
+            skills: Vec::new(),
+            installs: vec![install(Some("0.9.0"), false)],
+            no_source: Vec::new(),
+            cant_use: vec![PluginAgent::GeminiCli],
+        };
+        assert_eq!(
+            agent_status(&plugin, PluginAgent::GeminiCli),
+            "Not installed · Gemini CLI can't use this plugin"
+        );
+        assert_eq!(agent_status(&plugin, PluginAgent::Pi), "Not installed");
+        assert_eq!(
+            agent_status(&plugin, PluginAgent::ClaudeCode),
+            "Installed · 0.9.0"
+        );
     }
 
     #[test]
