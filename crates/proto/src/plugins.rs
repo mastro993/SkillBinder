@@ -38,13 +38,6 @@ impl PluginAgent {
         }
     }
 
-    /// The agent's own word for a plugin, which tooltips name (P5).
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::ClaudeCode | Self::GitHubCopilot | Self::Codex => "plugin",
-        }
-    }
-
     /// Its installer updates one plugin, so a behind install gets Update; Codex's only update
     /// refreshes a whole marketplace (A8).
     pub fn updates(self) -> bool {

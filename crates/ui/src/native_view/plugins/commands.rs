@@ -1,4 +1,5 @@
-//! Update and Uninstall on a plugin page's agent rows (design T6, A1, A3, A9). A command runs
+//! Install, Update, and Uninstall on a plugin page's agent rows (design T6, A1, A3, A9); Install's
+//! consent is in `install.rs`. A command runs
 //! through the agent's own installer: its row's button turns while it runs and that agent's other
 //! buttons wait, while other agents' rows stay usable; a failure shows the installer's last error
 //! line under the row until the row's next command or the page is left. A plugin uninstalled
@@ -9,7 +10,9 @@ use super::super::{DialogState, NativeView};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::{Context, SharedString};
 use skillbinder_design::{Button, DialogFooter, DialogHeader, DialogSize};
-use skillbinder_proto::{AppSnapshot, Plugin, PluginAction, PluginAgent, PluginChange, PluginId};
+use skillbinder_proto::{
+    AppError, AppSnapshot, Plugin, PluginAction, PluginAgent, PluginChange, PluginId,
+};
 use std::collections::BTreeMap;
 
 /// The plugin commands that run, and what the open plugin page keeps.
@@ -45,6 +48,25 @@ impl PluginRows {
     /// The kept plugin `id`, once no read lists it.
     pub(super) fn kept(&self, id: &PluginId) -> Option<&Plugin> {
         self.kept.as_ref().filter(|plugin| &plugin.id == id)
+    }
+
+    /// Clears the error under `agent`'s row on `plugin`'s page, as its next command starts.
+    pub(super) fn clear_error(&mut self, plugin: &PluginId, agent: PluginAgent) {
+        self.errors.remove(&(plugin.clone(), agent));
+    }
+
+    /// Shows `error` under `agent`'s row while `route` is still `plugin`'s page; a page left
+    /// meanwhile drops it.
+    pub(super) fn fail(
+        &mut self,
+        route: &Route,
+        plugin: PluginId,
+        agent: PluginAgent,
+        error: AppError,
+    ) {
+        if matches!(route, Route::Plugin(id) if id == &plugin) {
+            self.errors.insert((plugin, agent), error.message.into());
+        }
     }
 
     /// Opens `route`: a plugin page keeps its plugin as `snapshot` lists it.
@@ -91,20 +113,17 @@ impl NativeView {
         if rows.busy(change.agent) {
             return;
         }
-        let row = (change.plugin.clone(), change.agent);
-        rows.errors.remove(&row);
+        rows.clear_error(&change.plugin, change.agent);
         rows.running
             .insert(change.agent, (change.plugin.clone(), change.action));
+        let (plugin, agent) = (change.plugin.clone(), change.agent);
         let client = self.client.clone();
         self.ask(
             async move { client.change_plugin(change).await },
             move |view, changed, cx| {
-                view.plugin_rows.running.remove(&row.1);
-                // A page left meanwhile drops its errors.
-                if let (Err(error), Route::Plugin(id)) = (changed, &view.route)
-                    && id == &row.0
-                {
-                    view.plugin_rows.errors.insert(row, error.message.into());
+                view.plugin_rows.running.remove(&agent);
+                if let Err(error) = changed {
+                    view.plugin_rows.fail(&view.route, plugin, agent, error);
                 }
                 cx.notify();
             },
@@ -153,7 +172,7 @@ impl NativeView {
 mod tests {
     use super::super::super::snapshot_query::fixture::Fixture;
     use super::*;
-    use skillbinder_proto::{AppError, PluginInstall, PluginSource};
+    use skillbinder_proto::{PluginInstall, PluginSource};
 
     fn fstack() -> Plugin {
         Plugin {
@@ -195,6 +214,29 @@ mod tests {
         rows.open(&Route::Library, &snapshot(Vec::new()));
         assert!(rows.kept(&plugin.id).is_none());
         assert!(!rows.hold(&route, &snapshot(Vec::new())));
+    }
+
+    #[test]
+    fn a_failure_shows_under_its_row_only_while_its_page_is_open_until_the_next_command() {
+        let plugin = fstack().id;
+        let agent = PluginAgent::GitHubCopilot;
+        let mut rows = PluginRows::default();
+        let failed = || AppError::validation("copilot not found.");
+        rows.fail(&Route::Library, plugin.clone(), agent, failed());
+        assert!(rows.error(&plugin, agent).is_none(), "a page left drops it");
+        rows.fail(
+            &Route::Plugin(plugin.clone()),
+            plugin.clone(),
+            agent,
+            failed(),
+        );
+        assert_eq!(
+            rows.error(&plugin, agent).map(|error| error.as_ref()),
+            Some("copilot not found.")
+        );
+        assert!(rows.error(&plugin, PluginAgent::ClaudeCode).is_none());
+        rows.clear_error(&plugin, agent);
+        assert!(rows.error(&plugin, agent).is_none());
     }
 
     #[test]

@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "fedemas": {
+      "source": {
+        "source": "github",
+        "repo": "mastro993/fstack"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "fstack@fedemas": true
+  }
+}

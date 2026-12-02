@@ -1,15 +1,17 @@
 //! Agents' plugins in Library (ADR 0034, 0041): the Plugins tab, a plugin's page, and a plugin
-//! skill's page, read-only but for the plugin page's Update and Uninstall, which run the agent's
-//! own installer. Plugins come from the snapshot; a page reads its README or SKILL.md from the
+//! skill's page, read-only but for the plugin page's Install, Update, and Uninstall, which run the
+//! agent's own installer. Plugins come from the snapshot; a page reads its README or SKILL.md from the
 //! engine when it opens.
 
 mod commands;
+mod install;
 mod list;
 mod page;
 mod skill_page;
 mod skill_row;
 
 pub(super) use commands::PluginRows;
+pub(super) use install::PendingInstall;
 pub(super) use list::read_error;
 
 use super::NativeView;

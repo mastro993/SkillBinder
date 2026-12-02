@@ -1,0 +1,3 @@
+[marketplaces.fedemas]
+source_type = "git"
+source = "https://github.com/mastro993/fstack.git"
