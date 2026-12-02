@@ -18,16 +18,25 @@ pub enum PluginAgent {
     Pi,
     /// Reads `~/.gemini/extensions`; calls a plugin an extension.
     GeminiCli,
+    /// Deep Agents Code (`dcode`); reads `~/.deepagents`.
+    DeepAgents,
+    /// Qoder CLI (`qodercli`); reads `~/.qoder`.
+    Qoder,
+    /// Kode CLI; reads `~/.kode`.
+    Kode,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::ClaudeCode,
         Self::GitHubCopilot,
         Self::Codex,
         Self::Pi,
         Self::GeminiCli,
+        Self::DeepAgents,
+        Self::Qoder,
+        Self::Kode,
     ];
 
     /// The agent's name as the user knows it.
@@ -38,6 +47,9 @@ impl PluginAgent {
             Self::Codex => "Codex",
             Self::Pi => "Pi",
             Self::GeminiCli => "Gemini CLI",
+            Self::DeepAgents => "Deep Agents",
+            Self::Qoder => "Qoder",
+            Self::Kode => "Kode",
         }
     }
 
@@ -49,22 +61,33 @@ impl PluginAgent {
             Self::Codex => "codex",
             Self::Pi => "pi",
             Self::GeminiCli => "gemini-cli",
+            Self::DeepAgents => "deepagents",
+            Self::Qoder => "qoder",
+            Self::Kode => "kode",
         }
     }
 
     /// Its installer updates one plugin, so a behind install gets Update; Codex's only update
-    /// refreshes a whole marketplace, and Gemini CLI's asks its own consent again (A8).
+    /// refreshes a whole marketplace, Gemini CLI's asks its own consent again, and Kode has none
+    /// (A8).
     pub fn updates(self) -> bool {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi => true,
-            Self::Codex | Self::GeminiCli => false,
+            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi | Self::DeepAgents | Self::Qoder => {
+                true
+            }
+            Self::Codex | Self::GeminiCli | Self::Kode => false,
         }
     }
 
     /// The agent's own word for a plugin, which a tooltip shows beside "plugin" (P5).
     pub fn word(self) -> &'static str {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot | Self::Codex => "plugin",
+            Self::ClaudeCode
+            | Self::GitHubCopilot
+            | Self::Codex
+            | Self::DeepAgents
+            | Self::Qoder
+            | Self::Kode => "plugin",
             Self::Pi => "package",
             Self::GeminiCli => "extension",
         }

@@ -31,4 +31,15 @@ impl Places {
     pub(crate) fn variable(&self, name: &str) -> Option<PathBuf> {
         self.get(name).map(PathBuf::from)
     }
+
+    /// The folder the environment variable `name` names, unless empty, a leading `~` meaning
+    /// home.
+    pub(crate) fn home_variable(&self, name: &str) -> Option<PathBuf> {
+        let dir = self.get(name)?;
+        Some(match dir.strip_prefix("~/") {
+            Some(rest) => self.home.join(rest),
+            None if dir == "~" => self.home.clone(),
+            None => PathBuf::from(dir),
+        })
+    }
 }

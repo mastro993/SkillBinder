@@ -174,7 +174,7 @@ fn a_local_plugin_or_an_unrecorded_marketplace_has_no_source_to_install_from() {
         })
         .to_string(),
     );
-    let (plugins, ..) = setup_for(&world, &ALL);
+    let (plugins, ..) = setup_for(&world, &["claude-code", "github-copilot", "codex"]);
     let current = plugins.current().unwrap();
     // Check 13: a local plugin can't be installed elsewhere (A2).
     let notes = plugin_named(&current, "notes");

@@ -18,8 +18,10 @@ struct Known {
     install_location: Option<PathBuf>,
 }
 
-/// The marketplaces Claude Code knows, each listing read once.
-pub(super) struct Marketplaces<'a> {
+/// The marketplaces an agent knows from a `known_marketplaces.json` in Claude Code's format, as
+/// Claude Code, Qoder, and Kode write it, each listing read once.
+pub(in crate::plugins) struct Marketplaces<'a> {
+    agent: PluginAgent,
     log: &'a Logger,
     plugins: PathBuf,
     known: BTreeMap<String, Known>,
@@ -27,8 +29,13 @@ pub(super) struct Marketplaces<'a> {
 }
 
 impl<'a> Marketplaces<'a> {
-    pub(super) fn read(plugins: &Path, log: &'a Logger) -> AppResult<Self> {
+    pub(in crate::plugins) fn read(
+        plugins: &Path,
+        agent: PluginAgent,
+        log: &'a Logger,
+    ) -> AppResult<Self> {
         Ok(Self {
+            agent,
             log,
             plugins: plugins.to_owned(),
             known: json::read(&plugins.join("known_marketplaces.json"))?.unwrap_or_default(),
@@ -37,7 +44,7 @@ impl<'a> Marketplaces<'a> {
     }
 
     /// Each known marketplace's name and repository.
-    pub(super) fn known(&self) -> BTreeMap<String, Option<String>> {
+    pub(in crate::plugins) fn known(&self) -> BTreeMap<String, Option<String>> {
         self.known
             .iter()
             .map(|(name, known)| (name.clone(), listing::repository(&known.source)))
@@ -45,7 +52,11 @@ impl<'a> Marketplaces<'a> {
     }
 
     /// Where plugin `name` from marketplace `market` comes from, and its listed description.
-    pub(super) fn source(&mut self, name: &str, market: &str) -> (PluginSource, Option<String>) {
+    pub(in crate::plugins) fn source(
+        &mut self,
+        name: &str,
+        market: &str,
+    ) -> (PluginSource, Option<String>) {
         let repository = self
             .known
             .get(market)
@@ -68,7 +79,7 @@ impl<'a> Marketplaces<'a> {
                 .get(market)
                 .and_then(|known| known.install_location.clone())
                 .unwrap_or_else(|| self.plugins.join("marketplaces").join(market));
-            let entries = listing::read(&clone, PluginAgent::ClaudeCode, self.log);
+            let entries = listing::read(&clone, self.agent, self.log);
             self.listings.insert(market.to_owned(), entries);
         }
         self.listings.get(market).map_or(&[], Vec::as_slice)

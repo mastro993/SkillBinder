@@ -4,7 +4,8 @@
 //! Copilot's `fstack` is a copy of Claude Code's, recorded one release behind; Copilot's
 //! `settings.json` and Codex's `config.toml`, which knows `fedemas` and nothing else, are in
 //! the fixture as they are. Pi's checkout of `fstack` is a copy of Claude Code's too; its
-//! `settings.json`, its npm package, and Gemini CLI's extension are in the fixture.
+//! `settings.json`, its npm package, and Gemini CLI's extension are in the fixture. Deep Agents,
+//! Qoder, and Kode each have a copy of `fstack` from `fedemas`, the only marketplace they know.
 
 use super::copy_tree;
 use serde_json::json;
@@ -53,7 +54,10 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
         serde_json::to_string_pretty(&marketplaces)? + "\n",
     )?;
     copilot(home)?;
-    pi(home)
+    pi(home)?;
+    deepagents(home)?;
+    qoder(home)?;
+    kode(home)
 }
 
 /// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`
@@ -91,4 +95,80 @@ fn copilot(home: &Path) -> anyhow::Result<()> {
             + "\n",
     )?;
     Ok(())
+}
+
+/// Claude Code's `fstack` copied to `to`.
+fn fstack_at(home: &Path, to: &Path) -> anyhow::Result<()> {
+    copy_tree(&home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"), to)
+}
+
+fn write_json(path: &Path, value: &serde_json::Value) -> anyhow::Result<()> {
+    fs::create_dir_all(path.parent().unwrap_or(path))?;
+    fs::write(path, serde_json::to_string_pretty(value)? + "\n")?;
+    Ok(())
+}
+
+/// Writes Deep Agents' records: `fstack` at 0.9.0, turned on, and `fedemas` added.
+fn deepagents(home: &Path) -> anyhow::Result<()> {
+    let root = home.join(".deepagents");
+    let fstack = root.join("plugins/cache/fedemas/fstack/0.9.0");
+    fstack_at(home, &fstack)?;
+    let state = root.join(".state");
+    write_json(
+        &state.join("installed_plugins.json"),
+        &json!({"version": 2, "plugins": {
+            "fstack@fedemas": [{"installPath": fstack, "version": "0.9.0"}],
+        }}),
+    )?;
+    write_json(
+        &state.join("plugin_state.json"),
+        &json!({"version": 1, "enabledPlugins": {"fstack@fedemas": true}}),
+    )?;
+    write_json(
+        &state.join("plugin_marketplaces.json"),
+        &json!({"version": 1, "marketplaces": {
+            "fedemas": {"source_type": "github", "source": "mastro993/fstack",
+                "install_location": root.join("plugins/marketplaces/fedemas")},
+            "langchain-plugins": null,
+        }}),
+    )
+}
+
+/// Writes Qoder's records: `fstack` at 0.8.0, one release behind Claude Code's.
+fn qoder(home: &Path) -> anyhow::Result<()> {
+    let plugins = home.join(".qoder/plugins");
+    let fstack = plugins.join("cache/fedemas/fstack/0.8.0");
+    fstack_at(home, &fstack)?;
+    write_json(
+        &plugins.join("installed_plugins_v2.json"),
+        &json!({"version": 2, "plugins": {"fstack@fedemas": [{"scope": "user",
+            "installPath": fstack, "version": "0.8.0",
+            "installedAt": "2026-11-20T10:00:00.000Z"}]}}),
+    )?;
+    write_json(
+        &plugins.join("known_marketplaces.json"),
+        &json!({"fedemas": {"source": {"source": "github", "repo": "mastro993/fstack"},
+            "installLocation": plugins.join("marketplaces/fedemas"),
+            "lastUpdated": "2026-11-20T10:00:00.000Z"}}),
+    )
+}
+
+/// Writes Kode's records: `fstack`, turned off, with no version.
+fn kode(home: &Path) -> anyhow::Result<()> {
+    let root = home.join(".kode");
+    let fstack = root.join("plugins/installed/fstack/fedemas");
+    fstack_at(home, &fstack)?;
+    write_json(
+        &root.join("installed-skill-plugins.json"),
+        &json!({"fstack@fedemas": {"plugin": "fstack", "marketplace": "fedemas",
+            "scope": "user", "kind": "plugin-pack", "pluginRoot": fstack, "isEnabled": false,
+            "installedAt": "2026-11-20T10:00:00.000Z", "skills": [], "commands": [],
+            "sourceMarketplacePath": "github:mastro993/fstack"}}),
+    )?;
+    write_json(
+        &root.join("plugins/known_marketplaces.json"),
+        &json!({"fedemas": {"source": {"source": "github", "repo": "mastro993/fstack"},
+            "installLocation": root.join("plugins/marketplaces/fedemas"),
+            "lastUpdated": "2026-11-20T10:00:00.000Z"}}),
+    )
 }
