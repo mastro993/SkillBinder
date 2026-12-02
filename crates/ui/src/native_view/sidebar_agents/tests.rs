@@ -1,6 +1,9 @@
+use super::super::skill_list::ListProfile;
 use super::super::skill_picker::{Place, Resolved};
 use super::super::snapshot_query::fixture::{Fixture, agents, preset_id};
-use super::super::snapshot_query::page_skills;
+use super::super::snapshot_query::{
+    LibraryFilter, ListCounts, ListQuery, PlaceFilter, Places, skill_list,
+};
 use super::*;
 use skillbinder_proto::{
     Candidate, CandidateId, CandidateLocation, ScanSnapshot, Targets, ValidationStatus,
@@ -55,6 +58,8 @@ fn each_count_is_the_length_of_its_pages_list() {
         .hold("claude", "default", agents(&["claude-code"]))
         .hold("amp", "default", agents(&["amp"]))
         .hold("elsewhere", "frontend", Targets::AllAgents)
+        .plugin("fstack", &["feature-design", "tdd"], false)
+        .plugin("frontend-design", &["frontend-design"], true)
         .build();
     snapshot.scan = Some(ScanSnapshot {
         candidates: vec![found("not-in-library")],
@@ -69,19 +74,34 @@ fn each_count_is_the_length_of_its_pages_list() {
         counts,
         [
             ("Universal".to_owned(), 2),
-            ("Claude Code".to_owned(), 2),
+            ("Claude Code".to_owned(), 4),
             ("Cursor".to_owned(), 2),
         ],
-        "a found skill not in library never counts"
+        "a found skill not in library and an Off plugin's skill never count"
     );
+    let places = Places::new(&snapshot);
+    let query = ListQuery {
+        search: "",
+        library: LibraryFilter::default(),
+        place: PlaceFilter::default(),
+        keep: None,
+    };
     for (row, count) in counted_rows(&snapshot, Some(&preset)) {
         let place = match row.reader {
             Reader::Universal(_) => Place::Universal,
             Reader::Agent(id) => Place::Agent(id),
         };
-        let Some(Resolved::Agents { ids, .. }) = Resolved::of(&snapshot, &place) else {
+        let Some(Resolved::Agents { row, ids }) = Resolved::of(&snapshot, &place) else {
             unreachable!("every row has a page");
         };
-        assert_eq!(page_skills(&snapshot, Some(&preset), &ids).len(), count);
+        let profile = ListProfile::Agents { place, row, ids };
+        let model = skill_list(&snapshot, &places, &profile, Some(&preset), query);
+        let ListCounts::Place(counts) = model.counts else {
+            unreachable!("an agent's page counts as a place page");
+        };
+        assert_eq!(
+            counts.on_here, count,
+            "the count is what the page lists as on"
+        );
     }
 }

@@ -8,7 +8,9 @@ use super::super::agent_page::agent_page_row;
 use super::super::library_copies::{AgentRow, Placement, placements};
 use super::super::library_items::{ITEM_GROUP, RowEnd, SkillItem, row_frame};
 use super::super::skill_picker::Place;
-use super::super::snapshot_query::{Entry, ListEntry, ListModel, Places, has_update};
+use super::super::snapshot_query::{
+    Entry, ListEntry, ListModel, Places, has_update, page_plugin_skills, plugins_sharing,
+};
 use super::super::workspace_targets::folders;
 use super::ListProfile;
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -20,7 +22,7 @@ use skillbinder_design::library::{GRID_GAP, GRID_MIN, NARROW_LIST, NARROW_TILE};
 use skillbinder_design::tokens::text;
 use skillbinder_design::{Level, Surface, Text};
 use skillbinder_proto::{
-    LibrarySnapshot, LibraryView, ManagedCopy, PresetId, Skill, SkillId, Workspace,
+    LibrarySnapshot, LibraryView, ManagedCopy, Plugin, PresetId, Skill, SkillId, Workspace,
 };
 use std::collections::BTreeMap;
 
@@ -51,6 +53,8 @@ impl NativeView {
             library,
             // The review glyph counts the copies that need review in every scope.
             placed: placements(&library.copies, &[]),
+            // A row marks the plugins whose skill of its slug the page lists too (L2).
+            sharing: plugins_sharing(&self.snapshot, page_plugin_skills(&self.snapshot, profile)),
             // A narrow list has no room for folder tags.
             tags: grid || width >= NARROW_LIST,
         };
@@ -79,6 +83,7 @@ impl NativeView {
                 ListEntry::Library(skill) => items
                     .item(self, skill)
                     .map(|item| self.skill_card(&item, narrow, cx)),
+                ListEntry::Plugin(entry) => Some(self.plugin_skill_tile(entry, cx)),
                 ListEntry::Found(row) => Some(self.found_tile(workspace, row, cx)),
             })
             .collect();
@@ -116,6 +121,9 @@ impl NativeView {
                     ListEntry::Library(skill) => items
                         .item(self, skill)
                         .map(|item| self.skill_row(&item, index, index == last, narrow, cx)),
+                    ListEntry::Plugin(entry) => {
+                        Some(self.plugin_skill_row(entry, index, index == last, cx))
+                    }
                     ListEntry::Found(row) => {
                         Some(self.found_row(workspace, row, index, index == last, cx))
                     }
@@ -147,6 +155,8 @@ struct Items<'a> {
     ends: Ends<'a>,
     library: &'a LibrarySnapshot,
     placed: BTreeMap<SkillId, Placement>,
+    /// The plugins shipping each library skill's slug too.
+    sharing: BTreeMap<&'a SkillId, Vec<&'a Plugin>>,
     /// Rows show folder tags.
     tags: bool,
 }
@@ -162,6 +172,7 @@ impl Items<'_> {
             update: has_update(&view.snapshot, &skill.id),
             drifted: skill.drift.is_some(),
             placement: self.placed.get(&skill.id),
+            plugins: self.sharing.get(&skill.id).map_or(&[], Vec::as_slice),
             end,
         })
     }

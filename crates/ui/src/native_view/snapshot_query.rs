@@ -348,6 +348,18 @@ pub(crate) struct FilterCounts {
     pub updates: usize,
 }
 
+impl FilterCounts {
+    /// Both counts added, filter by filter.
+    pub(super) fn plus(self, other: Self) -> Self {
+        Self {
+            all: self.all + other.all,
+            active: self.active + other.active,
+            inactive: self.inactive + other.inactive,
+            updates: self.updates + other.updates,
+        }
+    }
+}
+
 pub(super) fn filter_counts(
     snapshot: &AppSnapshot,
     places: &Places<'_>,
@@ -432,9 +444,14 @@ fn matches(skill: &Skill, library: &LibrarySnapshot, query: &str) -> bool {
 }
 
 mod found_here;
+mod plugins;
 mod scoped;
 mod skill_list;
 pub(crate) use found_here::{FoundRow, Here, found_here};
+pub(crate) use plugins::{
+    PluginEntry, agent_plugin_skills, library_total, library_twin, page_plugin_skills,
+    plugins_sharing,
+};
 pub(crate) use scoped::workspace_skills;
 pub(super) use scoped::{agent_skills, matching, page_skills, searched};
 pub(crate) use skill_list::{

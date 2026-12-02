@@ -1,11 +1,13 @@
-//! What a page's skill list shows (ADR 0042): its profile's library skills and found skills that
-//! the search and its filters keep, in the order they are listed, with the counts its toolbar
-//! shows.
+//! What a page's skill list shows (ADR 0042): its profile's library skills, plugin skills (ADR
+//! 0041), and found skills that the search and its filters keep, in the order they are listed,
+//! with the counts its toolbar shows.
 
 use super::super::skill_list::ListProfile;
+use super::plugins::{library_plugin_skills, plugin_counts};
 use super::{
-    FilterCounts, FoundRow, Here, LibraryFilter, Places, Query, filter_counts, found_here,
-    has_update, library_skills, matching, page_skills, workspace_skills,
+    FilterCounts, FoundRow, Here, LibraryFilter, Places, PluginEntry, Query, filter_counts,
+    found_here, has_update, library_skills, matching, page_plugin_skills, page_skills,
+    workspace_skills,
 };
 use skillbinder_proto::{AppSnapshot, PresetId, Skill, SkillId};
 
@@ -15,6 +17,8 @@ use skillbinder_proto::{AppSnapshot, PresetId, Skill, SkillId};
 pub(crate) enum ListEntry<'a> {
     /// A library skill.
     Library(&'a Skill),
+    /// A skill a plugin ships, read-only.
+    Plugin(PluginEntry<'a>),
     /// A skill found in the page's place that is not in library, ignored or not.
     Found(FoundRow<'a>),
 }
@@ -32,7 +36,7 @@ pub(crate) enum ListCounts {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlaceCounts {
     pub all: usize,
-    /// The library skills on there.
+    /// The library and plugin skills on there.
     pub on_here: usize,
     /// The found skills that are not ignored.
     pub not_in_library: usize,
@@ -45,7 +49,7 @@ pub(crate) struct PlaceCounts {
 pub(crate) enum PlaceStatus {
     #[default]
     All,
-    /// The library skills on there.
+    /// The library and plugin skills on there.
     OnHere,
     /// The found skills that are not ignored.
     NotInLibrary,
@@ -94,7 +98,7 @@ impl ListModel<'_> {
     }
 
     /// Whether a place page's list starts with the line saying nothing is on there: no library
-    /// skill is, and nothing narrows the list (U9, A5).
+    /// or plugin skill is, and nothing narrows the list (U9, A5).
     pub(crate) fn nothing_on(&self) -> bool {
         let none = match self.counts {
             ListCounts::Library(_) => false,
@@ -139,6 +143,7 @@ pub(crate) fn skill_list<'a>(
         ListProfile::Workspace(workspace) => place_list(
             snapshot,
             workspace_skills(snapshot, workspace),
+            Vec::new(),
             Here::Workspace(&workspace.id),
             query.search,
             query.place,
@@ -146,6 +151,7 @@ pub(crate) fn skill_list<'a>(
         ListProfile::Agents { ids, .. } => place_list(
             snapshot,
             page_skills(snapshot, active, ids),
+            page_plugin_skills(snapshot, profile),
             Here::Agents(ids),
             query.search,
             query.place,
@@ -153,7 +159,7 @@ pub(crate) fn skill_list<'a>(
     }
 }
 
-/// Library's list, by name, and none without an `active` preset.
+/// Library's list of library and plugin skills, by name, and none without an `active` preset.
 fn library_list<'a>(
     snapshot: &'a AppSnapshot,
     places: &Places<'_>,
@@ -161,9 +167,19 @@ fn library_list<'a>(
     query: Query<'_>,
 ) -> ListModel<'a> {
     let (entries, counts) = active.map_or_else(Default::default, |active| {
-        let shown = library_skills(snapshot, places, active, query);
-        let entries = shown.into_iter().map(ListEntry::Library).collect();
-        (entries, filter_counts(snapshot, places, active, query))
+        let mut entries: Vec<ListEntry<'a>> = library_skills(snapshot, places, active, query)
+            .into_iter()
+            .map(ListEntry::Library)
+            .chain(
+                library_plugin_skills(snapshot, query)
+                    .into_iter()
+                    .map(ListEntry::Plugin),
+            )
+            .collect();
+        // Stable, so the skill whose popover is open keeps its place.
+        entries.sort_by_cached_key(ListEntry::order);
+        let counts = filter_counts(snapshot, places, active, query);
+        (entries, counts.plus(plugin_counts(snapshot, query)))
     });
     ListModel {
         entries,
@@ -172,11 +188,12 @@ fn library_list<'a>(
     }
 }
 
-/// A place page's list: the library skills `held` there and the skills found `here` that the
-/// lowercase `search` and `filter` keep, by slug.
+/// A place page's list: the library skills `held` there, the plugin skills `loaded` there, and
+/// the skills found `here` that the lowercase `search` and `filter` keep, by slug.
 fn place_list<'a>(
     snapshot: &'a AppSnapshot,
     held: Vec<&'a Skill>,
+    loaded: Vec<PluginEntry<'a>>,
     here: Here<'_>,
     search: &str,
     filter: PlaceFilter,
@@ -187,9 +204,14 @@ fn place_list<'a>(
     let mut entries: Vec<ListEntry<'a>> = matching(snapshot, held, search)
         .into_iter()
         .map(ListEntry::Library)
+        .chain(
+            loaded
+                .into_iter()
+                .filter(|entry| entry.matches(search))
+                .map(ListEntry::Plugin),
+        )
         .chain(found.map(ListEntry::Found))
         .collect();
-    // Stable, so a library skill stays before a found one of the same slug.
     entries.sort_by_cached_key(ListEntry::order);
     let counts = PlaceCounts::of(snapshot, &entries, filter);
     // A page with nothing to list keeps its own empty state, whatever filter carried over to it.
@@ -235,43 +257,52 @@ impl PlaceFilter {
         self.status != PlaceStatus::All || self.updates
     }
 
-    /// The segment and Updates keep `entry`. A found skill never has an update.
+    /// The segment and Updates keep `entry`. A plugin skill or a found skill never has an update.
     fn keeps(self, snapshot: &AppSnapshot, entry: &ListEntry<'_>) -> bool {
         let segment = match (self.status, entry) {
             (PlaceStatus::All, _)
-            | (PlaceStatus::OnHere, ListEntry::Library(_))
+            | (PlaceStatus::OnHere, ListEntry::Library(_) | ListEntry::Plugin(_))
             | (PlaceStatus::NotInLibrary, ListEntry::Found(FoundRow { ignored: false, .. }))
             | (PlaceStatus::Ignored, ListEntry::Found(FoundRow { ignored: true, .. })) => true,
             (PlaceStatus::OnHere, ListEntry::Found(_))
-            | (PlaceStatus::NotInLibrary | PlaceStatus::Ignored, ListEntry::Library(_))
+            | (
+                PlaceStatus::NotInLibrary | PlaceStatus::Ignored,
+                ListEntry::Library(_) | ListEntry::Plugin(_),
+            )
             | (PlaceStatus::NotInLibrary, ListEntry::Found(FoundRow { ignored: true, .. }))
             | (PlaceStatus::Ignored, ListEntry::Found(FoundRow { ignored: false, .. })) => false,
         };
         let update = match entry {
             ListEntry::Library(skill) => has_update(snapshot, &skill.id),
-            ListEntry::Found(_) => false,
+            ListEntry::Plugin(_) | ListEntry::Found(_) => false,
         };
         segment && (!self.updates || update)
     }
 }
 
 impl ListEntry<'_> {
-    /// The library skill the entry draws; a found skill is none.
+    /// The library skill the entry draws; a plugin skill or a found skill is none.
     pub(crate) fn skill(&self) -> Option<&SkillId> {
         match self {
             Self::Library(skill) => Some(&skill.id),
-            Self::Found(_) => None,
+            Self::Plugin(_) | Self::Found(_) => None,
         }
     }
 
-    /// The slug a place page's list sorts by, ignoring case.
-    fn order(&self) -> String {
+    /// What a list sorts by: the slug ignoring case, then a library skill before a plugin's or a
+    /// found one of the same slug, and two plugins' skills by plugin name.
+    fn order(&self) -> (String, u8, String) {
         match self {
-            Self::Library(skill) => skill.id.as_str().to_lowercase(),
-            Self::Found(row) => row.key.to_owned(),
+            Self::Library(skill) => (skill.id.as_str().to_lowercase(), 0, String::new()),
+            Self::Plugin(entry) => (
+                entry.skill.slug.to_lowercase(),
+                1,
+                entry.plugin.name.clone(),
+            ),
+            Self::Found(row) => (row.key.to_owned(), 2, String::new()),
         }
     }
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

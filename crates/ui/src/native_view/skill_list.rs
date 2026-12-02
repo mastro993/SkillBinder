@@ -11,6 +11,7 @@ pub(super) use entries::grid_columns;
 
 use super::NativeView;
 use super::library_copies::AgentRow;
+use super::plugins::read_error;
 use super::skill_picker::Place;
 use super::snapshot_query::{Blank, LibraryFilter, ListQuery, PlaceFilter, Places, skill_list};
 use gpui_kit::component::v_flex;
@@ -117,9 +118,16 @@ impl NativeView {
         )
     }
 
-    /// The notes above the list: while the active preset holds no skill on Library, or the
-    /// workspace's folder is missing, then the last Update all's outcome.
+    /// The notes above the list: on All skills each plugin agent whose records can't be read,
+    /// then while the active preset holds no skill on Library, or the workspace's folder is
+    /// missing, then the last Update all's outcome.
     fn list_notes(&self, profile: &ListProfile<'_>, cx: &Context<Self>) -> Vec<AnyElement> {
+        let unread = match profile {
+            ListProfile::Library { folder: None } => self.snapshot.plugins.errors.as_slice(),
+            ListProfile::Library { folder: Some(_) }
+            | ListProfile::Workspace(_)
+            | ListProfile::Agents { .. } => &[],
+        };
         let note = match profile {
             ListProfile::Library { .. } => self.empty_scope_note(),
             ListProfile::Workspace(workspace) => {
@@ -127,7 +135,10 @@ impl NativeView {
             }
             ListProfile::Agents { .. } => None,
         };
-        note.into_iter()
+        unread
+            .iter()
+            .map(|(agent, error)| read_error(*agent, error))
+            .chain(note)
             .chain(self.render_update_outcome(cx))
             .collect()
     }

@@ -4,6 +4,7 @@ use skillbinder_design::icon_color;
 use std::{rc::Rc, time::Duration};
 
 use super::sidebar_row::{RowIcon, activate, count, dot, row, spinner};
+use super::snapshot_query::library_total;
 use super::{NativeView, Route};
 use gpui_kit::component::{ActiveTheme, Icon, IconName, Sizable, ThemeMode, TitleBar, h_flex};
 use gpui_kit::{
@@ -105,10 +106,8 @@ impl NativeView {
             theme.sidebar_foreground,
             theme.sidebar_border,
         );
-        let skills = snapshot
-            .library
-            .as_ref()
-            .map(|library| library.library.skills.len());
+        // Library's count includes the plugin skills it lists (A17).
+        let skills = library_total(&snapshot);
         let hairline = hairline(window);
         let (above, below) = match snapshot.library {
             Some(_) => skillbinder_design::scroll_edges(&self.sidebar_scroll.handle),

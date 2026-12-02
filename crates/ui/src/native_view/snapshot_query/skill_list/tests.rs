@@ -6,26 +6,26 @@ use super::{PlaceFilter, PlaceStatus};
 use skillbinder_proto::{AppSnapshot, Folder};
 
 /// The profile of `place`'s page, an agent's or Universal's.
-fn agents_page(snapshot: &AppSnapshot, place: Place) -> ListProfile<'_> {
+pub(in super::super) fn agents_page(snapshot: &AppSnapshot, place: Place) -> ListProfile<'_> {
     match Resolved::of(snapshot, &place) {
         Some(Resolved::Agents { row, ids }) => ListProfile::Agents { place, row, ids },
         _ => unreachable!("no page for {place:?}"),
     }
 }
 
-fn workspace<'a>(snapshot: &'a AppSnapshot, name: &str) -> ListProfile<'a> {
+pub(in super::super) fn workspace<'a>(snapshot: &'a AppSnapshot, name: &str) -> ListProfile<'a> {
     let found = snapshot.workspaces.iter().find(|w| w.name == name);
     ListProfile::Workspace(found.unwrap_or_else(|| unreachable!("no workspace {name}")))
 }
 
-fn folder<'a>(snapshot: &'a AppSnapshot, name: &str) -> &'a Folder {
+pub(in super::super) fn folder<'a>(snapshot: &'a AppSnapshot, name: &str) -> &'a Folder {
     let library = snapshot.library.as_ref();
     let folders = library.map_or(&[][..], |library| &library.library.folders);
     let found = folders.iter().find(|folder| folder.name == name);
     found.unwrap_or_else(|| unreachable!("no folder {name}"))
 }
 
-fn query(search: &str) -> ListQuery<'_> {
+pub(in super::super) fn query(search: &str) -> ListQuery<'_> {
     ListQuery {
         search,
         library: LibraryFilter::default(),
@@ -35,7 +35,7 @@ fn query(search: &str) -> ListQuery<'_> {
 }
 
 /// `search` with the place pages' filter set to `status`, Updates on when `updates`.
-fn placed(search: &str, status: PlaceStatus, updates: bool) -> ListQuery<'_> {
+pub(in super::super) fn placed(search: &str, status: PlaceStatus, updates: bool) -> ListQuery<'_> {
     ListQuery {
         place: PlaceFilter { status, updates },
         ..query(search)
@@ -43,7 +43,7 @@ fn placed(search: &str, status: PlaceStatus, updates: bool) -> ListQuery<'_> {
 }
 
 /// The list `profile` shows through the Default preset.
-fn list<'a>(
+pub(in super::super) fn list<'a>(
     snapshot: &'a AppSnapshot,
     profile: &ListProfile<'_>,
     query: ListQuery<'_>,
@@ -58,20 +58,22 @@ fn list<'a>(
     )
 }
 
-/// Each entry as `library:<slug>`, `found:<key>`, or `ignored:<key>`, in order.
-fn shown(model: &ListModel<'_>) -> Vec<String> {
+/// Each entry as `library:<slug>`, `<plugin>:<slug>`, `found:<key>`, or `ignored:<key>`, in
+/// order.
+pub(in super::super) fn shown(model: &ListModel<'_>) -> Vec<String> {
     model
         .entries
         .iter()
         .map(|entry| match entry {
             ListEntry::Library(skill) => format!("library:{}", skill.id),
+            ListEntry::Plugin(entry) => format!("{}:{}", entry.plugin.name, entry.skill.slug),
             ListEntry::Found(row) if row.ignored => format!("ignored:{}", row.key),
             ListEntry::Found(row) => format!("found:{}", row.key),
         })
         .collect()
 }
 
-fn counts(model: &ListModel<'_>) -> PlaceCounts {
+pub(in super::super) fn counts(model: &ListModel<'_>) -> PlaceCounts {
     match model.counts {
         ListCounts::Place(counts) => counts,
         ListCounts::Library(_) => unreachable!("a place page counts its own"),

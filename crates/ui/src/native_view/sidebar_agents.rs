@@ -5,7 +5,7 @@ use super::controls::agent_icon;
 use super::library_copies::{AgentRow, Reader, agent_rows};
 use super::library_targets::sharing;
 use super::sidebar_row::{RowIcon, activate, count, row};
-use super::snapshot_query::page_skills;
+use super::snapshot_query::{agent_plugin_skills, page_skills};
 use super::{NativeView, Route};
 use gpui_kit::component::Icon;
 use gpui_kit::{
@@ -86,13 +86,18 @@ impl NativeView {
     }
 }
 
-/// The Agents rows, each with the number of skills its page lists through the active `preset`.
+/// The Agents rows, each with the number of skills its page lists as on there through the active
+/// `preset`: library skills, and an agent's plugin skills (A18).
 fn counted_rows(snapshot: &AppSnapshot, preset: Option<&PresetId>) -> Vec<(AgentRow, usize)> {
     let rows = agent_rows(&snapshot.agents, &snapshot.home);
     rows.iter()
         .map(|row| {
             let skills = page_skills(snapshot, preset, &sharing(row, &rows)).len();
-            (row.clone(), skills)
+            let loaded = match &row.reader {
+                Reader::Agent(id) => agent_plugin_skills(snapshot, id).len(),
+                Reader::Universal(_) => 0,
+            };
+            (row.clone(), skills + loaded)
         })
         .collect()
 }
