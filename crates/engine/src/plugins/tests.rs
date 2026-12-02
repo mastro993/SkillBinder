@@ -5,6 +5,7 @@ mod codex;
 mod commands;
 mod copilot;
 mod deepagents;
+mod droid;
 mod gemini;
 mod grok;
 mod install;
@@ -26,7 +27,7 @@ struct World {
 }
 
 /// Every plugin agent.
-const ALL: [&str; 9] = [
+const ALL: [&str; 10] = [
     "claude-code",
     "github-copilot",
     "codex",
@@ -36,6 +37,7 @@ const ALL: [&str; 9] = [
     "grok",
     "qwen-code",
     "codebuddy",
+    "droid",
 ];
 
 const FSTACK_SKILLS: [&str; 10] = [
