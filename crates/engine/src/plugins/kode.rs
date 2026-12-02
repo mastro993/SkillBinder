@@ -1,13 +1,13 @@
-//! Kode's row, confirmed against the source of `@shareai-lab/kode` 2.2.1 (shareAI-lab/Kode-CLI at
-//! `b5fff92e`). Its folder is `KODE_CONFIG_DIR`, else `CLAUDE_CONFIG_DIR`, else `~/.kode`.
-//! `installed-skill-plugins.json` there records every scope's installs keyed `<p>@<m>`, each with
-//! its `scope`, `isEnabled` (Off when `false`), and, for a plugin with a manifest, its
-//! `pluginRoot`, `plugins/installed/<p>/<m>/`; no version. A marketplace entry without a manifest
-//! is a skill pack, whose skills are copied loose into Kode's skills folder, where the scan finds
-//! them, so its listed plugin has no folder of skills. `plugins/known_marketplaces.json` is Claude
-//! Code's format, with clones in `plugins/marketplaces/<m>/`. `kode plugin install|uninstall
-//! <p>@<m> --scope user` and `kode plugin marketplace add <repository>` run without prompts; Kode
-//! has no plugin update (A8).
+//! Kode's row, confirmed against `@shareai-lab/kode` 2.2.1's `--help`, real installs, and its
+//! source (shareAI-lab/Kode-CLI at `b5fff92e`). Its folder is `KODE_CONFIG_DIR`, else
+//! `CLAUDE_CONFIG_DIR`, else `~/.kode`. `installed-skill-plugins.json` there records every scope's
+//! installs keyed `<p>@<m>`, each with its `scope`, `isEnabled` (Off when `false`), and, for a
+//! plugin with a manifest, its `pluginRoot`, `plugins/installed/<p>/<m>/`; no version. A
+//! marketplace entry without a manifest is a skill pack, whose skills are copied loose into Kode's
+//! skills folder, where the scan finds them, so its listed plugin has no folder of skills.
+//! `plugins/known_marketplaces.json` is Claude Code's format, with clones in
+//! `plugins/marketplaces/<m>/`. `kode plugin install|uninstall <p>@<m> --scope user` and `kode
+//! plugin marketplace add <repository>` run without prompts; Kode has no plugin update (A8).
 
 use super::{Installed, Records, claude::marketplace::Marketplaces, json};
 use crate::{logging::Logger, places::Places};

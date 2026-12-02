@@ -1,7 +1,8 @@
-//! Qoder's row, confirmed against the source of `@qoder-ai/qodercli` 1.1.103, its published
-//! bundle (Qoder's CLI is closed source). Its folder is `QODER_CONFIG_DIR`, else `.qoder` in
-//! `QODER_CLI_HOME` or the home folder; its plugins folder is `QODER_PLUGIN_CACHE_DIR`, a leading
-//! `~` meaning home, else the folder's `plugins`. The records are Claude Code's format:
+//! Qoder's row, confirmed against Qoder CLI 1.1.104's `--help` and real installs, which need no
+//! sign-in, and the source of `@qoder-ai/qodercli` 1.1.103, its published bundle (Qoder's CLI is
+//! closed source). Its folder is `QODER_CONFIG_DIR`, else `.qoder` in `QODER_CLI_HOME` or the home
+//! folder; its plugins folder is `QODER_PLUGIN_CACHE_DIR`, a leading `~` meaning home, else the
+//! folder's `plugins`. The records are Claude Code's format:
 //! `installed_plugins_v2.json` keyed `<p>@<m>` with each install's scope, `known_marketplaces.json`,
 //! clones in `marketplaces/<m>/`, and Off as `false` in `enabledPlugins` of the folder's
 //! `settings.json`. It takes Claude Code's manifests after its own `.qoder-plugin/`. The program is

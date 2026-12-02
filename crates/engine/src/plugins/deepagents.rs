@@ -1,5 +1,5 @@
-//! Deep Agents' row, confirmed against the source of Deep Agents Code 0.2.16
-//! (langchain-ai/deepagents at `d41de374`, `libs/code`). Its folder is `DEEPAGENTS_HOME`, a
+//! Deep Agents' row, confirmed against Deep Agents Code 0.2.16's `--help`, real installs, and its
+//! source (langchain-ai/deepagents at `d41de374`, `libs/code`). Its folder is `DEEPAGENTS_HOME`, a
 //! leading `~` meaning home, else `~/.deepagents`; its records are in the folder's `.state/`:
 //! `installed_plugins.json` (version 2) keyed `<p>@<m>`, each install's `installPath` and
 //! `version`; `plugin_state.json`, whose `enabledPlugins` holds only plugins turned on, so an
