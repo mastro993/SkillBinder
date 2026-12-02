@@ -1,14 +1,12 @@
-//! Installing a plugin into another agent (P6, P11, A2, design T6): from the plugin's marketplace,
-//! adding it first when the agent lacks it. `marketplace add` takes the marketplace's own
-//! repository, as an agent that knows the marketplace records it, never the plugin's own
-//! location; every row so far adds one with `<program> plugin marketplace add <repository>`. Any
-//! install's marketplace will do, one the agent knows first. A plugin from no marketplace, or only
-//! from ones no agent records a repository for, has no source to install from; an agent whose
-//! records couldn't be read is not offered Install, since what it knows is unknown.
+//! Installing a plugin into another agent (P6, P9, P11, A2, design T6): from where its installer
+//! takes it ([`install_from`]). A marketplace install adds the marketplace first when the agent
+//! lacks it; `marketplace add` takes the marketplace's own repository, as an agent that knows the
+//! marketplace records it, never the plugin's own location, and every marketplace row so far adds
+//! one with `<program> plugin marketplace add <repository>`.
 
-use super::{Found, Market, Marketplaces, Plugins, gone, row};
+use super::install_from::{InstallFrom, Source, cant_use, install_from};
+use super::{Found, Plugins, gone, row};
 use skillbinder_proto::*;
-use std::collections::BTreeMap;
 
 /// The commands an install runs, each as its program's arguments, in order.
 pub(super) type Commands = Vec<Vec<String>>;
@@ -44,10 +42,17 @@ impl Plugins {
                 "Update or uninstall it there instead.",
             ));
         }
-        let (market, step) = source(&files.markets, agent, &found.marketplaces)?;
-        let key = format!("{}@{market}", plugin.name);
+        let source = match install_from(files, agent, &found.marketplaces)? {
+            InstallFrom::Source(source) => source,
+            InstallFrom::CantUse => return Err(cant_use(agent)),
+        };
         let row = row(agent);
+        let key = source.key(&plugin.name, row.takes);
         let mut commands = Vec::new();
+        let step = match &source {
+            Source::Marketplace { step, .. } => step.clone(),
+            Source::Repository(_) | Source::Npm(_) => None,
+        };
         if let Some(step) = &step {
             commands.push(
                 ["plugin", "marketplace", "add", &step.repository]
@@ -63,7 +68,7 @@ impl Plugins {
             )
         })?);
         let plan = PluginInstallPlan {
-            source: market,
+            source: source.label().to_owned(),
             skills: plugin.skills.len(),
             hooks: files.hooks,
             mcp_servers: files.mcp_servers,
@@ -77,65 +82,23 @@ impl Plugins {
     }
 }
 
-/// Marks each plugin's agents that lack it and can't install it (A2): only agents whose records
-/// were read, since an unread agent's marketplaces are unknown.
-pub(super) fn mark_no_source(found: &mut Found) {
+/// Marks each plugin's agents that lack it and can't install it: those with no source (A2) and
+/// those that can't use it (P9). Only agents whose records were read, since an unread agent's
+/// marketplaces are unknown.
+pub(super) fn mark_unavailable(found: &mut Found) {
     for plugin in &mut found.plugins {
-        let markets = found
-            .files
-            .get(&plugin.id)
-            .map_or(&[][..], |files| &files.markets);
-        plugin.no_source = found
-            .marketplaces
-            .keys()
-            .copied()
-            .filter(|agent| plugin.install(*agent).is_none())
-            .filter(|agent| source(markets, *agent, &found.marketplaces).is_err())
-            .collect();
+        let Some(files) = found.files.get(&plugin.id) else {
+            continue;
+        };
+        for agent in found.marketplaces.keys().copied() {
+            if plugin.install(agent).is_some() {
+                continue;
+            }
+            match install_from(files, agent, &found.marketplaces) {
+                Ok(InstallFrom::Source(_)) => {}
+                Ok(InstallFrom::CantUse) => plugin.cant_use.push(agent),
+                Err(_) => plugin.no_source.push(agent),
+            }
+        }
     }
-}
-
-/// The marketplace `agent` installs from, of those the plugin's installs came from: one it knows,
-/// else one whose repository an agent records, which it adds first.
-fn source(
-    markets: &[Market],
-    agent: PluginAgent,
-    marketplaces: &BTreeMap<PluginAgent, Marketplaces>,
-) -> AppResult<(String, Option<MarketplaceStep>)> {
-    let known = marketplaces.get(&agent).ok_or_else(|| {
-        AppError::new(
-            ErrorCategory::Validation,
-            format!("Couldn't read {}'s plugins.", agent.name()),
-            "Check the agent's plugins with its own command. See logs for details.",
-        )
-    })?;
-    if let Some((market, _)) = markets
-        .iter()
-        .find(|(market, _)| known.contains_key(market))
-    {
-        return Ok((market.clone(), None));
-    }
-    markets
-        .iter()
-        .find_map(|(market, repository)| {
-            let repository = repository.clone().or_else(|| {
-                marketplaces
-                    .values()
-                    .find_map(|known| known.get(market).cloned().flatten())
-            })?;
-            let step = MarketplaceStep {
-                name: market.clone(),
-                repository,
-            };
-            Some((market.clone(), Some(step)))
-        })
-        .ok_or_else(no_source)
-}
-
-fn no_source() -> AppError {
-    AppError::new(
-        ErrorCategory::Validation,
-        "No source to install from.",
-        "Install it with the agent's own command.",
-    )
 }

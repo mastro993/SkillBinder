@@ -222,6 +222,7 @@ mod tests {
                 off: false,
             }],
             no_source: Vec::new(),
+            cant_use: Vec::new(),
         }
     }
 

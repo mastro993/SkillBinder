@@ -3,7 +3,9 @@
 mod codex;
 mod commands;
 mod copilot;
+mod gemini;
 mod install;
+mod pi;
 
 use super::*;
 use crate::logging::{LogConfig, Logger};

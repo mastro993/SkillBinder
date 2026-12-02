@@ -8,13 +8,18 @@ mod claude;
 mod codex;
 mod commands;
 mod copilot;
+mod gemini;
 mod install;
+mod install_from;
 mod json;
 mod listing;
 mod manifest;
 mod merge;
+mod pi;
 #[cfg(test)]
 mod tests;
+
+use install_from::{Formats, Takes};
 
 use crate::{
     logging::{Area, Level, Logger},
@@ -61,34 +66,52 @@ type Marketplaces = BTreeMap<String, Option<String>>;
 /// A marketplace an install came from, with its repository when its agent records it.
 type Market = (String, Option<String>);
 
-/// One plugin agent's row: what reads its records, logging what it reads around, and the
-/// program and arguments that change a plugin, given the agent's own name for it; `None` where
-/// its installer lacks that action (A8).
+/// One plugin agent's row: what reads its records, logging what it reads around, what its
+/// installer takes, and the program and arguments that change a plugin, given the agent's own
+/// name for it; `None` where its installer lacks that action (A8).
 struct Row {
     agent: PluginAgent,
     read: fn(&Places, &Logger) -> AppResult<Records>,
+    takes: Takes,
     program: &'static str,
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 3] = [
+const TABLE: [Row; 5] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
+        takes: Takes::Marketplace,
         program: "claude",
         arguments: claude::arguments,
     },
     Row {
         agent: PluginAgent::GitHubCopilot,
         read: copilot::read,
+        takes: Takes::Marketplace,
         program: "copilot",
         arguments: copilot::arguments,
     },
     Row {
         agent: PluginAgent::Codex,
         read: codex::read,
+        takes: Takes::Marketplace,
         program: "codex",
         arguments: codex::arguments,
+    },
+    Row {
+        agent: PluginAgent::Pi,
+        read: pi::read,
+        takes: Takes::PiPackage,
+        program: "pi",
+        arguments: pi::arguments,
+    },
+    Row {
+        agent: PluginAgent::GeminiCli,
+        read: gemini::read,
+        takes: Takes::GeminiExtension,
+        program: "gemini",
+        arguments: gemini::arguments,
     },
 ];
 
@@ -97,6 +120,8 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::ClaudeCode => &TABLE[0],
         PluginAgent::GitHubCopilot => &TABLE[1],
         PluginAgent::Codex => &TABLE[2],
+        PluginAgent::Pi => &TABLE[3],
+        PluginAgent::GeminiCli => &TABLE[4],
     }
 }
 
@@ -111,6 +136,13 @@ struct Files {
     /// The marketplaces its installs came from, in its installs' order, which an install into
     /// another agent picks from.
     markets: Vec<Market>,
+    /// Where it lives, as the first install that records it says, which a repository install
+    /// takes (T6).
+    location: Option<PluginLocation>,
+    /// Its npm package, when an install came from one.
+    npm: Option<String>,
+    /// The formats its installs' folders hold, which say which installers can use it (P9).
+    formats: Formats,
     /// The hook commands and MCP servers it adds, which its install's consent names (P11).
     hooks: usize,
     mcp_servers: usize,
@@ -148,7 +180,7 @@ fn read(places: &Places, chosen: &BTreeSet<String>, log: &Logger) -> Found {
     }
     let mut found = merge::found(installed, errors);
     found.marketplaces = marketplaces;
-    install::mark_no_source(&mut found);
+    install::mark_unavailable(&mut found);
     found
 }
 

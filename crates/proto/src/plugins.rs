@@ -14,11 +14,21 @@ pub enum PluginAgent {
     GitHubCopilot,
     /// Reads `~/.codex`.
     Codex,
+    /// Reads `~/.pi/agent`; calls a plugin a package.
+    Pi,
+    /// Reads `~/.gemini/extensions`; calls a plugin an extension.
+    GeminiCli,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 3] = [Self::ClaudeCode, Self::GitHubCopilot, Self::Codex];
+    pub const ALL: [Self; 5] = [
+        Self::ClaudeCode,
+        Self::GitHubCopilot,
+        Self::Codex,
+        Self::Pi,
+        Self::GeminiCli,
+    ];
 
     /// The agent's name as the user knows it.
     pub fn name(self) -> &'static str {
@@ -26,6 +36,8 @@ impl PluginAgent {
             Self::ClaudeCode => "Claude Code",
             Self::GitHubCopilot => "GitHub Copilot",
             Self::Codex => "Codex",
+            Self::Pi => "Pi",
+            Self::GeminiCli => "Gemini CLI",
         }
     }
 
@@ -35,6 +47,8 @@ impl PluginAgent {
             Self::ClaudeCode => "claude-code",
             Self::GitHubCopilot => "github-copilot",
             Self::Codex => "codex",
+            Self::Pi => "pi",
+            Self::GeminiCli => "gemini-cli",
         }
     }
 
@@ -42,8 +56,17 @@ impl PluginAgent {
     /// refreshes a whole marketplace (A8).
     pub fn updates(self) -> bool {
         match self {
-            Self::ClaudeCode | Self::GitHubCopilot => true,
+            Self::ClaudeCode | Self::GitHubCopilot | Self::Pi | Self::GeminiCli => true,
             Self::Codex => false,
+        }
+    }
+
+    /// The agent's own word for a plugin, which a tooltip shows beside "plugin" (P5).
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::ClaudeCode | Self::GitHubCopilot | Self::Codex => "plugin",
+            Self::Pi => "package",
+            Self::GeminiCli => "extension",
         }
     }
 }
@@ -186,6 +209,10 @@ pub struct Plugin {
     /// Your plugin agents without it that have no source to install it from (A2): it is local,
     /// or it comes from a marketplace they lack whose repository no agent records.
     pub no_source: Vec<PluginAgent>,
+    /// Your plugin agents without it whose installers can't use it (P9): they don't take any of
+    /// its formats, or take only a repository's root while it lives in a folder of one, or where
+    /// no agent records.
+    pub cant_use: Vec<PluginAgent>,
 }
 
 impl Plugin {
@@ -358,6 +385,7 @@ mod tests {
                 })
                 .collect(),
             no_source: Vec::new(),
+            cant_use: Vec::new(),
         }
     }
 
