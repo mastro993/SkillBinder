@@ -1,0 +1,7 @@
+{
+  "defaultProvider": "anthropic",
+  "packages": [
+    "git:github.com/mastro993/fstack",
+    "npm:@northwind/pi-tools"
+  ]
+}

@@ -3,7 +3,8 @@
 //! `fixtures/synthetic/home/.claude/plugins`; `settings.json` there turns `frontend-design` off.
 //! Copilot's `fstack` is a copy of Claude Code's, recorded one release behind; Copilot's
 //! `settings.json` and Codex's `config.toml`, which knows `fedemas` and nothing else, are in
-//! the fixture as they are.
+//! the fixture as they are. Pi's checkout of `fstack` is a copy of Claude Code's too; its
+//! `settings.json`, its npm package, and Gemini CLI's extension are in the fixture.
 
 use super::copy_tree;
 use serde_json::json;
@@ -51,7 +52,17 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
         plugins.join("known_marketplaces.json"),
         serde_json::to_string_pretty(&marketplaces)? + "\n",
     )?;
-    copilot(home)
+    copilot(home)?;
+    pi(home)
+}
+
+/// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`
+/// lists as `git:github.com/mastro993/fstack`.
+fn pi(home: &Path) -> anyhow::Result<()> {
+    copy_tree(
+        &home.join(".claude/plugins/cache/fedemas/fstack/0.9.0"),
+        &home.join(".pi/agent/git/github.com/mastro993/fstack"),
+    )
 }
 
 /// Writes GitHub Copilot's `config.json` with `fstack` from `fedemas` at 0.8.0, one release
