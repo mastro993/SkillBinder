@@ -31,6 +31,7 @@ fn recorder(bin: &Path, program: &str, calls: &Path, then: &str) {
     );
 }
 
+#[cfg(unix)]
 fn lines(path: &Path) -> Vec<String> {
     fs::read_to_string(path)
         .unwrap_or_default()

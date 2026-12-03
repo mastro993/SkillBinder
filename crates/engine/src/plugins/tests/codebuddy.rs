@@ -1,5 +1,6 @@
 //! CodeBuddy's row, read from records shaped as CodeBuddy Code 2.188.1 writes them.
 
+#[cfg(unix)]
 use super::commands::{setup_for, stub};
 use super::*;
 

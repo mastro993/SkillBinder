@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::{programs::Installers, shutdown::Shutdown};
+#[cfg(unix)]
 use std::thread;
 
 /// A program at `directory/name` running `script`.

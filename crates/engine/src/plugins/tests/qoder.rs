@@ -1,9 +1,8 @@
 //! Qoder's row, read from records shaped as Qoder CLI 1.1.104 writes them, and its commands
 //! against a fake `qodercli`.
 
-use super::commands::setup_for;
 #[cfg(unix)]
-use super::commands::stub;
+use super::commands::{setup_for, stub};
 use super::*;
 
 impl World {

@@ -1,9 +1,8 @@
 //! Kode's row, read from records shaped as Kode 2.2.1 writes them, and its commands against a
 //! fake `kode`.
 
-use super::commands::setup_for;
 #[cfg(unix)]
-use super::commands::stub;
+use super::commands::{setup_for, stub};
 use super::*;
 
 impl World {

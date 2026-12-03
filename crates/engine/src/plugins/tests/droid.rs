@@ -1,6 +1,8 @@
 //! Droid's row, read from records shaped as Droid 1.25.0 writes them.
 
-use super::commands::{setup_for, stub};
+use super::commands::setup_for;
+#[cfg(unix)]
+use super::commands::stub;
 use super::*;
 
 impl World {
