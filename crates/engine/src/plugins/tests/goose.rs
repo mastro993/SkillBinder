@@ -76,14 +76,20 @@ fn goose_lists_its_plugins_with_their_repository_and_off() {
 fn gooses_config_turns_a_plugin_off_by_its_folder() {
     let mut world = World::new();
     world.goose(&world.home());
-    let config = world.root.path().join("xdg");
+    // Goose's config folder: Windows' app strategy on Windows, XDG's elsewhere.
+    let (variable, file) = if cfg!(windows) {
+        ("APPDATA", "Block/goose/config/config.yaml")
+    } else {
+        ("XDG_CONFIG_HOME", "goose/config.yaml")
+    };
+    let config = world.root.path().join("config-home");
     let folder = world
         .home()
         .join(".agents")
         .join("plugins")
         .join("code-review");
     write(
-        &config.join("goose/config.yaml"),
+        &config.join(file),
         // Quoted, as Goose writes a Windows folder's backslashes.
         format!(
             "GOOSE_PROVIDER: openai\nplugins:\n  '{}':\n    enabled: false\n",
@@ -93,7 +99,7 @@ fn gooses_config_turns_a_plugin_off_by_its_folder() {
     assert!(!plugin(&world.read(&["goose"]), "code-review").installs[0].off);
     world
         .environment
-        .insert("XDG_CONFIG_HOME".into(), config.display().to_string());
+        .insert(variable.into(), config.display().to_string());
     assert!(plugin(&world.read(&["goose"]), "code-review").installs[0].off);
 }
 

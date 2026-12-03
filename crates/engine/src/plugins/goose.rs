@@ -4,17 +4,22 @@
 //! `.goose-plugin-install.json` saying where it came from (`source`, `source_type` `git` or
 //! `local`); its name, version, and description are its Agent Plugins manifest's or its Gemini
 //! extension manifest's. No other row reads that folder. A plugin is off when the `plugins` map in
-//! Goose's `config.yaml` (`config/` under `GOOSE_PATH_ROOT`, else `goose/` in `XDG_CONFIG_HOME`,
-//! else `~/.config/goose`) sets its folder's `enabled` false, or when `disabledPlugins` in
-//! `.config/goose/settings.json` under `GOOSE_PATH_ROOT`, else home, names it. `goose plugin
-//! install <url>` takes a repository whose root holds either manifest, and `update` the plugin's
-//! name; Goose has no uninstall, so no Uninstall (A8).
+//! Goose's `config.yaml` (`config/` under `GOOSE_PATH_ROOT`, else `Block\goose\config` in
+//! `%APPDATA%` on Windows and `goose/` in `XDG_CONFIG_HOME` or `~/.config` elsewhere) sets its
+//! folder's `enabled` false, or when `disabledPlugins` in `.config/goose/settings.json` under
+//! `GOOSE_PATH_ROOT`, else home, on every platform, names it. `goose plugin install <url>` takes a
+//! repository whose root holds either manifest, and `update` the plugin's name; Goose has no
+//! uninstall, so no Uninstall (A8).
 
 use super::{Installed, Records, json, manifest, merge::address, yaml};
 use crate::{logging::Logger, places::Places, storage};
 use serde::Deserialize;
 use skillbinder_proto::*;
-use std::{fs, io::ErrorKind, path::Path};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 /// The files that name a plugin, in the order Goose reads them.
 const ABOUT: [&str; 4] = [
@@ -73,10 +78,7 @@ pub(super) fn read(places: &Places, _: &Logger) -> AppResult<Records> {
     folders.sort();
     let config = match &root {
         Some(root) => root.join("config"),
-        None => places
-            .variable("XDG_CONFIG_HOME")
-            .unwrap_or_else(|| places.home.join(".config"))
-            .join("goose"),
+        None => config_folder(places),
     };
     let config = yaml::read(&config.join("config.yaml"))?.unwrap_or(yaml_rust2::Yaml::Null);
     let settings: Settings = json::read(
@@ -119,6 +121,25 @@ pub(super) fn read(places: &Places, _: &Logger) -> AppResult<Records> {
         installed,
         marketplaces: Default::default(),
     })
+}
+
+/// Goose's config folder without `GOOSE_PATH_ROOT`: etcetera's app strategy for author `Block`
+/// and app `goose`, which is Windows' on Windows and XDG's everywhere else, macOS included.
+fn config_folder(places: &Places) -> PathBuf {
+    if cfg!(windows) {
+        places
+            .variable("APPDATA")
+            .unwrap_or_else(|| places.home.join("AppData").join("Roaming"))
+            .join("Block")
+            .join("goose")
+            .join("config")
+    } else {
+        places
+            .variable("XDG_CONFIG_HOME")
+            .filter(|path| path.is_absolute())
+            .unwrap_or_else(|| places.home.join(".config"))
+            .join("goose")
+    }
 }
 
 /// Whether `config.yaml`'s `plugins` map, keyed by each plugin's folder as Goose spells it (each
