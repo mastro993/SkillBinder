@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lint-kit",
+  "version": "1.2.0",
+  "description": "Lint configuration checks for Northwind services.",
+  "repository": "https://git.example.invalid/northwind/lint-kit"
+}

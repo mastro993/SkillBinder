@@ -11,6 +11,9 @@
 //! Qwen Code's `fstack` extension is a copy of Claude Code's, converted from `fedemas`, and
 //! CodeBuddy's `fstack`, recorded as Claude Code records it, is too. Droid's `fstack` is a copy
 //! converted as Droid converts it, from the marketplace Droid names `fstack` after its repository.
+//! The agents that install from a repository's root are in [`repository_rows`].
+
+mod repository_rows;
 
 use super::copy_tree;
 use serde_json::json;
@@ -66,7 +69,8 @@ pub(super) fn write(home: &Path) -> anyhow::Result<()> {
     grok(home)?;
     qwen(home)?;
     codebuddy(home)?;
-    droid(home)
+    droid(home)?;
+    repository_rows::write(home)
 }
 
 /// Copies Claude Code's `fstack` to Pi's checkout of its repository, which Pi's `settings.json`

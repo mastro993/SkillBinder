@@ -1,10 +1,11 @@
 //! Where an agent installs a plugin from (design T6, P9), from what its installer takes: a
-//! marketplace, as the installer calls it, a repository's root, or an npm package. A plugin's
-//! formats are read from its installs' folders. An installer that takes only a repository's root
-//! can't use a plugin that lives in a folder of one, or whose location no agent records; one that
-//! takes Claude Code plugins can't use a plugin from no marketplace without a Claude manifest. A
-//! local plugin has no source to install from (A2), and an agent whose records couldn't be read is
-//! never offered Install, since what it knows is unknown.
+//! marketplace, as the installer calls it, a repository's root, an npm package, or nothing
+//! SkillBinder can name. A plugin's formats are read from its installs' folders. An installer that
+//! takes only a repository's root can't use a plugin that lives in a folder of one, or whose
+//! location no agent records; one that takes Claude Code plugins can't use a plugin from no
+//! marketplace without a Claude manifest. A local plugin has no source to install from (A2), nor
+//! has any plugin for an installer that takes only its own catalog or a folder, and an agent whose
+//! records couldn't be read is never offered Install, since what it knows is unknown.
 
 use super::{Files, Marketplaces, droid, merge::address, qwen};
 use skillbinder_proto::*;
@@ -18,8 +19,20 @@ pub(super) enum Takes {
     /// Pi packages: an npm package, or a repository's root holding `skills/` or a `package.json`
     /// `pi` key, as `npm:<package>` or `git:<host>/<path>`.
     PiPackage,
-    /// Gemini extensions: a repository's root holding `gemini-extension.json`, as its URL.
-    GeminiExtension,
+    /// A repository's root holding a format the installer takes, on the hosts it reads, as its
+    /// URL.
+    RepositoryRoot(fn(Formats) -> bool, Hosts),
+    /// Nothing SkillBinder can name: Kiro CLI installs a power only from its own catalog or a
+    /// folder.
+    Nothing,
+}
+
+/// The hosts a repository installer reads.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Hosts {
+    Any,
+    /// Only github.com, as Reasonix reads.
+    GitHub,
 }
 
 /// What a marketplace installer calls a marketplace, which its key for a plugin names.
@@ -40,8 +53,12 @@ pub(super) enum Called {
 pub(super) struct Formats {
     /// `.claude-plugin/plugin.json`.
     claude: bool,
+    /// `.codex-plugin/plugin.json`.
+    codex: bool,
     /// `gemini-extension.json` at the root.
     gemini: bool,
+    /// An Agent Plugins `plugin.json` at the root.
+    agent_plugins: bool,
     /// A root `skills/` folder or a `package.json` `pi` key.
     pi: bool,
 }
@@ -55,7 +72,9 @@ impl Formats {
             .is_some_and(|package| package.get("pi").is_some());
         Self {
             claude: root.join(".claude-plugin/plugin.json").is_file(),
+            codex: root.join(".codex-plugin/plugin.json").is_file(),
             gemini: root.join("gemini-extension.json").is_file(),
+            agent_plugins: root.join("plugin.json").is_file(),
             pi: pi_key || root.join("skills").is_dir(),
         }
     }
@@ -64,9 +83,36 @@ impl Formats {
     pub(super) fn union(self, other: Self) -> Self {
         Self {
             claude: self.claude || other.claude,
+            codex: self.codex || other.codex,
             gemini: self.gemini || other.gemini,
+            agent_plugins: self.agent_plugins || other.agent_plugins,
             pi: self.pi || other.pi,
         }
+    }
+
+    /// A Claude Code plugin, which Cortex Code installs.
+    pub(super) fn claude(self) -> bool {
+        self.claude
+    }
+
+    /// A Claude Code or Codex plugin, which Reasonix installs.
+    pub(super) fn claude_or_codex(self) -> bool {
+        self.claude || self.codex
+    }
+
+    /// A Gemini extension, which Gemini CLI installs.
+    pub(super) fn gemini(self) -> bool {
+        self.gemini
+    }
+
+    /// An Agent Plugins package, which Hermes Agent installs.
+    pub(super) fn agent_plugins(self) -> bool {
+        self.agent_plugins
+    }
+
+    /// An Agent Plugins package or a Gemini extension, which Goose installs.
+    pub(super) fn agent_plugins_or_gemini(self) -> bool {
+        self.agent_plugins || self.gemini
     }
 }
 
@@ -102,8 +148,8 @@ impl Source {
                 format!("{called}:{name}")
             }
             (Self::Marketplace { called, .. }, _) => format!("{name}@{called}"),
-            (Self::Repository(address), Takes::GeminiExtension) => format!("https://{address}"),
-            (Self::Repository(address), _) => format!("git:{address}"),
+            (Self::Repository(address), Takes::PiPackage) => format!("git:{address}"),
+            (Self::Repository(address), _) => format!("https://{address}"),
             (Self::Npm(package), _) => format!("npm:{package}"),
         }
     }
@@ -143,19 +189,27 @@ pub(super) fn install_from(
         Takes::Marketplace(_) => Ok(InstallFrom::CantUse),
         Takes::PiPackage => Ok(match &files.npm {
             Some(package) => InstallFrom::Source(Source::Npm(package.clone())),
-            None => root(files, files.formats.pi),
+            None => root(files, files.formats.pi, Hosts::Any),
         }),
-        Takes::GeminiExtension => Ok(root(files, files.formats.gemini)),
+        Takes::RepositoryRoot(takes, hosts) => Ok(root(files, takes(files.formats), hosts)),
+        Takes::Nothing => Err(no_source()),
     }
 }
 
-/// The plugin's repository, when it lives at the root of one with `format`.
-fn root(files: &Files, format: bool) -> InstallFrom {
-    match &files.location {
-        Some(location) if location.path.is_none() && format => {
-            InstallFrom::Source(Source::Repository(address(&location.repository)))
-        }
-        _ => InstallFrom::CantUse,
+/// The plugin's repository, when it lives at the root of one with `format` on a host the
+/// installer reads.
+fn root(files: &Files, format: bool, hosts: Hosts) -> InstallFrom {
+    let Some(location) = files
+        .location
+        .as_ref()
+        .filter(|l| l.path.is_none() && format)
+    else {
+        return InstallFrom::CantUse;
+    };
+    let repository = address(&location.repository);
+    match hosts {
+        Hosts::GitHub if !repository.starts_with("github.com/") => InstallFrom::CantUse,
+        _ => InstallFrom::Source(Source::Repository(repository)),
     }
 }
 

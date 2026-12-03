@@ -4,15 +4,20 @@ mod codebuddy;
 mod codex;
 mod commands;
 mod copilot;
+mod cortex;
 mod deepagents;
 mod droid;
 mod gemini;
+mod goose;
 mod grok;
+mod hermes;
 mod install;
+mod kiro;
 mod kode;
 mod pi;
 mod qoder;
 mod qwen;
+mod reasonix;
 
 use super::*;
 use crate::logging::{LogConfig, Logger};
@@ -27,7 +32,7 @@ struct World {
 }
 
 /// Every plugin agent.
-const ALL: [&str; 10] = [
+const ALL: [&str; 15] = [
     "claude-code",
     "github-copilot",
     "codex",
@@ -38,6 +43,11 @@ const ALL: [&str; 10] = [
     "qwen-code",
     "codebuddy",
     "droid",
+    "cortex",
+    "hermes-agent",
+    "goose",
+    "reasonix",
+    "kiro-cli",
 ];
 
 const FSTACK_SKILLS: [&str; 10] = [
@@ -495,6 +505,11 @@ fn reading_and_previews_leave_the_agents_folders_byte_identical() {
     world.deepagents();
     world.qoder(&world.home().join(".qoder"));
     world.kode(&world.home().join(".kode"));
+    world.cortex(&world.home().join(".snowflake/cortex"), true);
+    world.hermes(&world.home().join(".hermes"));
+    world.goose(&world.home());
+    world.reasonix();
+    world.kiro();
     let before = tree(&world.home());
     let plugins = Plugins::default();
     world.refresh(&plugins, &ALL);

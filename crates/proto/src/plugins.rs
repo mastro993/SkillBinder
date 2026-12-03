@@ -32,11 +32,21 @@ pub enum PluginAgent {
     CodeBuddy,
     /// Factory's Droid; reads `~/.factory`.
     Droid,
+    /// Snowflake's Cortex Code; reads `~/.snowflake/cortex`.
+    Cortex,
+    /// Nous Research's Hermes Agent; reads `~/.hermes`.
+    HermesAgent,
+    /// Reads `~/.agents/plugins`.
+    Goose,
+    /// Reads `~/.reasonix`.
+    Reasonix,
+    /// Reads `~/.kiro/powers`, whose plugins are powers.
+    KiroCli,
 }
 
 impl PluginAgent {
     /// Every plugin agent, in the order their rows list.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 17] = [
         Self::ClaudeCode,
         Self::GitHubCopilot,
         Self::Codex,
@@ -49,6 +59,11 @@ impl PluginAgent {
         Self::QwenCode,
         Self::CodeBuddy,
         Self::Droid,
+        Self::Cortex,
+        Self::HermesAgent,
+        Self::Goose,
+        Self::Reasonix,
+        Self::KiroCli,
     ];
 
     /// The agent's name as the user knows it.
@@ -66,6 +81,11 @@ impl PluginAgent {
             Self::QwenCode => "Qwen Code",
             Self::CodeBuddy => "CodeBuddy",
             Self::Droid => "Droid",
+            Self::Cortex => "Cortex Code",
+            Self::HermesAgent => "Hermes Agent",
+            Self::Goose => "Goose",
+            Self::Reasonix => "Reasonix",
+            Self::KiroCli => "Kiro CLI",
         }
     }
 
@@ -84,12 +104,17 @@ impl PluginAgent {
             Self::QwenCode => "qwen-code",
             Self::CodeBuddy => "codebuddy",
             Self::Droid => "droid",
+            Self::Cortex => "cortex",
+            Self::HermesAgent => "hermes-agent",
+            Self::Goose => "goose",
+            Self::Reasonix => "reasonix",
+            Self::KiroCli => "kiro-cli",
         }
     }
 
     /// Its installer updates one plugin, so a behind install gets Update; Codex's only update
-    /// refreshes a whole marketplace, Gemini CLI's asks its own consent again, and Kode has none
-    /// (A8).
+    /// refreshes a whole marketplace, Gemini CLI's asks its own consent again, and Kode, Reasonix,
+    /// and Kiro CLI have none (A8).
     pub fn updates(self) -> bool {
         match self {
             Self::ClaudeCode
@@ -100,8 +125,11 @@ impl PluginAgent {
             | Self::Grok
             | Self::QwenCode
             | Self::CodeBuddy
-            | Self::Droid => true,
-            Self::Codex | Self::GeminiCli | Self::Kode => false,
+            | Self::Droid
+            | Self::Cortex
+            | Self::HermesAgent
+            | Self::Goose => true,
+            Self::Codex | Self::GeminiCli | Self::Kode | Self::Reasonix | Self::KiroCli => false,
         }
     }
 
@@ -116,9 +144,14 @@ impl PluginAgent {
             | Self::Kode
             | Self::Grok
             | Self::CodeBuddy
-            | Self::Droid => "plugin",
+            | Self::Droid
+            | Self::Cortex
+            | Self::HermesAgent
+            | Self::Goose
+            | Self::Reasonix => "plugin",
             Self::Pi => "package",
             Self::GeminiCli | Self::QwenCode => "extension",
+            Self::KiroCli => "power",
         }
     }
 }

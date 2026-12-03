@@ -317,7 +317,8 @@ fn install_takes_any_installs_marketplace_when_the_first_install_has_none() {
     let matt = plugin_named(&current, "mattpocock-skills");
     let agents: Vec<PluginAgent> = matt.installs.iter().map(|install| install.agent).collect();
     assert_eq!(agents, [PluginAgent::GitHubCopilot, PluginAgent::Codex]);
-    assert!(matt.no_source.is_empty(), "{:?}", matt.no_source);
+    // Only Kiro CLI, which installs from its own catalog alone, has no source (A2).
+    assert_eq!(matt.no_source, [PluginAgent::KiroCli]);
     let plan = plugins
         .plan_install(&matt.id, PluginAgent::ClaudeCode)
         .unwrap();
