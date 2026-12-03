@@ -1,0 +1,5 @@
+plugins:
+  enabled:
+    - lint-kit
+  disabled: []
+_config_version: 56
