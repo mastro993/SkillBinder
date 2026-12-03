@@ -1,5 +1,6 @@
 //! Grok Build's row, read from records shaped as Grok 1.0.98 writes them.
 
+#[cfg(unix)]
 use super::commands::{setup_for, stub};
 use super::*;
 

@@ -1,6 +1,7 @@
 //! Qwen Code's row, read from records shaped as Qwen Code 0.29.2 writes them.
 
 use super::super::install_from::{InstallFrom, Source};
+#[cfg(unix)]
 use super::commands::{setup_for, stub};
 use super::*;
 

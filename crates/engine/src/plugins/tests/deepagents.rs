@@ -1,9 +1,8 @@
 //! Deep Agents' row, read from records shaped as Deep Agents Code 0.2.16 writes them, and its
 //! commands against a fake `dcode`.
 
-use super::commands::setup_for;
 #[cfg(unix)]
-use super::commands::stub;
+use super::commands::{setup_for, stub};
 use super::*;
 
 /// Where Deep Agents clones its built-in `langchain-plugins`: the SHA-256 of
