@@ -17,7 +17,7 @@ Library becomes the one place for every skill their agents load: it lists plugin
 In:
 
 - Plugin skills listed in Library and on agent pages, read-only (ADR 0041); Library's Plugins tab, a plugin page, and a read-only plugin skill page.
-- Reading user-scope plugins, and installing, updating, and uninstalling them through the agent's own installer, for the 21 agents with an installer SkillBinder can run ([Agents](plugins/plugin-agents.md#first-version-agents-with-an-installer-skillbinder-can-run-p2)), added a few per slice; adding a plugin's marketplace first after a confirmation.
+- Reading user-scope plugins, and installing, updating, and uninstalling them through the agent's own installer, for the 17 agents with an installer SkillBinder can run ([Agents](plugins/plugin-agents.md#first-version-agents-with-an-installer-skillbinder-can-run-p2)), added a few per slice; adding a plugin's marketplace first after a confirmation.
 - The "Also in <plugin>" mark on a library skill whose slug a plugin skill shares.
 - The command line tool and MCP server's plugin commands.
 
@@ -143,7 +143,7 @@ See [Acceptance and slices](plugins/acceptance.md).
 
 ## Slices
 
-See [Acceptance and slices](plugins/acceptance.md#slices). In order: S0 docs, S1 Claude Code plugins listed, S2 Library mark, S3 Claude Code uninstall and update, S4 GitHub Copilot and Codex (the first installs into another agent), S5 Droid, Grok, CodeBuddy, Qwen Code, S6 Deep Agents, Qoder, Kode (OpenClaw and Augment moved to Later), S7 Pi, Gemini CLI (Antigravity CLI moved to Later), S8 Cortex, Devin, Hermes, Goose, Kiro CLI, Reasonix, Autohand, AstrBot, S9 command line and MCP server.
+See [Acceptance and slices](plugins/acceptance.md#slices). In order: S0 docs, S1 Claude Code plugins listed, S2 Library mark, S3 Claude Code uninstall and update, S4 GitHub Copilot and Codex (the first installs into another agent), S5 Droid, Grok, CodeBuddy, Qwen Code, S6 Deep Agents, Qoder, Kode (OpenClaw and Augment moved to Later), S7 Pi, Gemini CLI (Antigravity CLI moved to Later), S8 Cortex, Hermes, Goose, Kiro CLI, Reasonix (Devin and Windsurf, Autohand, and AstrBot moved to Later), S9 command line and MCP server.
 
 ## Open questions
 
