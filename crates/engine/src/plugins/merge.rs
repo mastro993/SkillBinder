@@ -105,8 +105,12 @@ pub(super) fn found(installed: Vec<Installed>, errors: Vec<(PluginAgent, AppErro
 }
 
 /// Pi's install pins its version: a Git ref, or an npm spec with a version, which `pi update`
-/// never moves (A10). No other agent's update is confirmed to leave a ref, so theirs keep Update.
+/// never moves (A10); so does Hermes Agent's install pinned to a commit, which its reader keeps as
+/// the ref. No other agent's update is confirmed to leave a ref, so theirs keep Update.
 fn pinned(install: &Installed) -> bool {
+    if install.install.agent == PluginAgent::HermesAgent {
+        return matches!(&install.source, PluginSource::Git(l) if l.git_ref.is_some());
+    }
     if install.install.agent != PluginAgent::Pi {
         return false;
     }

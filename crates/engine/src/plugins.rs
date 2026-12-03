@@ -9,13 +9,17 @@ mod codebuddy;
 mod codex;
 mod commands;
 mod copilot;
+mod cortex;
 mod deepagents;
 mod droid;
 mod gemini;
+mod goose;
 mod grok;
+mod hermes;
 mod install;
 mod install_from;
 mod json;
+mod kiro;
 mod kode;
 mod listing;
 mod manifest;
@@ -23,8 +27,10 @@ mod merge;
 mod pi;
 mod qoder;
 mod qwen;
+mod reasonix;
 #[cfg(test)]
 mod tests;
+mod yaml;
 
 use install_from::{Called, Formats, Takes};
 
@@ -84,7 +90,7 @@ struct Row {
     arguments: fn(PluginAction, &str) -> Option<Vec<String>>,
 }
 
-const TABLE: [Row; 12] = [
+const TABLE: [Row; 17] = [
     Row {
         agent: PluginAgent::ClaudeCode,
         read: claude::read,
@@ -116,7 +122,7 @@ const TABLE: [Row; 12] = [
     Row {
         agent: PluginAgent::GeminiCli,
         read: gemini::read,
-        takes: Takes::GeminiExtension,
+        takes: Takes::RepositoryRoot(Formats::gemini),
         program: "gemini",
         arguments: gemini::arguments,
     },
@@ -169,6 +175,41 @@ const TABLE: [Row; 12] = [
         program: "droid",
         arguments: droid::arguments,
     },
+    Row {
+        agent: PluginAgent::Cortex,
+        read: cortex::read,
+        takes: Takes::RepositoryRoot(Formats::claude),
+        program: "cortex",
+        arguments: cortex::arguments,
+    },
+    Row {
+        agent: PluginAgent::HermesAgent,
+        read: hermes::read,
+        takes: Takes::RepositoryRoot(Formats::agent_plugins),
+        program: "hermes",
+        arguments: hermes::arguments,
+    },
+    Row {
+        agent: PluginAgent::Goose,
+        read: goose::read,
+        takes: Takes::RepositoryRoot(Formats::agent_plugins_or_gemini),
+        program: "goose",
+        arguments: goose::arguments,
+    },
+    Row {
+        agent: PluginAgent::Reasonix,
+        read: reasonix::read,
+        takes: Takes::RepositoryRoot(Formats::claude_or_codex),
+        program: "reasonix",
+        arguments: reasonix::arguments,
+    },
+    Row {
+        agent: PluginAgent::KiroCli,
+        read: kiro::read,
+        takes: Takes::Nothing,
+        program: "kiro-cli",
+        arguments: kiro::arguments,
+    },
 ];
 
 fn row(agent: PluginAgent) -> &'static Row {
@@ -185,6 +226,11 @@ fn row(agent: PluginAgent) -> &'static Row {
         PluginAgent::QwenCode => &TABLE[9],
         PluginAgent::CodeBuddy => &TABLE[10],
         PluginAgent::Droid => &TABLE[11],
+        PluginAgent::Cortex => &TABLE[12],
+        PluginAgent::HermesAgent => &TABLE[13],
+        PluginAgent::Goose => &TABLE[14],
+        PluginAgent::Reasonix => &TABLE[15],
+        PluginAgent::KiroCli => &TABLE[16],
     }
 }
 
