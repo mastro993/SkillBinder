@@ -19,11 +19,20 @@ pub(super) enum Takes {
     /// Pi packages: an npm package, or a repository's root holding `skills/` or a `package.json`
     /// `pi` key, as `npm:<package>` or `git:<host>/<path>`.
     PiPackage,
-    /// A repository's root holding a format the installer takes, as its URL.
-    RepositoryRoot(fn(Formats) -> bool),
+    /// A repository's root holding a format the installer takes, on the hosts it reads, as its
+    /// URL.
+    RepositoryRoot(fn(Formats) -> bool, Hosts),
     /// Nothing SkillBinder can name: Kiro CLI installs a power only from its own catalog or a
     /// folder.
     Nothing,
+}
+
+/// The hosts a repository installer reads.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Hosts {
+    Any,
+    /// Only github.com, as Reasonix reads.
+    GitHub,
 }
 
 /// What a marketplace installer calls a marketplace, which its key for a plugin names.
@@ -180,20 +189,27 @@ pub(super) fn install_from(
         Takes::Marketplace(_) => Ok(InstallFrom::CantUse),
         Takes::PiPackage => Ok(match &files.npm {
             Some(package) => InstallFrom::Source(Source::Npm(package.clone())),
-            None => root(files, files.formats.pi),
+            None => root(files, files.formats.pi, Hosts::Any),
         }),
-        Takes::RepositoryRoot(takes) => Ok(root(files, takes(files.formats))),
+        Takes::RepositoryRoot(takes, hosts) => Ok(root(files, takes(files.formats), hosts)),
         Takes::Nothing => Err(no_source()),
     }
 }
 
-/// The plugin's repository, when it lives at the root of one with `format`.
-fn root(files: &Files, format: bool) -> InstallFrom {
-    match &files.location {
-        Some(location) if location.path.is_none() && format => {
-            InstallFrom::Source(Source::Repository(address(&location.repository)))
-        }
-        _ => InstallFrom::CantUse,
+/// The plugin's repository, when it lives at the root of one with `format` on a host the
+/// installer reads.
+fn root(files: &Files, format: bool, hosts: Hosts) -> InstallFrom {
+    let Some(location) = files
+        .location
+        .as_ref()
+        .filter(|l| l.path.is_none() && format)
+    else {
+        return InstallFrom::CantUse;
+    };
+    let repository = address(&location.repository);
+    match hosts {
+        Hosts::GitHub if !repository.starts_with("github.com/") => InstallFrom::CantUse,
+        _ => InstallFrom::Source(Source::Repository(repository)),
     }
 }
 

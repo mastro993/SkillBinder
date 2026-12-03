@@ -58,6 +58,32 @@ fn reasonix_packages_list_and_one_from_a_marketplace_folder_joins_claude_codes()
 }
 
 #[test]
+fn reasonix_takes_only_a_repository_on_github() {
+    let world = World::new();
+    world.reasonix();
+    let cortex = world.home().join(".snowflake/cortex");
+    world.cortex(&cortex, true);
+    let kit = cortex.join("plugins/northwind-kit");
+    write(
+        &kit.join(".claude-plugin/plugin.json"),
+        json!({"name": "northwind-kit"}).to_string(),
+    );
+    let registry = cortex.join("plugins/registry.json");
+    let mut entries: serde_json::Value =
+        serde_json::from_slice(&fs::read(&registry).unwrap()).unwrap();
+    entries["northwind-kit"] =
+        json!({"source": "https://git.example.com/northwind/kit.git#main", "active": true});
+    write(&registry, entries.to_string());
+    let found = world.read(&["cortex", "reasonix"]);
+    // Check 17: Reasonix reads GitHub only (P9).
+    assert_eq!(
+        plugin(&found, "northwind-kit").cant_use,
+        [PluginAgent::Reasonix]
+    );
+    assert!(plugin(&found, "fstack").cant_use.is_empty());
+}
+
+#[test]
 fn another_version_of_reasonixs_packages_is_its_error() {
     let world = World::new();
     world.reasonix_packages(&json!({"version": 2, "plugins": []}));

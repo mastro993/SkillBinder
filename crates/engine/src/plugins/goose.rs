@@ -57,7 +57,8 @@ pub(super) fn read(places: &Places, _: &Logger) -> AppResult<Records> {
     let plugins = root
         .as_ref()
         .unwrap_or(&places.home)
-        .join(".agents/plugins");
+        .join(".agents")
+        .join("plugins");
     let mut folders: Vec<_> = match fs::read_dir(&plugins) {
         Ok(entries) => entries
             .flatten()
@@ -120,7 +121,8 @@ pub(super) fn read(places: &Places, _: &Logger) -> AppResult<Records> {
     })
 }
 
-/// Whether `config.yaml`'s `plugins` map, keyed by each plugin's folder, turns `folder` off.
+/// Whether `config.yaml`'s `plugins` map, keyed by each plugin's folder as Goose spells it (each
+/// part joined with the platform's separator), turns `folder` off.
 fn turned_off(config: &yaml_rust2::Yaml, folder: &Path) -> bool {
     config["plugins"][folder.to_string_lossy().as_ref()]["enabled"].as_bool() == Some(false)
 }

@@ -77,11 +77,16 @@ fn gooses_config_turns_a_plugin_off_by_its_folder() {
     let mut world = World::new();
     world.goose(&world.home());
     let config = world.root.path().join("xdg");
-    let folder = world.home().join(".agents/plugins/code-review");
+    let folder = world
+        .home()
+        .join(".agents")
+        .join("plugins")
+        .join("code-review");
     write(
         &config.join("goose/config.yaml"),
+        // Quoted, as Goose writes a Windows folder's backslashes.
         format!(
-            "GOOSE_PROVIDER: openai\nplugins:\n  {}:\n    enabled: false\n",
+            "GOOSE_PROVIDER: openai\nplugins:\n  '{}':\n    enabled: false\n",
             folder.display()
         ),
     );

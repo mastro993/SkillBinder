@@ -32,7 +32,7 @@ mod reasonix;
 mod tests;
 mod yaml;
 
-use install_from::{Called, Formats, Takes};
+use install_from::{Called, Formats, Hosts, Takes};
 
 use crate::{
     logging::{Area, Level, Logger},
@@ -122,7 +122,7 @@ const TABLE: [Row; 17] = [
     Row {
         agent: PluginAgent::GeminiCli,
         read: gemini::read,
-        takes: Takes::RepositoryRoot(Formats::gemini),
+        takes: Takes::RepositoryRoot(Formats::gemini, Hosts::Any),
         program: "gemini",
         arguments: gemini::arguments,
     },
@@ -178,28 +178,28 @@ const TABLE: [Row; 17] = [
     Row {
         agent: PluginAgent::Cortex,
         read: cortex::read,
-        takes: Takes::RepositoryRoot(Formats::claude),
+        takes: Takes::RepositoryRoot(Formats::claude, Hosts::Any),
         program: "cortex",
         arguments: cortex::arguments,
     },
     Row {
         agent: PluginAgent::HermesAgent,
         read: hermes::read,
-        takes: Takes::RepositoryRoot(Formats::agent_plugins),
+        takes: Takes::RepositoryRoot(Formats::agent_plugins, Hosts::Any),
         program: "hermes",
         arguments: hermes::arguments,
     },
     Row {
         agent: PluginAgent::Goose,
         read: goose::read,
-        takes: Takes::RepositoryRoot(Formats::agent_plugins_or_gemini),
+        takes: Takes::RepositoryRoot(Formats::agent_plugins_or_gemini, Hosts::Any),
         program: "goose",
         arguments: goose::arguments,
     },
     Row {
         agent: PluginAgent::Reasonix,
         read: reasonix::read,
-        takes: Takes::RepositoryRoot(Formats::claude_or_codex),
+        takes: Takes::RepositoryRoot(Formats::claude_or_codex, Hosts::GitHub),
         program: "reasonix",
         arguments: reasonix::arguments,
     },
