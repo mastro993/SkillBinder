@@ -6,7 +6,9 @@ mod places;
 
 use super::resolve::{self, Agents};
 use super::{explore, repositories, sync, updates};
-use crate::native_view::{Activity, Places, held};
+use crate::activity::Activity;
+use crate::pages::library::targets::held;
+use crate::snapshot_query::Places;
 use skillbinder_proto::command_line::{Change, CommandError};
 use skillbinder_proto::{
     AddSkills, AppSnapshot, CopyChoice, LibrarySnapshot, ManagedCopy, OrganizationChange, Preset,

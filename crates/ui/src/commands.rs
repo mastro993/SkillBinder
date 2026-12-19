@@ -1,7 +1,7 @@
 //! Requests from the `skillbinder` command (ADR 0022). The app's command server hands each one to
-//! a foreground task through a channel, as the tray's backends hand it clicks, and relays its
-//! replies and the user's answers. A command keeps the app running while it is connected or its
-//! change runs, so an app started for it with no icon quits once the last one ends.
+//! the app's state on the UI thread, and relays its replies and the user's answers. A command
+//! keeps the app running while it is connected or its change runs, so an app started for it with
+//! no window quits once the last one ends.
 
 mod consent;
 mod explore;
@@ -16,35 +16,22 @@ mod sync;
 mod testing;
 mod updates;
 
-use crate::gate::Gate;
-use crate::tray::tray_may_show;
-use gpui_kit::{App, Global};
-use skillbinder_client::Client;
+use crate::state::{State, Ui};
+use rune::AppHandle;
 use skillbinder_proto::command_line::{
     CommandError, Failure, Find, Output, Progress, Question, Reply, Request,
 };
-use std::rc::Rc;
-
-enum Event {
-    Connected,
-    Request(Request, Peer, Connection),
-    Closed,
-}
-
-struct CommandState {
-    client: Client,
-    open_window: Rc<dyn Fn(&mut App)>,
-    /// Commands connected now, and requests still running.
-    connected: usize,
-}
-
-impl Global for CommandState {}
 
 /// Where the command server sends requests. Each connected command holds a [`Connection`].
 #[derive(Clone)]
-pub struct Commands(async_channel::Sender<Event>);
+pub struct Commands(Ui);
 
 impl Commands {
+    /// Takes requests for the app `app`; `Open` shows its window.
+    pub fn new(app: AppHandle<State>) -> Self {
+        Self(Ui::new(app))
+    }
+
     /// Counts a command as connected until the connection drops.
     pub fn connect(&self) -> Connection {
         Connection::new(self.0.clone())
@@ -52,29 +39,32 @@ impl Commands {
 }
 
 /// A connected command.
-pub struct Connection(async_channel::Sender<Event>);
+pub struct Connection(Ui);
 
 impl Connection {
-    fn new(events: async_channel::Sender<Event>) -> Self {
-        let _ = events.try_send(Event::Connected);
-        Self(events)
+    fn new(ui: Ui) -> Self {
+        ui.send(|s| s.connected += 1);
+        Self(ui)
     }
 
-    /// Runs `request` as the window or the menu would. The request counts as connected until it
-    /// ends, even should the command stop waiting for it.
+    /// Runs `request` as the window would. The request counts as connected until it ends, even
+    /// should the command stop waiting for it.
     pub fn run(&self, request: Request) -> Session {
         let (replies, replied) = async_channel::unbounded();
         let (answer, answers) = async_channel::unbounded();
         let peer = Peer { replies, answers };
         let running = Connection::new(self.0.clone());
-        let _ = self.0.try_send(Event::Request(request, peer, running));
+        self.0.send(move |s| dispatch(request, peer, running, s));
         Session { replied, answer }
     }
 }
 
 impl Drop for Connection {
     fn drop(&mut self) {
-        let _ = self.0.try_send(Event::Closed);
+        self.0.send(|s| {
+            s.connected = s.connected.saturating_sub(1);
+            s.quit_if_unseen();
+        });
     }
 }
 
@@ -119,70 +109,24 @@ impl Peer {
     }
 }
 
-/// Starts taking requests; `Open` calls `open_window`.
-pub fn start_commands(
-    client: &Client,
-    open_window: impl Fn(&mut App) + 'static,
-    cx: &mut App,
-) -> Commands {
-    let (events, received) = async_channel::unbounded();
-    cx.set_global(CommandState {
-        client: client.clone(),
-        open_window: Rc::new(open_window),
-        connected: 0,
-    });
-    cx.spawn(async move |cx| {
-        while let Ok(event) = received.recv().await {
-            cx.update(|cx| receive(event, cx));
-        }
-    })
-    .detach();
-    Commands(events)
-}
-
-fn receive(event: Event, cx: &mut App) {
-    match event {
-        Event::Connected => cx.global_mut::<CommandState>().connected += 1,
-        Event::Request(request, peer, running) => dispatch(request, peer, running, cx),
-        Event::Closed => {
-            let state = cx.global_mut::<CommandState>();
-            state.connected = state.connected.saturating_sub(1);
-            quit_if_unseen(cx);
-        }
-    }
-}
-
-/// Quits when nothing shows the app and nothing needs it: no window, no icon showing or about
-/// to, and no command connected or running (ADR 0020, 0022).
-pub fn quit_if_unseen(cx: &mut App) {
-    let connected = cx
-        .try_global::<CommandState>()
-        .is_some_and(|state| state.connected > 0);
-    if cx.windows().is_empty() && !connected && !tray_may_show(cx) {
-        cx.quit();
-    }
-}
-
 /// Answers `request` to `peer`; `running` keeps the app up until it ends.
-fn dispatch(request: Request, peer: Peer, running: Connection, cx: &mut App) {
-    let client = cx.global::<CommandState>().client.clone();
+fn dispatch(request: Request, peer: Peer, running: Connection, s: &mut State) {
+    let client = s.svc.client.clone();
     let snapshot = client.snapshot();
     if needs_setup(&request) && !snapshot.bootstrap.onboarding.finished {
         return peer.finish(Err(CommandError::setup().into()));
     }
     match request {
-        Request::Status => peer.finish(Ok(Output::Status(reads::status(&snapshot, &Gate::of(cx))))),
-        Request::Open => {
-            let open = cx.global::<CommandState>().open_window.clone();
-            open(cx);
-        }
+        Request::Status => peer.finish(Ok(Output::Status(reads::status(&snapshot, &s.gate)))),
+        Request::Open => s.open_window(),
         // The command server holds the connection itself; there is nothing to run.
         Request::Hold => {}
         Request::Read { query } => {
             peer.finish(reads::answer(&query, &snapshot).map_err(Failure::from));
         }
         Request::Find { find } => {
-            cx.spawn(async move |_| {
+            let runtime = client.runtime();
+            runtime.spawn(async move {
                 let found = match find {
                     Find::Scan => import::scan(&client).await.map_err(Failure::from),
                     Find::Search { query } => explore::search(&client, &query)
@@ -196,11 +140,10 @@ fn dispatch(request: Request, peer: Peer, running: Connection, cx: &mut App) {
                 };
                 peer.finish(found);
                 drop(running);
-            })
-            .detach();
+            });
         }
         Request::Change { change, consent } => {
-            let planned = match run::refusal(&Gate::of(cx), &snapshot) {
+            let planned = match run::refusal(&s.gate, &snapshot) {
                 Some(refusal) => Err(refusal),
                 None => plan::plan(&change, &snapshot),
             };
@@ -208,12 +151,13 @@ fn dispatch(request: Request, peer: Peer, running: Connection, cx: &mut App) {
                 Ok(plan) => plan,
                 Err(error) => return peer.finish(Err(error.into())),
             };
-            cx.spawn(async move |cx| {
-                let outcome = run::run(plan, consent, &peer, &client, cx).await;
+            let ui = Ui::new(s.svc.app.clone());
+            let runtime = client.runtime();
+            runtime.spawn(async move {
+                let outcome = run::run(plan, consent, &peer, &client, &ui).await;
                 peer.finish(outcome);
                 drop(running);
-            })
-            .detach();
+            });
         }
     }
 }

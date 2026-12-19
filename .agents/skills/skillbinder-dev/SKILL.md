@@ -22,6 +22,8 @@ Run it in the background: it stays attached until the app quits. Its first lines
 
 ## Drive
 
+On the Rune migration branch (`chore/migrate-to-rune` and its feature branches), `--mcp` opens Rune's inspector, not the GPUI bridge. Drive it with `rune inspect --socket <path>`, taking `<path>` from the `Inspector: rune inspect --socket <path>` line the app prints on stderr ([Open Rune's inspector](../../../docs/native-gate/checks.md#open-runes-inspector)). `GPUI_MCP_BACKGROUND` and the `gpui-skillbinder` server below do nothing there; #322 rewrites this skill on the inspector.
+
 Use the `gpui-skillbinder` MCP server from `.mcp.json`. When more than one SkillBinder runs, call `list_apps` and `select_app` the one whose process runs your world. `GPUI_MCP_BACKGROUND=1` keeps the window from taking focus; the bridge draws it covered, so never raise it.
 
 Reach the same world from the command line:

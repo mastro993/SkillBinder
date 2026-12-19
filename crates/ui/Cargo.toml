@@ -10,23 +10,19 @@ publish.workspace = true
 native-test = ["skillbinder-design/native-test"]
 
 [dependencies]
-anyhow.workspace = true
 async-channel.workspace = true
 chrono.workspace = true
+rune.workspace = true
+rune-kit.workspace = true
 skillbinder-client.workspace = true
 skillbinder-proto.workspace = true
-gpui-kit.workspace = true
 skillbinder-design.workspace = true
-png.workspace = true
-
-[target.'cfg(not(target_os = "linux"))'.dependencies]
-tray-icon.workspace = true
-
-[target.'cfg(target_os = "linux")'.dependencies]
-ksni.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
-gpui-kit = { workspace = true, features = ["test-support"] }
+# Headless runtime tests run the app on an engine in a temporary folder (ADR 0046).
+skillbinder-engine.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

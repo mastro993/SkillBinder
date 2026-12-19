@@ -5,7 +5,7 @@ use super::explore::needs_git;
 use super::plan::Plan;
 use super::resolve;
 use super::run::on_runtime;
-use crate::native_view::{failures, install_all_message, installable};
+use crate::pages::explore::query::{self, failures, installable};
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
     Changed, CommandError, ErrorCode, Failure, Output, RepositoryRow,
@@ -147,7 +147,7 @@ pub(super) async fn install_all(
     )
     .await?;
     let changed = Changed {
-        message: install_all_message(&outcome),
+        message: query::toast(&outcome),
         installed: outcome.installed.iter().map(ToString::to_string).collect(),
         ..Changed::default()
     };

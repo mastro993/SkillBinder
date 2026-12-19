@@ -46,7 +46,7 @@ pub(crate) enum Area {
     Session,
     /// The desktop process: window, command socket, launch.
     App,
-    /// GPUI and Kit, through the `log` facade.
+    /// Rune's diagnostics, which the desktop forwards, and other crates' `log` records.
     Ui,
     Library,
     Scan,

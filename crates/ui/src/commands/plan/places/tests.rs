@@ -1,6 +1,6 @@
+use crate::activity::Activity;
 use crate::commands::plan::{Plan, Save, Work, plan};
-use crate::native_view::Activity;
-use crate::native_view::fixture::{Fixture, dirs, id, set};
+use crate::snapshot_query::fixture::{Fixture, dirs, id, set};
 use skillbinder_proto::command_line::{Change, ErrorCode, WorkspaceName};
 use skillbinder_proto::{AddSkills, AppSnapshot, WorkspaceId, WorkspaceTargets};
 use std::collections::BTreeMap;

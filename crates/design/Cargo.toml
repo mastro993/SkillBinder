@@ -10,10 +10,8 @@ publish.workspace = true
 native-test = []
 
 [dependencies]
-gpui-kit.workspace = true
-
-[dev-dependencies]
-gpui-kit = { workspace = true, features = ["test-support"] }
+rune.workspace = true
+rune-kit.workspace = true
 
 [lints]
 workspace = true

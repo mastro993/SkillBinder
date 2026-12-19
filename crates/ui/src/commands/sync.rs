@@ -12,10 +12,10 @@ use changes::{plan_discard, plan_resolve, plan_restore};
 pub(super) use reads::{history, status};
 
 use super::plan::Plan;
-use super::run::{free, held, on_runtime};
+use super::run::{held, on_runtime};
 use super::updates::needs_git;
-use crate::native_view::skill_count;
-use gpui_kit::AsyncApp;
+use crate::pages::sync::copy;
+use crate::state::Ui;
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{Changed, CommandError, ErrorCode, SyncCommand, SyncKind};
 use skillbinder_proto::{AppError, AppSnapshot, RemoteConfig, SyncAction, SyncSnapshot, SyncState};
@@ -71,7 +71,7 @@ fn needs_resolve(sync: &SyncSnapshot) -> Option<CommandError> {
             ErrorCode::Usage,
             format!(
                 "{} changed on both sides. Resolve them with `skillbinder sync resolve`.",
-                skill_count(sync.conflicts.len())
+                copy::skills(sync.conflicts.len())
             ),
         )
     })
@@ -114,15 +114,17 @@ fn plan_remove(snapshot: &AppSnapshot) -> Result<Plan, CommandError> {
 pub(super) async fn synchronize(
     action: SyncAction,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
     let remote = client.snapshot().sync.remote.clone();
     let synchronized = on_runtime(client, move |client| async move {
         client.synchronize(action).await
     });
-    let synchronized = held(cx, synchronized).await;
-    synchronized.map_err(|error| refused(action, &client.snapshot().sync, error))?;
+    let synchronized = async {
+        let synchronized = synchronized.await;
+        synchronized.map_err(|error| refused(action, &client.snapshot().sync, error))
+    };
+    held(client, ui, synchronized).await?;
     let url = remote.map_or_else(|| "the remote".to_owned(), |remote| remote.url);
     Ok(Changed::said(done(action, &url)))
 }
@@ -152,9 +154,8 @@ fn done(action: SyncAction, url: &str) -> String {
 pub(super) async fn connect(
     remote: RemoteConfig,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
     let done = format!(
         "Connected the library to {} ({}).",
         remote.url, remote.branch
@@ -162,7 +163,7 @@ pub(super) async fn connect(
     let connected = on_runtime(client, move |client| async move {
         client.connect_remote(remote).await
     });
-    held(cx, connected).await?;
+    held(client, ui, connected).await?;
     Ok(Changed::said(done))
 }
 

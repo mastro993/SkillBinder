@@ -4,12 +4,13 @@
 //! ignored or not, or with `--all` the ones the dialog ticks, and states the copies it replaces
 //! before anything changes (spec rule 7).
 
-use super::run::{blocking, free, on_runtime};
+use super::run::{blocking, on_runtime};
 use super::{Peer, resolve};
-use crate::native_view::{
-    Activity, Landing, Row, default_ticks, groups, location_label, replaced_in, rows, selection,
-};
-use gpui_kit::AsyncApp;
+use crate::activity::Activity;
+use crate::pages::import::found::location_label;
+use crate::pages::import::list::{Row, default_ticks, groups, rows, selection};
+use crate::pages::import::review::replaced_in;
+use crate::state::Ui;
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
     Changed, CommandError, ErrorCode, FoundOutput, FoundRow, FoundVersion, Output, Permission,
@@ -383,7 +384,7 @@ pub(super) async fn import(
     replace: Permission,
     peer: &Peer,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
     let mut found = prepare(client, Vec::new()).await?;
     let picked = pick(&found, &client.snapshot(), &named, all)?;
@@ -395,20 +396,16 @@ pub(super) async fn import(
         return Ok(Changed::said("Found no skills to import."));
     }
     agree(&chosen, replace, peer).await?;
-    free(client, cx)?;
     let (report, reported) = async_channel::bounded(1);
     let (worker, plan, skills) = (client.clone(), found.plan.id, chosen.ids.len());
     let work = async move {
         let outcome = worker
             .apply_import(plan, chosen.ids, chosen.invalid)
             .await?;
-        let landing = Landing {
-            imported: outcome.imported.len(),
-        };
         let _ = report.try_send(outcome);
-        Ok(landing)
+        Ok(())
     };
-    blocking(client, Activity::Importing { skills }, None, work, cx).await?;
+    blocking(client, ui, Activity::Importing { skills }, work).await?;
     let installed: Vec<String> = reported
         .recv()
         .await

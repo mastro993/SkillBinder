@@ -1,6 +1,6 @@
 use super::{Target, found, plan_install, refusal, target};
 use crate::commands::plan::plan;
-use crate::native_view::fixture::{Fixture, id};
+use crate::snapshot_query::fixture::{Fixture, id};
 use skillbinder_proto::command_line::{Change, ErrorCode, SkillsShAnswer};
 use skillbinder_proto::{
     AppSnapshot, Catalog, CatalogOrigin, CatalogSkill, Creator, Repository, RepositoryId,

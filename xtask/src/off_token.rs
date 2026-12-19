@@ -1,42 +1,40 @@
 //! The off-token ratchet: raw size, color, and alpha literals in `crates/ui` outside tests.
 //!
-//! Sizes, colors, and alphas come from the design-system tokens, so every literal is debt, and so
-//! is a numeric `f32`/`f64` constant, which would otherwise hide a literal behind a name. `xtask
-//! verify` counts them and fails unless the count equals the checked-in baseline, so the baseline
-//! drops with the literals: `cargo run -p xtask -- off-token` lowers it after a change removes some.
+//! Rune takes sizes and alphas as bare `f32` arguments and colors from `rune::hex` or `Color`
+//! constructors (ADR 0045), so the ratchet counts every float literal other than `0.0` and `1.0`,
+//! every `hex(`, `rgb(`, and `rgba(` call, and every numeric `f32`/`f64` constant, which would
+//! otherwise hide a literal behind a name. Each is debt: sizes, colors, and alphas come from the
+//! design-system tokens. While pages are ported (ADR 0044) `xtask verify` fails only when the count
+//! exceeds the checked-in baseline; `cargo run -p xtask -- off-token` lowers the baseline after a
+//! change removes some.
 use anyhow::{Context, bail, ensure};
 use std::{fs, path::Path};
 
 const CRATE_ROOT: &str = "crates/ui/src/lib.rs";
 const BASELINE: &str = "xtask/off-token-baseline.txt";
 const BASELINE_HEADER: &str = "\
-# Raw px(<number>), rgb(0x…), hsla(…), and .opacity(<number>) / .alpha(<number>) calls, and
-# numeric f32/f64 constants, in crates/ui/src outside tests, which `cargo run -p xtask -- verify`
-# counts. The count may only go down: take values from crates/design's tokens, then run
+# Float literals other than 0.0 and 1.0, hex(, rgb(, and rgba( calls, and numeric f32/f64
+# constants, in crates/ui/src outside tests, which `cargo run -p xtask -- verify` counts. The
+# count may only go down: take values from crates/design's tokens, then run
 # `cargo run -p xtask -- off-token`.
 ";
 
 /// What a literal sets.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 enum Kind {
-    Size,
+    Float,
     Color,
-    Alpha,
     Constant,
 }
 
-/// Fails unless `crates/ui` has exactly as many literals as the baseline records, so a change
-/// that removes literals lowers the baseline in the same commit and leaves no slack behind.
+/// Fails when `crates/ui` has more literals than the baseline records. Fewer passes while pages
+/// are being ported; the cut-over unit restores the equality check.
 pub fn verify(root: &Path) -> anyhow::Result<()> {
     let count = count(root)?.len();
     let baseline = baseline(root)?;
     ensure!(
         count <= baseline,
-        "crates/ui has {count} raw size, color, or alpha literals, more than the {baseline} in {BASELINE}; take the new values from crates/design's tokens (`cargo run -p xtask -- off-token` lists every literal)"
-    );
-    ensure!(
-        count == baseline,
-        "crates/ui has {count} off-token literals, below the baseline of {baseline} in {BASELINE}; run `cargo run -p xtask -- off-token` to lower it"
+        "crates/ui has {count} off-token literals, more than the {baseline} in {BASELINE}; take the new values from crates/design's tokens (`cargo run -p xtask -- off-token` lists every literal)"
     );
     Ok(())
 }
@@ -103,9 +101,10 @@ fn count(root: &Path) -> anyhow::Result<Vec<(String, usize, Kind)>> {
             }
             if numeric_constant(code) {
                 found.push((relative.clone(), index + 1, Kind::Constant));
-            }
-            for kind in literals(code) {
-                found.push((relative.clone(), index + 1, kind));
+            } else {
+                for kind in literals(code) {
+                    found.push((relative.clone(), index + 1, kind));
+                }
             }
             index += 1;
         }
@@ -176,33 +175,119 @@ fn numeric_constant(code: &str) -> bool {
 }
 
 fn literals(code: &str) -> Vec<Kind> {
+    let code = blank_strings(code);
     let mut kinds = Vec::new();
-    // A call counts when it holds a number other than its neutral ones: a zero size, or a fully
-    // clear or opaque alpha, is not a value on any scale. A color call always counts.
-    let calls: [(&str, Kind, Option<&[f64]>); 5] = [
-        ("px(", Kind::Size, Some(&[0.])),
-        ("rgb(0x", Kind::Color, None),
-        ("hsla(", Kind::Color, None),
-        (".opacity(", Kind::Alpha, Some(&[0., 1.])),
-        (".alpha(", Kind::Alpha, Some(&[0., 1.])),
-    ];
-    for (call, kind, neutral) in calls {
+    for call in ["hex(", "rgb(", "rgba("] {
         for (at, _) in code.match_indices(call) {
-            let starts_word = call.starts_with('.')
-                || !code[..at]
-                    .chars()
-                    .next_back()
-                    .is_some_and(|c| c.is_alphanumeric() || c == '_');
-            let counts = neutral.is_none_or(|neutral| {
-                number_then_paren(&code[at + call.len()..])
-                    .is_some_and(|value| !neutral.contains(&value))
-            });
-            if starts_word && counts {
-                kinds.push(kind);
+            let starts_word = !code[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_');
+            if starts_word {
+                kinds.push(Kind::Color);
             }
         }
     }
+    let bytes = code.as_bytes();
+    let word_byte = |at: usize| bytes[at].is_ascii_alphanumeric() || bytes[at] == b'_';
+    let digits = |mut at: usize| {
+        while at < bytes.len() && (bytes[at].is_ascii_digit() || bytes[at] == b'_') {
+            at += 1;
+        }
+        at
+    };
+    let mut at = 0;
+    while at < bytes.len() {
+        if !bytes[at].is_ascii_digit() {
+            at += 1;
+            continue;
+        }
+        let start = at;
+        let inside_word = start > 0 && word_byte(start - 1);
+        let field =
+            start > 0 && bytes[start - 1] == b'.' && !(start > 1 && bytes[start - 2] == b'.');
+        at = digits(at);
+        let mut float = false;
+        let next = bytes.get(at + 1).copied();
+        if bytes.get(at) == Some(&b'.')
+            && next != Some(b'.')
+            && !next.is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+        {
+            float = true;
+            at = digits(at + 1);
+        }
+        let number = code[start..at].replace('_', "");
+        let suffix = ["f32", "f64"]
+            .into_iter()
+            .find(|suffix| code[at..].starts_with(suffix));
+        if let Some(suffix) = suffix {
+            float = true;
+            at += suffix.len();
+        }
+        let neutral = number
+            .trim_end_matches('.')
+            .parse::<f64>()
+            .is_ok_and(|value| value == 0.0 || value == 1.0);
+        if float && !inside_word && !field && !neutral {
+            kinds.push(Kind::Float);
+        }
+        while inside_word && at < bytes.len() && word_byte(at) {
+            at += 1;
+        }
+    }
     kinds
+}
+
+/// `code` with the inside of its string literals blanked. Inside a string a backslash escapes
+/// exactly the next char; outside one a char literal such as `'"'` is skipped whole, while a
+/// lifetime such as `'a` stays code. Raw strings are not handled.
+fn blank_strings(code: &str) -> String {
+    let chars: Vec<char> = code.chars().collect();
+    let mut blanked = String::with_capacity(code.len());
+    let mut in_string = false;
+    let mut at = 0;
+    while at < chars.len() {
+        let char = chars[at];
+        if in_string {
+            match char {
+                '\\' => {
+                    blanked.push(' ');
+                    if at + 1 < chars.len() {
+                        blanked.push(' ');
+                    }
+                    at += 2;
+                    continue;
+                }
+                '"' => {
+                    in_string = false;
+                    blanked.push(char);
+                }
+                _ => blanked.push(' '),
+            }
+        } else if char == '"' {
+            in_string = true;
+            blanked.push(char);
+        } else if let Some(end) = (char == '\'')
+            .then(|| char_literal_end(&chars, at))
+            .flatten()
+        {
+            blanked.extend(&chars[at..=end]);
+            at = end;
+        } else {
+            blanked.push(char);
+        }
+        at += 1;
+    }
+    blanked
+}
+
+/// Where the char literal opening at `chars[at]` (a `'`) ends, or `None` for a lifetime.
+fn char_literal_end(chars: &[char], at: usize) -> Option<usize> {
+    match chars.get(at + 1)? {
+        '\\' => (at + 3..chars.len()).find(|&end| chars[end] == '\''),
+        '\'' => None,
+        _ => (chars.get(at + 2) == Some(&'\'')).then_some(at + 2),
+    }
 }
 
 /// The numeric literal, such as `-3.`, `0.5`, or `12f32`, that `rest` starts with, when a `)`
@@ -233,28 +318,44 @@ mod tests {
     use super::{Kind, code, item_end, literals, module, numeric_constant};
 
     #[test]
-    fn literal_calls_count_and_token_calls_do_not() {
+    fn float_literals_and_color_calls_count_and_token_reads_do_not() {
         let kinds = literals(
-            ".size(px(16.)).mt(px(-3.)).w(px(ICON)).bg(rgb(0xffffff)).c(hsla(0., 0., 0., 0.1)).opacity(0.5).alpha(INK)",
+            ".size(16.0).mt(-3.5).w(ICON).bg(hex(\"#fff\")).c(rgba(1, 2, 3, 4)).alpha(0.5).fill(rgb(0))",
         );
         assert_eq!(
             kinds,
             [
-                Kind::Size,
-                Kind::Size,
                 Kind::Color,
                 Kind::Color,
-                Kind::Alpha
+                Kind::Color,
+                Kind::Float,
+                Kind::Float,
+                Kind::Float
             ]
         );
-        assert!(literals("let x = size_px(3.);").is_empty());
-        assert!(literals("px(HEADER + 2.)").is_empty());
+        assert!(literals("let x = size_hex(3);").is_empty());
+        assert!(literals("w(HEADER + 2)").is_empty());
     }
 
     #[test]
-    fn zero_sizes_and_clear_or_opaque_alphas_do_not_count() {
-        assert!(literals(".mt(px(0.)).opacity(0.).opacity(1.).alpha(1_f32)").is_empty());
-        assert_eq!(literals(".opacity(0.0) .opacity(0.4)"), [Kind::Alpha]);
+    fn neutral_floats_integers_fields_and_strings_do_not_count() {
+        assert!(literals(".mt(0.0).alpha(1.0).alpha(0.).a(1f32).b(0_f32)").is_empty());
+        assert!(literals("let a = pair.0 + t.1.5; for i in 0..12 {} let n = 12;").is_empty());
+        assert!(literals("let s = \"0.5 rgb(1)\";").is_empty());
+        assert_eq!(
+            literals("x(12f32) y(0x1F) z(2.5)"),
+            [Kind::Float, Kind::Float]
+        );
+    }
+
+    #[test]
+    fn an_escaped_backslash_closes_its_string_and_a_quote_char_opens_none() {
+        let floats = |code: &str| literals(code).len();
+        assert_eq!(floats("x(\"\\\\\", 2.5)"), 1);
+        assert_eq!(floats("x('\"', 2.5)"), 1);
+        assert_eq!(floats("x('\\'', 2.5)"), 1);
+        assert_eq!(floats("x(\"a\\\"b 3.5\", 2.5)"), 1);
+        assert_eq!(floats("fn f<'a>(x: &'a str) { y(2.5) }"), 1);
     }
 
     #[test]

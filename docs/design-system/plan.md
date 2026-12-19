@@ -1,5 +1,7 @@
 # Design system plan
 
+> The Rune migration changes the generator, the theme file, the gallery, and the off-token rule below ([ADR 0045](../adr/0045-design-tokens-generate-a-rune-kit.md)). `xtask design-tokens` now writes `tokens.rs` and `kit.rs`, there is no theme JSON or `init`, components are rebuilt on rune-kit as pages are ported, each with a playground story instead of a gallery entry, and the ratchet counts Rune's literals. The history below describes the GPUI build.
+
 ## Summary
 
 SkillBinder gets a design system: one crate, `crates/design` (`skillbinder-design`), grown from `crates/theme`. It holds the tokens and the app's generic components, built on GPUI Kit. The look follows [DESIGN.md](../../DESIGN.md), which is the "Inset canvas" direction chosen on 2026-11-18 ([ADR 0013](../adr/0013-design-system-inset-canvas.md)). Tokens are generated from `DESIGN.md`, so `xtask verify` catches drift between the spec and the code.
@@ -96,10 +98,9 @@ crates/design/
 
 **How tokens flow:**
 
-- `DESIGN.md` → `cargo run -p xtask -- design-tokens` → `themes/skillbinder.json` + `src/tokens.rs`. Both files are marked `linguist-generated`.
-- Each color goes to exactly one file, as listed in DESIGN.md § Implementation: Kit's theme keys, or a mode-aware Rust color for `hairline`, `accent-soft*`, `*-text` and `preset-*`. The generator fails on a color with no destination.
-- `init` loads the JSON with `ThemeRegistry::load_themes_from_str` and applies the light or dark config through `Theme::update`.
-- Components read colors from `cx.theme()` and sizes from `tokens`.
+- `DESIGN.md` → `cargo run -p xtask -- design-tokens` → `src/tokens.rs` + `src/kit.rs`. Both files are marked `linguist-generated`.
+- Each color goes to exactly one place, as listed in DESIGN.md § Implementation: a field of the kit's `Palette`, or `Extra`. The generator fails on a color with no destination, and on a kit slot whose role DESIGN.md lacks.
+- The app builds `kit(dark)` and passes it to Rune; components read colors from the kit (`kit.c`, `kit.ext::<Extra>()`) and sizes from `tokens`.
 - `xtask verify` regenerates both files in memory and fails on a difference. This is the same pattern as `clippy-policy`.
 - The generator parses YAML with the workspace's `yaml-rust2`. Adding it to xtask needs a graph-policy entry.
 
@@ -151,12 +152,12 @@ The full opportunity list, with every call site, is in [opportunities.md](opport
 
 `crates/design/README.md`:
 
-1. **What it is.** The tokens and generic components on GPUI Kit. `DESIGN.md` is the source of truth.
-2. **Explore.** The component gallery (`native-test` build, Gallery route), the catalog tables, and the tests.
+1. **What it is.** The tokens, the Rune kit, and generic components on rune-kit. `DESIGN.md` is the source of truth.
+2. **Explore.** The component stories (`native-test` build, playground), the catalog tables, and the tests.
 3. **Catalog.** One table each for Atoms, Molecules and Organisms: component, purpose, main props.
 4. **Tokens.**
    - To change a token, edit `DESIGN.md`, run `xtask design-tokens`, then lint.
-   - Components read tokens through `tokens::*`, `elevation::*` and `cx.theme()`.
+   - Components read tokens through `tokens::*`, the kit, and `Extra`.
 5. **Rules.**
    - Use the Kit component first.
    - Plain props in.

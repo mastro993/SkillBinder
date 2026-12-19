@@ -2,8 +2,8 @@
 //! skills, and Settings › Agents, planned as the window runs them.
 
 use super::{Plan, Save, Work, is_are};
+use crate::activity::Activity;
 use crate::commands::resolve;
-use crate::native_view::Activity;
 use skillbinder_proto::command_line::{CommandError, ErrorCode, WorkspaceName};
 use skillbinder_proto::{AddSkills, AppSnapshot, LibrarySnapshot, WorkspaceTargets};
 use std::collections::BTreeSet;

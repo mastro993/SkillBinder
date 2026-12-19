@@ -2,8 +2,8 @@
 
 use crate::tokens::space;
 
-/// Height of the toolbar row: GPUI Kit's standard control height, which its search field,
-/// segmented filters, and Updates chip take.
+/// Height of the toolbar row: the medium control height, which its search field, segmented
+/// filters, and Updates chip take.
 pub const TOOLBAR_HEIGHT: f32 = space::CONTROL_MD;
 /// Shortest a list row is drawn.
 pub const ROW_MIN_HEIGHT: f32 = space::LIST_ROW;

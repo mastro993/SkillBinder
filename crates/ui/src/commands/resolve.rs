@@ -3,9 +3,10 @@
 //! registry identity, name, or skill directory. Names compare ignoring case; an unknown name lists
 //! the close ones, and a name several things answer to lists them.
 
-use crate::native_view::{
-    AgentEntry, AgentRow, Places, found_rows, offered_folders, resolved_active, shown_dir,
-};
+use crate::pages::library::copies::{AgentRow, found_rows, shown_dir};
+use crate::pages::workspace::targets::offered_folders;
+use crate::presets::resolved_active;
+use crate::snapshot_query::{Entry as AgentEntry, Places};
 use skillbinder_proto::command_line::{CommandError, ErrorCode, WorkspaceName};
 use skillbinder_proto::{
     AgentOption, AppSnapshot, Folder, LibrarySnapshot, Preset, Skill, Workspace,

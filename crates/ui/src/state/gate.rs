@@ -1,0 +1,113 @@
+//! What the app refuses while work runs (spec rule 12, A7): a blocking change until it returns,
+//! the window's short work, and the command's own short changes. It lives outside the window, so
+//! a command, and the menu bar menu once it lands (#323), refuse the same.
+
+use crate::activity::Activity;
+use crate::state::State;
+use rune::machine::Attempt;
+use skillbinder_proto::{AppError, AppResult, AppSnapshot};
+use std::future::Future;
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Gate {
+    pub(crate) change: Option<Activity>,
+    /// The window's short work: the dialog operation still running. It outlives the window, which
+    /// can hide while it runs, until its landing clears it.
+    pub(crate) attempt: Option<Attempt>,
+    /// The `skillbinder` command's own short changes that run now.
+    pub(crate) commands: usize,
+}
+
+impl Gate {
+    pub(crate) fn blocked(&self, snapshot: &AppSnapshot) -> bool {
+        self.attempt.is_some()
+            || self.commands > 0
+            || self.change.is_some()
+            || snapshot.updating.is_some()
+    }
+
+    pub(crate) fn refuses_update_all(&self, snapshot: &AppSnapshot) -> bool {
+        self.blocked(snapshot) || snapshot.syncing.is_some()
+    }
+
+    pub(crate) fn command_change(&mut self, running: bool) {
+        self.commands = if running {
+            self.commands + 1
+        } else {
+            self.commands.saturating_sub(1)
+        };
+    }
+}
+
+/// Runs `operation`, a blocking change, on the client's runtime, refusing new changes until it
+/// returns; then `returned` gets its result on the UI thread, once the gate takes changes again.
+/// Refused, with `operation` dropped and `returned` never called, while anything blocks a change.
+pub(crate) fn block<F>(
+    s: &mut State,
+    activity: Activity,
+    operation: F,
+    returned: impl FnOnce(&mut State, AppResult<()>) + Send + 'static,
+) where
+    F: Future<Output = AppResult<()>> + Send + 'static,
+{
+    if s.gate.blocked(&s.snapshot) {
+        return;
+    }
+    s.gate.change = Some(activity);
+    let app = s.svc.app.clone();
+    let runtime = s.svc.client.runtime();
+    let handle = runtime.spawn(operation);
+    runtime.spawn(async move {
+        let result = handle.await.unwrap_or_else(|_| Err(AppError::storage()));
+        app.update(move |s, _| {
+            s.gate.change = None;
+            returned(s, result);
+        });
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Gate;
+    use crate::activity::Activity;
+    use crate::snapshot_query::fixture::Fixture;
+    use rune::machine::Seq;
+
+    fn switching() -> Option<Activity> {
+        Some(Activity::Switching {
+            preset: "Review".into(),
+        })
+    }
+
+    #[test]
+    fn short_work_a_change_or_update_all_blocks() {
+        let mut snapshot = Fixture::new().build();
+        assert!(!Gate::default().blocked(&snapshot));
+        let busy = Gate {
+            attempt: Some(Seq::new().next()),
+            ..Gate::default()
+        };
+        assert!(busy.blocked(&snapshot));
+        let running = Gate {
+            change: switching(),
+            ..Gate::default()
+        };
+        assert!(running.blocked(&snapshot));
+        let mut command = Gate::default();
+        command.command_change(true);
+        assert!(command.blocked(&snapshot));
+        command.command_change(false);
+        assert!(!command.blocked(&snapshot));
+        snapshot.updating = Some((0, 2));
+        assert!(Gate::default().blocked(&snapshot));
+    }
+
+    #[test]
+    fn a_git_operation_refuses_update_all_but_not_a_change() {
+        let mut snapshot = Fixture::new().build();
+        assert!(!Gate::default().refuses_update_all(&snapshot));
+        snapshot.syncing = Some(skillbinder_proto::SyncAction::Push);
+        assert!(Gate::default().refuses_update_all(&snapshot));
+        assert!(!Gate::default().blocked(&snapshot));
+    }
+}
