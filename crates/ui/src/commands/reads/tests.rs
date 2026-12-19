@@ -1,8 +1,8 @@
 use super::{answer, running, status};
-use crate::commands::run::{interrupted, refusal};
-use crate::gate::{Change, ChangeState, Gate};
-use crate::native_view::Activity;
-use crate::native_view::fixture::{Fixture, agents, id};
+use crate::activity::Activity;
+use crate::commands::run::refusal;
+use crate::snapshot_query::fixture::{Fixture, agents, id};
+use crate::state::Gate;
 use skillbinder_proto::command_line::{
     AgentRow, CopyStatus, ErrorCode, Output, Query, SkillFilter, SkillOutput, WorkspaceRow,
 };
@@ -10,13 +10,9 @@ use skillbinder_proto::{CopyState, ManagedCopy, Targets, UpdateCheck, WorkspaceT
 
 fn switching() -> Gate {
     Gate {
-        change: Some(Change {
-            activity: Activity::Switching {
-                preset: "Work".into(),
-            },
-            state: ChangeState::Running,
+        change: Some(Activity::Switching {
+            preset: "Work".into(),
         }),
-        busy: false,
         ..Gate::default()
     }
 }
@@ -160,22 +156,8 @@ fn a_command_s_own_change_refuses_another() {
 }
 
 #[test]
-fn replacing_after_a_question_is_refused_only_once_something_else_started() {
-    let snapshot = world().build();
-    let landed = Gate {
-        change: Some(Change {
-            activity: Activity::Switching {
-                preset: "Work".into(),
-            },
-            state: ChangeState::Landed(crate::native_view::Landing::default()),
-        }),
-        ..Gate::default()
-    };
-    assert!(
-        interrupted(&landed, &snapshot).is_none(),
-        "the command's own switch, whose Done pill still shows"
-    );
-    let refused = interrupted(&switching(), &snapshot).map(|error| error.message);
+fn a_running_change_is_named_when_it_refuses_another() {
+    let refused = refusal(&switching(), &world().build()).map(|error| error.message);
     assert_eq!(
         refused.as_deref(),
         Some("SkillBinder is busy: Switching to Work…")

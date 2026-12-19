@@ -10,7 +10,11 @@ use skillbinder_engine::{CatalogSource, EngineConfig, GitSearch, UpdatePayload, 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum NativeMode {
     Interactive,
-    Smoke,
+    /// `--smoke-test`; `--allow-unported` skips the routes not on Rune yet (ADR 0046).
+    Smoke {
+        allow_unported: bool,
+    },
+    /// `--mcp`: Rune's inspector socket (ADR 0046).
     Mcp,
 }
 
@@ -27,6 +31,7 @@ pub(crate) fn parse_launch(
     let mut bundle = None;
     let mut appimage = None;
     let mut mode = NativeMode::Interactive;
+    let mut allow_unported = false;
     while let Some(argument) = args.next() {
         match argument.to_str() {
             Some(
@@ -63,16 +68,27 @@ pub(crate) fn parse_launch(
                     argument.to_string_lossy()
                 );
             }
-            Some("--smoke-test") if mode == NativeMode::Interactive => mode = NativeMode::Smoke,
+            Some("--smoke-test") if mode == NativeMode::Interactive => {
+                mode = NativeMode::Smoke {
+                    allow_unported: false,
+                }
+            }
             Some("--mcp") if mode == NativeMode::Interactive => mode = NativeMode::Mcp,
             Some("--smoke-test" | "--mcp") => {
                 bail!("Native test modes cannot be combined or repeated")
             }
+            Some("--allow-unported") if !allow_unported => allow_unported = true,
             _ => bail!(
                 "Unknown native-test argument: {}",
                 argument.to_string_lossy()
             ),
         }
+    }
+    if allow_unported {
+        let NativeMode::Smoke { .. } = mode else {
+            bail!("--allow-unported needs --smoke-test");
+        };
+        mode = NativeMode::Smoke { allow_unported };
     }
     let data =
         data.ok_or_else(|| anyhow::anyhow!("Native test builds require an isolated --data-dir"))?;
@@ -163,6 +179,12 @@ mod tests {
         assert_eq!(parse(&["--data-dir", fixture])?.1, NativeMode::Interactive);
         assert_eq!(parse(&["--data-dir", fixture, "--mcp"])?.1, NativeMode::Mcp);
         assert_eq!(
+            parse(&["--data-dir", fixture, "--smoke-test", "--allow-unported"])?.1,
+            NativeMode::Smoke {
+                allow_unported: true
+            }
+        );
+        assert_eq!(
             parse(&["--data-dir", fixture, "--git-dir", fixture])?
                 .0
                 .git_search,
@@ -211,6 +233,8 @@ mod tests {
             vec!["--smoke-test"],
             vec!["--mcp", "--smoke-test", "--data-dir", fixture],
             vec!["--mcp", "--mcp", "--data-dir", fixture],
+            vec!["--allow-unported", "--data-dir", fixture],
+            vec!["--mcp", "--allow-unported", "--data-dir", fixture],
             vec!["--home", fixture],
             vec!["--data-dir"],
             vec!["--data-dir", "--mcp"],

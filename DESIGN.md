@@ -318,7 +318,7 @@ SkillBinder is a native macOS-first desktop app for developers who use several c
 
 The direction is **Split columns** (chosen 2026-11-19, after the GitHub Copilot desktop app; it replaces the 2026-11-18 Inset canvas panel). The window is two flat columns: the sidebar on a tinted canvas and the page on the plain page fill, split by one `border` line. Each column's top row is the 52 px header: the traffic lights and window controls over the sidebar, the page's title and actions over the page, with a `border` line under the page's. One blue accent (chosen 2026-11-20 in the palette playground, `docs/design/palette/`) marks the primary action, focus, links, checked controls, progress, and highlight chips. The current selection is a neutral fill, and the neutrals carry a faint cool slate tint. Everything else stays neutral.
 
-The design is built from GPUI Kit components, themed through Kit's theme and styled through their public API. The tokens above are the source of truth; the design-system crate holds their generated code form (see Implementation).
+The design is built from rune-kit components, themed through the app's generated `Kit` and styled through their public API. The tokens above are the source of truth; the design-system crate holds their generated code form (see Implementation).
 
 ## Colors
 
@@ -397,7 +397,7 @@ Radii scale with the object's size: `xs` 4 for image tiles, `sm` 6 for controls 
 ## Do's and Don'ts
 
 - Do take every size, color, radius, and shadow from these tokens; a raw `px(13.)` or hex literal in UI code is a bug.
-- Do reach for a GPUI Kit component before building one; the app keeps no look-alike of a Kit control.
+- Do reach for a rune-kit component before building one; the app keeps no look-alike of a kit control.
 - Do keep color meaningful: the accent for primary, focus, and checked or highlighted state; status colors for status. Never color for decoration.
 - Don't separate the sidebar from the page with a shadow or a gap; the one `border` line does that.
 - Don't use more than one primary button in a view.
@@ -406,9 +406,9 @@ Radii scale with the object's size: `xs` 4 for image tiles, `sm` 6 for controls 
 
 ## Implementation
 
-This file is the source of truth for every token. `cargo run -p xtask -- design-tokens` generates their code form in the design-system crate, and every color lands in exactly one of two places:
+This file is the source of truth for every token. `cargo run -p xtask -- design-tokens` generates their code form in the design-system crate: `tokens.rs` (the scales) and `kit.rs` (a Rune `Kit` and its `Extra` colors, ADR 0045). Every color lands in exactly one of two places:
 
-- **The GPUI Kit theme file** (light and dark, loaded at startup) takes the colors Kit has a key for: `background`, `foreground`, `sidebar`, `sidebar-foreground`, `sidebar-accent`, `muted`, `muted-foreground`, `border`, `popover`, `ring`, `primary` with its hover, active, and foreground, `scrollbar-thumb` with its hover, and the `success`, `warning`, `danger`, and `info` fills. It also takes `radius` (`rounded.sm`) and `radius.lg` (`rounded.lg`). Kit's status `*.foreground` keys (text on a status fill) take whichever of `primary-foreground` and the light `foreground` contrasts more, in both modes; never a `-text` tone.
-- **Generated Rust constants** take everything Kit has no key for, as light and dark pairs: `hairline`, `accent-soft`, `accent-soft-foreground`, the `-text` tones, and `preset-*`. The same file holds spacing, type levels, radii, icon sizes, opacity, and the `elevation` shadow layers; a layer's color token must be one Kit has a key for.
+- **The kit's `Palette`** takes the colors a palette field exists for, several fields to one role: `background`, `foreground`, `muted`, `muted-foreground`, `border`, `hairline`, `popover`, `ring`, `primary`, `primary-foreground`, `sidebar` (`bg_deep`), `sidebar-accent` (`pressed`), and the status fills with their `-text` tones. The kit also takes the radii, the type levels (twelve slots, nearest level), and the `elevation` layers (its blur is CSS's, twice the value here).
+- **`Extra`** (`kit.ext::<Extra>()`) takes the rest: `sidebar-foreground`, `scrollbar-thumb` with its hover, `primary-hover`, `primary-active`, `accent-soft*`, and `preset-*`.
 
 The generator fails on a color with no destination rather than skipping it. `cargo run -p xtask -- verify` fails while the generated files disagree with this file, so a token change is an edit here followed by the generator, in one commit. Lint this file with `npx -y @google/design.md@0.4.0 lint DESIGN.md`; the only expected warnings are orphaned `-dark` and `preset-*` colors. The build plan is in [docs/design-system/plan.md](docs/design-system/plan.md).

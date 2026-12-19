@@ -2,11 +2,14 @@
 //! show it. They never wait on the gate, so they answer while a change runs (spec rule 2).
 
 use super::{repositories, resolve, sync, updates};
-use crate::gate::Gate;
-use crate::native_view::{
-    ActiveFilter, LibraryFilter, Places, Query as LibraryQuery, found_rows, has_update,
-    library_counts, library_skills, shown_dir, waiting_copies, workspace_skills,
+use crate::activity::Activity;
+use crate::pages::library::copies::{found_rows, shown_dir};
+use crate::pages::library::review::waiting_copies;
+use crate::snapshot_query::{
+    ActiveFilter, LibraryFilter, Places, Query as LibraryQuery, has_update, library_counts,
+    library_skills, workspace_skills,
 };
+use crate::state::Gate;
 use skillbinder_proto::command_line::{
     AgentRow, CommandError, CopyRow, CopyStatus, FolderRow, Output, PresetRow, Query, SkillFilter,
     SkillOutput, SkillRow, StatusOutput, WorkspaceRow,
@@ -104,8 +107,9 @@ pub(super) fn status(snapshot: &AppSnapshot, gate: &Gate) -> StatusOutput {
 /// The work that refuses a change while it runs: the blocking change, an Update all, or a Git
 /// operation.
 pub(super) fn running(gate: &Gate, snapshot: &AppSnapshot) -> Option<String> {
-    gate.running()
-        .map(|activity| activity.title())
+    gate.change
+        .as_ref()
+        .map(Activity::title)
         .or_else(|| {
             snapshot
                 .updating

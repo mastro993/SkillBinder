@@ -3,7 +3,7 @@ set -euo pipefail
 
 unset WAYLAND_DISPLAY
 timeout 70 bash .github/scripts/native-smoke-linux.sh \
-  target/debug/skillbinder --smoke-test --data-dir "$RUNNER_TEMP/native-x11"
+  target/debug/skillbinder --smoke-test --allow-unported --data-dir "$RUNNER_TEMP/native-x11"
 
 weston --backend=x11 --renderer=pixman --no-config --width=1280 --height=800 \
   --socket=wayland-skillbinder \
@@ -27,4 +27,4 @@ done
 test -S "$XDG_RUNTIME_DIR/wayland-skillbinder"
 env -u DISPLAY WAYLAND_DISPLAY=wayland-skillbinder \
   timeout 70 bash .github/scripts/native-smoke-linux.sh \
-  target/debug/skillbinder --smoke-test --data-dir "$RUNNER_TEMP/native-wayland"
+  target/debug/skillbinder --smoke-test --allow-unported --data-dir "$RUNNER_TEMP/native-wayland"

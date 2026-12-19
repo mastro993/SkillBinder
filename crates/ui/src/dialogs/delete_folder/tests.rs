@@ -1,0 +1,109 @@
+use crate::testing::World;
+use rune::Key;
+use skillbinder_proto::OrganizationChange;
+use skillbinder_proto::command_line::{Change, Consent, Request};
+
+/// Kit's key for the dialog's panel.
+const DIALOG: &str = "delete-folder-dialog";
+
+/// A world whose library has the folder `name`, and that folder's tab key.
+fn with_folder(name: &str) -> (World, String) {
+    let mut world = World::live();
+    let client = world.rt.state.svc.client.clone();
+    let change = OrganizationChange::CreateFolder { name: name.into() };
+    let created = world.block_on(client.change_organization(change));
+    let Ok(library) = created else {
+        panic!("the folder is created: {created:?}");
+    };
+    let folders = library.library.folders;
+    let Some(folder) = folders.into_iter().find(|folder| folder.name == name) else {
+        panic!("the library has {name}");
+    };
+    let tab = crate::pages::library::tab_key(Some(&folder.id));
+    let shown = tab.clone();
+    world.until("the folder's tab shows", move |rt| {
+        rt.find(&shown).is_some()
+    });
+    (world, tab)
+}
+
+/// Opens the folder's menu on its tab, then Delete….
+fn ask(world: &mut World, tab: &str) {
+    let Some((x, y)) = world.rt.find(tab) else {
+        panic!("{tab} shows");
+    };
+    world.rt.secondary_down(x, y);
+    world.rt.secondary_up(x, y);
+    world.frame();
+    world.rt.click("folder-delete");
+    world.frame();
+    assert!(world.shows(DIALOG));
+    assert!(world.focus_within(DIALOG), "the dialog takes focus");
+}
+
+fn deleting(world: &World) -> bool {
+    world.rt.state.gate.busy
+}
+
+#[test]
+fn return_confirms_nothing_and_escape_gives_focus_back_to_the_tab() {
+    let (mut world, tab) = with_folder("Docs");
+    ask(&mut world, &tab);
+    world.press(Key::Enter);
+    assert!(world.shows(DIALOG), "Return closes nothing");
+    assert!(!deleting(&world), "Return starts nothing");
+    world.press(Key::Escape);
+    assert!(!world.shows(DIALOG));
+    assert_eq!(world.rt.presented_focus_key(), Some(tab.as_str()));
+}
+
+#[test]
+fn the_dialog_holds_while_its_delete_runs_and_closes_when_it_lands() {
+    let (mut world, tab) = with_folder("Docs");
+    ask(&mut world, &tab);
+    world.rt.click("folder-delete-confirm");
+    // The delete waits on the world's runtime, which only `until` drives.
+    world.frame();
+    assert!(deleting(&world));
+    assert!(world.disabled("folder-delete-cancel"));
+    world.press(Key::Escape);
+    world.rt.pointer_down(4.0, 4.0);
+    world.rt.pointer_up(4.0, 4.0);
+    world.frame();
+    assert!(world.shows(DIALOG), "nothing dismisses it while it runs");
+    world.until("the delete lands", |rt| !rt.state.gate.busy);
+    assert!(!world.shows(DIALOG));
+    // The folder's tab went with it, so focus goes to All skills.
+    world.until("the tab is gone", move |rt| rt.find(&tab).is_none());
+    assert_eq!(world.rt.presented_focus_key(), Some("folder-all"));
+}
+
+#[test]
+fn a_command_s_change_refuses_the_window_s_and_shows_once_it_lands() {
+    let (mut world, tab) = with_folder("Docs");
+    ask(&mut world, &tab);
+    let connection = world.commands.connect();
+    let change = Change::CreateFolder {
+        name: "Specs".into(),
+    };
+    let consent = Consent::default();
+    let _session = connection.run(Request::Change { change, consent });
+    // The command's change waits for the world's runtime once it holds the gate.
+    world.until("the command holds the gate", |rt| {
+        rt.state.gate.commands > 0
+    });
+    assert!(world.disabled("folder-delete-confirm"));
+    super::confirm(&mut world.rt.state);
+    assert!(!deleting(&world), "the window refuses a change");
+    world.until("the command's folder shows", |rt| {
+        let tabs = rt
+            .elements()
+            .into_iter()
+            .filter(|element| element.role == "tab");
+        tabs.into_iter()
+            .any(|tab| tab.accessible_name.as_deref() == Some("Specs"))
+    });
+    world.until("the gate opens", |rt| rt.state.gate.commands == 0);
+    world.frame();
+    assert!(!world.disabled("folder-delete-confirm"));
+}

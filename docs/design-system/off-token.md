@@ -1,5 +1,7 @@
 # Off-token values
 
+> The ratchet now counts Rune's literals, not GPUI's ([ADR 0045](../adr/0045-design-tokens-generate-a-rune-kit.md)): every float literal other than `0.0` and `1.0`, every `hex(`, `rgb(`, and `rgba(` call, and every numeric `f32`/`f64` constant in `crates/ui/src` outside tests. While pages are ported the count may be below the baseline; it must not exceed it. The sweep below records the GPUI-era literals.
+
 The off-token part of the design system [opportunities](opportunities.md), swept on 2026-11-18 at `ffce28e`. Paths are relative to `crates/ui/src/native_view/` unless they start with `crates/` or `apps/`.
 
 There were about 250 raw literals; the ratchet in slice 1 recorded 212. **Done** (#140): the ratchet is at its floor, and every literal left in `crates/ui` is a layout constant measured from an approved prototype or the native window, listed under [Exceptions](#exceptions). The lists below record what the sweep replaced, at the line numbers of the sweep's base commit.

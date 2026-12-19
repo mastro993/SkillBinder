@@ -2,7 +2,8 @@ name: Native builds
 
 on:
   push:
-    branches: [main]
+    # The Rune migration's long-lived branch (ADR 0044) until it lands on main.
+    branches: [main, chore/migrate-to-rune]
   workflow_dispatch:
   # release.yml and nightly.yml run it again on the commit they ship.
   workflow_call:
@@ -41,7 +42,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libssl-dev libvulkan1 mesa-vulkan-drivers xdg-desktop-portal xvfb weston gdb
+          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libssl-dev libvulkan1 mesa-vulkan-drivers libxkbcommon-dev libwayland-dev xdg-desktop-portal xvfb weston gdb
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
       - name: Install pinned Rust toolchain
@@ -64,12 +65,12 @@ jobs:
       - name: Exercise native renderer on macOS
         if: runner.os == 'macOS'
         timeout-minutes: 2
-        run: target/${{ matrix.target-dir }}debug/skillbinder --smoke-test --data-dir "$RUNNER_TEMP/native-smoke"
+        run: target/${{ matrix.target-dir }}debug/skillbinder --smoke-test --allow-unported --data-dir "$RUNNER_TEMP/native-smoke"
       - name: Exercise native renderer on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $process = Start-Process target/debug/skillbinder.exe -ArgumentList @('--smoke-test', '--data-dir', "$env:RUNNER_TEMP/native-smoke") -PassThru -NoNewWindow
+          $process = Start-Process target/debug/skillbinder.exe -ArgumentList @('--smoke-test', '--allow-unported', '--data-dir', "$env:RUNNER_TEMP/native-smoke") -PassThru -NoNewWindow
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Native smoke timed out' }
           if ($process.ExitCode -ne 0) { throw "Native smoke failed: $($process.ExitCode)" }
       - name: Exercise Linux X11 and Wayland

@@ -5,9 +5,9 @@ use super::{
 };
 use crate::commands::plan::Plan;
 use crate::commands::run::refusal;
-use crate::gate::Gate;
-use crate::native_view::GIT_NEEDED;
-use crate::native_view::fixture::Fixture;
+use crate::skill_updates::GIT_NEEDED;
+use crate::snapshot_query::fixture::Fixture;
+use crate::state::Gate;
 use chrono::{TimeZone, Utc};
 use skillbinder_proto::command_line::{CommandError, ErrorCode, SyncCommand, SyncKind};
 use skillbinder_proto::{

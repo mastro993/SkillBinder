@@ -13,14 +13,15 @@ publish = false
 [workspace.dependencies]
 anyhow = "1.0"
 log = "0.4"
-gpui-kit = "=0.10.0"
-gpui-mcp = { git = "https://github.com/mastro993/gpui-mcp", rev = "5a7cc6e33969a29cee2e4c2e08addd8952de17bc", default-features = false, features = ["gpui-pre"] }
+# The UI toolkit and its components, pinned to one revision of the repository (ADR 0043).
+rune = { git = "https://github.com/anomalyco/rune", rev = "9e87603527d565b30e40df355434b6962cc09cf6" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "9e87603527d565b30e40df355434b6962cc09cf6" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "1.1"
 sha1_smol = "1"
 sha2 = "0.10"
-# Builds an update review's patch in-process (ADR 0037); GPUI Kit already brings it in.
+# Builds an update review's patch in-process (ADR 0037).
 similar = "2.7"
 tokio = { version = "1.48", features = ["rt-multi-thread", "sync", "time", "macros"] }
 diesel = { version = "2.3", default-features = false, features = ["sqlite"] }
@@ -47,11 +48,7 @@ rustix = { version = "1.1.5", features = ["fs", "process"] }
 # Tells a Windows quit at logoff or shutdown, which must not start an app update (spec rule 12),
 # and edits the user's PATH for the command line tool (ADR 0024).
 winsafe = { version = "0.0.29", default-features = false, features = ["advapi", "user"] }
-# The menu bar or system tray icon and its menu (ADR 0021): tray-icon draws it on macOS and
-# Windows, ksni on Linux, where it also tells whether a StatusNotifier host can show it.
-tray-icon = { version = "0.26", default-features = false }
-# Decodes the tray artwork and carries its clicks to the app.
-png = "0.18"
+# Carries a command's requests, replies, and answers between the socket and the app (ADR 0022).
 async-channel = "2.5"
 # The command line tool and the app talk over a local socket or named pipe (ADR 0022).
 interprocess = "2.4"
@@ -61,7 +58,6 @@ ctrlc = "3.5"
 # `skillbinder mcp` serves the command's actions as MCP tools over stdio (ADR 0025).
 rmcp = { version = "~3.11", default-features = false, features = ["server", "macros", "transport-io", "elicitation"] }
 schemars = "1"
-ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
 skillbinder-proto = { path = "crates/proto" }
 skillbinder-engine = { path = "crates/engine" }
 skillbinder-client = { path = "crates/client" }
@@ -98,5 +94,3 @@ lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
 
-[patch.crates-io]
-gpui-pre = { git = "https://github.com/mastro993/gpui-mcp", rev = "5a7cc6e33969a29cee2e4c2e08addd8952de17bc" }

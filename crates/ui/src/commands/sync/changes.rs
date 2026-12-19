@@ -7,7 +7,7 @@ use super::super::resolve;
 use super::super::run::{free, held, on_runtime};
 use super::super::updates::needs_git;
 use super::{connected, done};
-use gpui_kit::AsyncApp;
+use crate::state::Ui;
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{Changed, CommandError, ErrorCode};
 use skillbinder_proto::{AppSnapshot, Side, SkillId, SyncAction};
@@ -94,14 +94,14 @@ pub(in crate::commands) async fn restore(
     skill: SkillId,
     commit: String,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
+    free(client, ui).await?;
     let done = format!("Restored {skill}. Push to share it.");
     let restored = on_runtime(client, move |client| async move {
         client.restore_skill(skill, commit).await
     });
-    held(cx, restored).await?;
+    held(ui, restored).await?;
     Ok(Changed::said(done))
 }
 
@@ -109,14 +109,14 @@ pub(in crate::commands) async fn restore(
 pub(in crate::commands) async fn discard(
     skill: SkillId,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
+    free(client, ui).await?;
     let done = format!("Discarded the change to {skill}.");
     let discarded = on_runtime(client, move |client| async move {
         client.discard_change(skill).await
     });
-    held(cx, discarded).await?;
+    held(ui, discarded).await?;
     Ok(Changed::said(done))
 }
 
@@ -125,14 +125,14 @@ pub(in crate::commands) async fn discard(
 pub(in crate::commands) async fn resolve_sync(
     chosen: BTreeMap<String, Side>,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
+    free(client, ui).await?;
     let remote = client.snapshot().sync.remote.clone();
     let resolved = on_runtime(client, move |client| async move {
         client.resolve_sync(chosen).await
     });
-    held(cx, resolved).await?;
+    held(ui, resolved).await?;
     let url = remote.map_or_else(|| "the remote".to_owned(), |remote| remote.url);
     Ok(Changed::said(done(SyncAction::Sync, &url)))
 }
@@ -141,13 +141,13 @@ pub(in crate::commands) async fn resolve_sync(
 pub(in crate::commands) async fn rename_device(
     name: String,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
+    free(client, ui).await?;
     let renamed = on_runtime(client, move |client| async move {
         client.rename_device(name).await
     });
-    held(cx, renamed).await?;
+    held(ui, renamed).await?;
     let device = client.snapshot().sync.device.clone();
     Ok(Changed::said(format!("This device is now named {device}.")))
 }

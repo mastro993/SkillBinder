@@ -1,7 +1,7 @@
 use super::{confirm, copies_wait, decide, left_waiting};
 use crate::commands::Peer;
 use crate::commands::testing::{asked, command, now};
-use crate::native_view::fixture::id;
+use crate::snapshot_query::fixture::id;
 use skillbinder_proto::command_line::{ErrorCode, Permission};
 use skillbinder_proto::{CopyState, ManagedCopy};
 

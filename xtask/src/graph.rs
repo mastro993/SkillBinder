@@ -1,7 +1,7 @@
 //! Workspace crate graph: members, dependencies, features, and Clippy I/O policy scope.
 use crate::clippy_policy;
 use crate::manifests::{
-    GPUI_MCP_GIT, GPUI_MCP_REV, check_overrides, check_workspace_lint_levels, check_workspace_lints,
+    RUNE_GIT, RUNE_REV, check_overrides, check_workspace_lint_levels, check_workspace_lints,
 };
 use anyhow::{Context, ensure};
 use serde::Deserialize;
@@ -18,16 +18,14 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
         &[
             "anyhow",
             "fs2",
-            "gpui-kit",
-            "gpui-mcp",
             "interprocess",
             "log",
+            "rune",
             "serde",
             "serde_json",
             "skillbinder-client",
             "skillbinder-engine",
             "skillbinder-proto",
-            "skillbinder-design",
             "skillbinder-ui",
             "tokio",
             "winsafe",
@@ -89,30 +87,30 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
             "winsafe",
             "yaml-rust2",
         ],
-        // gpui-kit reads back the patches update reviews build, as the window does.
-        &["gpui-kit", "minisign"],
+        // rune-kit reads back the patches update reviews build, as the window does.
+        &["minisign", "rune-kit"],
     ),
     (
         "skillbinder-proto",
         &["schemars", "serde", "serde_json", "uuid"],
         &[],
     ),
-    ("skillbinder-design", &["gpui-kit"], &["gpui-kit"]),
+    ("skillbinder-design", &["rune", "rune-kit"], &[]),
     (
         "skillbinder-ui",
         &[
-            "anyhow",
             "async-channel",
             "chrono",
-            "gpui-kit",
-            "ksni",
-            "png",
+            "rune",
+            "rune-kit",
             "skillbinder-client",
             "skillbinder-proto",
             "skillbinder-design",
-            "tray-icon",
+            // The client's runtime handle and its snapshot receiver (ADR 0043).
+            "tokio",
         ],
-        &["gpui-kit"],
+        // Headless runtime tests run the app on an engine in a temporary folder (ADR 0046).
+        &["skillbinder-engine", "tempfile"],
     ),
     (
         "xtask",
@@ -131,11 +129,12 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
     ),
 ];
 
-/// The native test bridge is the only optional code, and only `native-test` enables it.
+/// Native test controls and Rune's inspector are the only optional code, and only `native-test`
+/// enables them (ADR 0046).
 const NATIVE_TEST: &[(&str, &[&str])] = &[
     (
         "skillbinder",
-        &["dep:gpui-mcp", "skillbinder-ui/native-test"],
+        &["rune/tooling", "skillbinder-ui/native-test"],
     ),
     ("skillbinder-design", &[]),
     ("skillbinder-ui", &["skillbinder-design/native-test"]),
@@ -274,7 +273,7 @@ fn check_dependencies(package: &Package, members: &BTreeMap<&str, &Path>) -> any
 }
 
 /// Workspace crates must resolve to their member directories, so Clippy lints them; others come
-/// from crates.io or the pinned gpui-mcp revision.
+/// from crates.io or the pinned Rune revision.
 fn check_origin(
     name: &str,
     dep: &Dependency,
@@ -289,8 +288,8 @@ fn check_origin(
         );
         return Ok(());
     }
-    let expected = if dep.name == "gpui-mcp" {
-        format!("git+{GPUI_MCP_GIT}?rev={GPUI_MCP_REV}")
+    let expected = if matches!(dep.name.as_str(), "rune" | "rune-kit") {
+        format!("git+{RUNE_GIT}?rev={RUNE_REV}")
     } else {
         CRATES_IO.to_owned()
     };
@@ -388,21 +387,21 @@ mod tests {
         assert!(
             !proto
                 .iter()
-                .any(|dep| dep.starts_with("skillbinder") || dep.starts_with("gpui"))
+                .any(|dep| dep.starts_with("skillbinder") || dep.starts_with("rune"))
         );
         assert!(!normal("skillbinder-ui").contains(&"skillbinder-engine"));
-        // The design system builds on GPUI Kit alone, so a component cannot import the app.
-        assert_eq!(normal("skillbinder-design"), ["gpui-kit"]);
+        // The design system builds on Rune and its kit alone, so a component cannot import the app.
+        assert_eq!(normal("skillbinder-design"), ["rune", "rune-kit"]);
         assert!(!OWNS_IO.contains(&"skillbinder-ui"));
     }
 
     #[test]
     fn the_command_reaches_the_app_only_through_its_socket() {
-        // It never holds the library, so it stays off storage and GPUI (ADR 0022).
+        // It never holds the library, so it stays off storage and Rune (ADR 0022).
         for dep in normal("skillbinder-cli") {
             assert!(
                 *dep == "skillbinder-proto"
-                    || !(dep.starts_with("skillbinder") || dep.starts_with("gpui")),
+                    || !(dep.starts_with("skillbinder") || dep.starts_with("rune")),
                 "{dep}"
             );
         }

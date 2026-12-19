@@ -1,0 +1,326 @@
+//! `crates/design/src/kit.rs`: a Rune `Kit` built from `DESIGN.md`, and `Extra`, the colors the
+//! kit's palette has no field for (ADR 0045).
+use super::rust::constant;
+use super::shadow::{Ink, Layer};
+use super::spec::{Color, Spec};
+use anyhow::{Context, bail};
+use std::fmt::Write as _;
+
+/// Each `Palette` field `DESIGN.md` sets and the role it takes, in both modes. The fields left
+/// out keep `Kit::neutral`'s values: the status colors are in [`STATUS`], and the rest are
+/// derived or translucent (submit and depth sheens, knobs, the switch track). Several fields take
+/// one role where the kit separates what `DESIGN.md` does not. Overlays fill with `layer_01`,
+/// the sidebar and split panes with `bg_deep`, hovers with `hover`, and a selected list or menu
+/// row with `pressed`.
+const PALETTE: &[(&str, &str)] = &[
+    ("page", "background"),
+    ("bg_base", "background"),
+    ("bg_button_neutral", "background"),
+    ("text_inverse", "background"),
+    ("text_contrast", "background"),
+    ("text_invert_strong", "background"),
+    ("icon_inverse", "background"),
+    ("icon_contrast", "background"),
+    ("std_icon_invert", "background"),
+    ("bg_deep", "sidebar"),
+    ("layer_01", "popover"),
+    ("surface_raised", "popover"),
+    ("surface_raised_base", "popover"),
+    // `muted` is the only hover fill (DESIGN.md § Colors).
+    ("layer_02", "muted"),
+    ("hover", "muted"),
+    ("surface_base", "muted"),
+    ("surface_weak", "muted"),
+    ("surface_hover", "muted"),
+    ("surface_disabled", "muted"),
+    ("surface_raised_hover", "muted"),
+    ("pressed", "sidebar-accent"),
+    ("layer_03", "sidebar-accent"),
+    ("text_base", "foreground"),
+    ("text_strong", "foreground"),
+    ("std_text", "foreground"),
+    ("icon_base", "foreground"),
+    ("std_icon_strong", "foreground"),
+    ("bg_contrast", "foreground"),
+    ("bg_inverse", "foreground"),
+    ("bg_icon_button_contrast", "foreground"),
+    ("surface_float", "foreground"),
+    ("text_muted", "muted-foreground"),
+    ("text_weak", "muted-foreground"),
+    ("text_faint", "muted-foreground"),
+    ("icon_muted", "muted-foreground"),
+    ("icon_faint", "muted-foreground"),
+    ("icon_weaker", "muted-foreground"),
+    ("std_icon", "muted-foreground"),
+    ("border_base", "border"),
+    ("border_strong", "border"),
+    ("std_border", "border"),
+    ("border_hover", "border"),
+    ("border_muted", "hairline"),
+    ("border_weak", "hairline"),
+    ("border_disabled", "hairline"),
+    ("border_focus", "ring"),
+    ("border_active", "ring"),
+    ("bg_accent", "primary"),
+    ("text_accent", "primary"),
+    ("icon_accent", "primary"),
+    ("submit_fg", "primary-foreground"),
+    ("submit_icon", "primary-foreground"),
+];
+
+/// Each `Palette` status field with its fill role and its readable text role. The kit's `fg` takes
+/// the text role, its `icon` the fill, and its `bg` and `border` the fill at [`STATUS_BG`] and
+/// [`STATUS_BORDER`] alpha.
+const STATUS: &[(&str, &str, &str)] = &[
+    ("success", "success", "success-text"),
+    ("warning", "warning", "warning-text"),
+    ("danger", "danger", "danger-text"),
+    ("info", "info", "info-text"),
+];
+const STATUS_BG: f32 = 0.12;
+const STATUS_BORDER: f32 = 0.32;
+
+/// Each `Type` slot and the `DESIGN.md` typography level that sets it, so the kit's components
+/// use the app's type. The slots are the kit's vocabulary, the levels the app's; there is no 11/400
+/// level, so `small` takes `caption`.
+const TYPE: &[(&str, &str)] = &[
+    ("ui", "body-sm"),
+    ("ui_medium", "label-md"),
+    ("ui_compact", "body-sm"),
+    ("small", "caption"),
+    ("small_medium", "caption-sm"),
+    ("body", "body-md"),
+    ("body_medium", "title-sm"),
+    ("text_small", "body-sm"),
+    ("text_small_medium", "label-md"),
+    ("text_xsmall", "caption"),
+    ("text_xsmall_medium", "label-sm"),
+    ("mono", "mono-sm"),
+];
+
+/// Each `DESIGN.md` elevation level and the kit `Elevation` slots that draw it. The kit's names
+/// run the other way round: its `overlay` is a dialog's shadow, its `floating` a menu's, popover's,
+/// and tooltip's.
+const ELEVATION: &[(&str, &[&str])] = &[
+    ("raised", &["raised"]),
+    ("overlay", &["floating", "md"]),
+    ("modal", &["overlay"]),
+];
+
+/// The roles `Extra` holds: those with no `Palette` field.
+fn extra_role(name: &str) -> bool {
+    matches!(
+        name,
+        "sidebar-foreground"
+            | "scrollbar-thumb"
+            | "scrollbar-thumb-hover"
+            | "primary-hover"
+            | "primary-active"
+            | "accent-soft"
+            | "accent-soft-foreground"
+    ) || name.starts_with("preset-")
+}
+
+/// Whether a `Palette` field takes `name`.
+fn palette_role(name: &str) -> bool {
+    PALETTE.iter().any(|(_, role)| *role == name)
+        || STATUS
+            .iter()
+            .any(|(_, fill, text)| *fill == name || *text == name)
+}
+
+const HEADER: &str = "\
+// @generated by `cargo run -p xtask -- design-tokens` from DESIGN.md. Edit DESIGN.md, not this
+// file; `cargo run -p xtask -- verify` fails while the two disagree.
+
+//! The app's Rune kit, built from `DESIGN.md`: [`kit`] fills the palette, radii, type, and
+//! shadows, and [`Extra`] holds the colors the palette has no field for. The sidebar canvas is
+//! the palette's `bg_deep`, a selected sidebar row its `pressed`, and a divider its `border_muted`.
+
+use crate::tokens::{radius, text};
+use rune::{Color, Shadow};
+use rune_kit::{Elevation, Kit, KitExt, Palette, Radius, StateColors, Type};
+
+/// `light` or `night` in the mode.
+fn rgb(dark: bool, light: u32, night: u32) -> Color {
+    Color::srgb(if dark { night } else { light })
+}
+
+/// One shadow layer in points; `blur` is the CSS blur radius.
+fn layer(x: f32, y: f32, blur: f32, spread: f32, color: Color) -> Shadow {
+    Shadow {
+        x,
+        y,
+        blur,
+        spread,
+        color,
+        inset: false,
+    }
+}
+";
+
+pub fn render(spec: &Spec) -> anyhow::Result<String> {
+    classify(spec)?;
+    let mut out = HEADER.to_owned();
+    out.push_str("\n/// The kit for light or dark mode, with [`Extra`] attached.\n#[rustfmt::skip]\npub fn kit(dark: bool) -> Kit {\n    let base = Kit::neutral(dark);\n    let mut kit = Kit {\n        dark,\n        c: Palette {\n");
+    for (field, role) in PALETTE {
+        let _ = writeln!(out, "            {field}: {},", color(spec, role, field)?);
+    }
+    for (field, fill, text) in STATUS {
+        let _ = write!(
+            out,
+            "            {field}: StateColors {{\n                bg: {}.alpha({STATUS_BG:?}),\n                fg: {},\n                border: {}.alpha({STATUS_BORDER:?}),\n                icon: {},\n            }},\n",
+            color(spec, fill, field)?,
+            color(spec, text, field)?,
+            color(spec, fill, field)?,
+            color(spec, fill, field)?,
+        );
+    }
+    out.push_str("            ..base.c\n        },\n        elevation: elevation(dark, base.elevation.clone()),\n");
+    radii(&mut out, spec)?;
+    types(&mut out, spec)?;
+    out.push_str("        ..base\n    };\n    kit.set_ext(Extra::new(dark));\n    kit\n}\n");
+    elevation(&mut out, spec)?;
+    extra(&mut out, spec)?;
+    Ok(out)
+}
+
+/// Every color goes to a `Palette` field or to `Extra`, never both and never neither.
+fn classify(spec: &Spec) -> anyhow::Result<()> {
+    for color in &spec.colors {
+        match (palette_role(&color.name), extra_role(&color.name)) {
+            (true, false) | (false, true) => {}
+            (false, false) => bail!(
+                "colors.{} has no destination: give it a Palette field or an Extra role in xtask/src/design_tokens/kit.rs, and list it in DESIGN.md § Implementation",
+                color.name
+            ),
+            (true, true) => bail!(
+                "colors.{} is both a Palette color and an Extra color",
+                color.name
+            ),
+        }
+    }
+    Ok(())
+}
+
+fn role<'a>(spec: &'a Spec, name: &str, slot: &str) -> anyhow::Result<&'a Color> {
+    spec.colors
+        .iter()
+        .find(|color| color.name == name)
+        .with_context(|| format!("DESIGN.md has no colors.{name} for the kit's `{slot}`"))
+}
+
+/// The expression for the color `name` in the mode `dark`.
+fn color(spec: &Spec, name: &str, slot: &str) -> anyhow::Result<String> {
+    let Color { light, dark, .. } = role(spec, name, slot)?;
+    Ok(if light == dark {
+        format!("Color::srgb(0x{light:06X})")
+    } else {
+        format!("rgb(dark, 0x{light:06X}, 0x{dark:06X})")
+    })
+}
+
+/// `elevation`: the kit's shadows, from the neutral ones with the `DESIGN.md` levels in their slots.
+fn elevation(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
+    for (name, layers) in &spec.elevation {
+        if !layers.is_empty() && !ELEVATION.iter().any(|(level, _)| level == name) {
+            bail!("elevation.{name} has no kit Elevation slot in xtask/src/design_tokens/kit.rs");
+        }
+    }
+    out.push_str("\n/// The kit's shadows: `base` with the `DESIGN.md` levels in their slots.\n#[rustfmt::skip]\nfn elevation(dark: bool, mut elevation: Elevation) -> Elevation {\n");
+    for (level, slots) in ELEVATION {
+        let (_, layers) = spec
+            .elevation
+            .iter()
+            .find(|(name, _)| name == level)
+            .with_context(|| format!("DESIGN.md has no elevation.{level} for the kit"))?;
+        for slot in *slots {
+            let _ = writeln!(out, "    elevation.{slot} = vec![");
+            for layer in layers {
+                let _ = writeln!(out, "        {},", shadow(layer, spec, slot)?);
+            }
+            out.push_str("    ];\n");
+        }
+    }
+    out.push_str("    elevation\n}\n");
+    Ok(())
+}
+
+/// One layer. DESIGN.md's blur is half of CSS's, which Rune's takes.
+fn shadow(layer: &Layer, spec: &Spec, slot: &str) -> anyhow::Result<String> {
+    let ink = match &layer.ink {
+        Ink::Black(alpha) => format!("Color::BLACK.alpha({alpha:?})"),
+        Ink::Color { name, alpha } => {
+            format!("{}.alpha({alpha:?})", color(spec, name, slot)?)
+        }
+    };
+    Ok(format!(
+        "layer({:?}, {:?}, {:?}, {:?}, {ink})",
+        layer.x,
+        layer.y,
+        layer.blur * 2.0,
+        layer.spread
+    ))
+}
+
+fn radii(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
+    out.push_str("        radius: Radius {\n");
+    for name in ["xs", "sm", "md", "lg", "xl"] {
+        spec.rounded(name)?;
+        let _ = writeln!(out, "            {name}: radius::{},", constant(name)?);
+    }
+    out.push_str("        },\n");
+    Ok(())
+}
+
+fn types(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
+    out.push_str("        ty: Type {\n");
+    for (slot, level) in TYPE {
+        if !spec.typography.iter().any(|known| known.name == *level) {
+            bail!("DESIGN.md has no typography.{level} for the kit's `{slot}`");
+        }
+        let _ = writeln!(out, "            {slot}: text::{},", constant(level)?);
+    }
+    out.push_str("        },\n");
+    Ok(())
+}
+
+/// `Extra`: the roles with no `Palette` field, in the kit's mode.
+fn extra(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
+    let own: Vec<&Color> = spec
+        .colors
+        .iter()
+        .filter(|color| extra_role(&color.name))
+        .collect();
+    out.push_str("\n/// The `DESIGN.md` colors the kit's palette has no field for, in the kit's mode. [`kit`]\n/// attaches them: read them with `kit.ext::<Extra>()`.\n#[derive(Clone, Copy, Debug)]\npub struct Extra {\n");
+    for color in &own {
+        let field = constant(&color.name)?.to_ascii_lowercase();
+        let _ = write!(out, "    /// `{}`.\n    pub {field}: Color,\n", color.name);
+    }
+    out.push_str("}\n\nimpl Extra {\n    /// The colors for light or dark mode.\n    #[rustfmt::skip]\n    pub fn new(dark: bool) -> Self {\n        Self {\n");
+    for color in &own {
+        let field = constant(&color.name)?.to_ascii_lowercase();
+        let _ = writeln!(
+            out,
+            "            {field}: {},",
+            self::color(spec, &color.name, &field)?
+        );
+    }
+    out.push_str("        }\n    }\n");
+    let presets: Vec<&&Color> = own
+        .iter()
+        .filter(|color| color.name.starts_with("preset-"))
+        .collect();
+    let _ = write!(
+        out,
+        "\n    /// The preset colors a user picks from, by their `DESIGN.md` name without `preset-`.\n    pub fn presets(&self) -> [(&'static str, Color); {}] {{\n        [\n",
+        presets.len()
+    );
+    for color in presets {
+        let name = color.name.trim_start_matches("preset-");
+        let field = constant(&color.name)?.to_ascii_lowercase();
+        let _ = writeln!(out, "            (\"{name}\", self.{field}),");
+    }
+    out.push_str("        ]\n    }\n}\n\n/// The fallback when a kit carries no `Extra`: the colors for the kit's mode.\nimpl KitExt for Extra {\n    fn derive(kit: &Kit) -> Self {\n        Self::new(kit.dark)\n    }\n}\n");
+    Ok(())
+}

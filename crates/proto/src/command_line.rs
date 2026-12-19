@@ -51,11 +51,27 @@ impl Endpoint {
     /// on Windows a named pipe. The names beside `data` derive from its path, so each user, and each isolated
     /// test root, gets its own.
     pub fn of(data: &Path, private: &Path) -> Self {
-        let name = format!("skillbinder-{:016x}", digest(data));
+        Self::named(data, private, "command.sock", "skillbinder")
+    }
+
+    /// Where a `native-test` build's inspector listens for the app whose application data is
+    /// `data` (ADR 0046): `<data>/inspect.sock` by the same rule, or on Windows the named pipe's
+    /// path.
+    pub fn inspector(data: &Path, private: &Path) -> PathBuf {
+        match Self::named(data, private, "inspect.sock", "skillbinder-inspect") {
+            Self::Socket(path) => path,
+            Self::Pipe(name) => PathBuf::from(format!(r"\\.\pipe\{name}")),
+        }
+    }
+
+    /// `<data>/<file>`, or `<private>/<prefix>-<digest>.sock` when that is too long for a socket,
+    /// or on Windows the pipe `<prefix>-<digest>`.
+    fn named(data: &Path, private: &Path, file: &str, prefix: &str) -> Self {
+        let name = format!("{prefix}-{:016x}", digest(data));
         if cfg!(windows) {
             return Self::Pipe(name);
         }
-        let socket = data.join("command.sock");
+        let socket = data.join(file);
         if socket.as_os_str().len() <= SOCKET_PATH_LIMIT {
             Self::Socket(socket)
         } else {
@@ -258,6 +274,22 @@ mod tests {
             Endpoint::Socket(fallback),
             "each data folder gets its own socket"
         );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn the_inspector_listens_beside_the_command_and_apart_from_it() {
+        use super::Endpoint;
+        use std::path::Path;
+        let temp = Path::new("/tmp");
+        let short = Path::new("/Users/someone/Library/Application Support/SkillBinder");
+        assert_eq!(Endpoint::inspector(short, temp), short.join("inspect.sock"));
+        let long = Path::new("/Users")
+            .join("u".repeat(100))
+            .join("SkillBinder");
+        let inspector = Endpoint::inspector(&long, temp);
+        assert_eq!(inspector.parent(), Some(temp));
+        assert_ne!(Endpoint::of(&long, temp), Endpoint::Socket(inspector));
     }
 
     #[test]

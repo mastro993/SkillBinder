@@ -1,5 +1,5 @@
-//! The `log` facade's records as lines: the desktop's own as `app`, GPUI's and Kit's as `ui`
-//! (spec rule 21).
+//! The `log` facade's records as lines: the desktop's own as `app`, and Rune's diagnostics, which
+//! the desktop forwards, and any other crate's records as `ui` (spec rule 21, ADR 0048).
 
 use super::{Area, Level, Logger};
 
@@ -101,10 +101,10 @@ mod tests {
         emit(
             &bridge,
             log::Level::Warn,
-            "gpui::text_system",
-            "Failed to load font \"Optima\"",
+            "rune::gpu",
+            "gpu_software_fallback: no hardware adapter",
         );
-        emit(&bridge, log::Level::Info, "gpui::window", "frame");
+        emit(&bridge, log::Level::Info, "rune::window", "frame");
         emit(
             &bridge,
             log::Level::Error,
@@ -118,7 +118,7 @@ mod tests {
         assert_eq!(lines.len(), 2, "ui stays at warn: {lines:?}");
         assert!(
             lines[0].ends_with(
-                r#" WARN  ui           record target=gpui::text_system text="Failed to load font \"Optima\"""#
+                r#" WARN  ui           record target=rune::gpu text="gpu_software_fallback: no hardware adapter""#
             ),
             "{}",
             lines[0]
@@ -139,7 +139,7 @@ mod tests {
         assert_eq!(quiet.max_level(), log::LevelFilter::Info);
         let ui_info = log::Metadata::builder()
             .level(log::Level::Info)
-            .target("gpui")
+            .target("rune")
             .build();
         assert!(!quiet.enabled(&ui_info));
 

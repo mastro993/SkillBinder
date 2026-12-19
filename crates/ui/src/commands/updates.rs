@@ -5,9 +5,9 @@
 use super::plan::Plan;
 use super::run::{busy, free, held, on_runtime};
 use super::{reads, resolve};
-use crate::gate::Gate;
-use crate::native_view::{GIT_NEEDED, available, fetch_failed, has_update};
-use gpui_kit::AsyncApp;
+use crate::skill_updates::{GIT_NEEDED, available, fetch_failed};
+use crate::snapshot_query::has_update;
+use crate::state::Ui;
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
     Changed, CommandError, ErrorCode, Failure, Output, ReviewsOutput, SkillFilter, Unchecked,
@@ -206,25 +206,27 @@ pub(super) async fn update(
     skills: Vec<SkillId>,
     current: Vec<SkillId>,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, Failure> {
-    free(client, cx)?;
+    free(client, ui).await?;
     let updating = on_runtime(client, move |client| async move {
         client.update_skills(skills).await
     });
-    let outcome = held(cx, updating).await?;
+    let outcome = held(ui, updating).await?;
     updated(&outcome, &current, &client.snapshot())
 }
 
 /// Update all, refused as the window and the menu refuse it: while a change or a Git operation
 /// runs. It counts itself on the snapshot, so the window's header and the menu show it.
-pub(super) async fn update_all(client: &Client, cx: &mut AsyncApp) -> Result<Changed, Failure> {
+pub(super) async fn update_all(client: &Client, ui: &Ui) -> Result<Changed, Failure> {
     let snapshot = client.snapshot();
-    let refused = cx.update(|cx| {
-        let gate = Gate::of(cx);
-        gate.refuses_update_all(&snapshot)
-            .then(|| busy(&gate, &snapshot))
-    });
+    let refused = ui
+        .update(move |s| {
+            let refuses = s.gate.refuses_update_all(&snapshot);
+            refuses.then(|| busy(&s.gate, &snapshot))
+        })
+        .await
+        .map_err(CommandError::from)?;
     if let Some(refused) = refused {
         return Err(refused.into());
     }
@@ -236,14 +238,14 @@ pub(super) async fn update_all(client: &Client, cx: &mut AsyncApp) -> Result<Cha
 pub(super) async fn reinstall(
     skill: SkillId,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, cx)?;
+    free(client, ui).await?;
     let done = format!("Reinstalled {skill}.");
     let reinstalled = on_runtime(client, move |client| async move {
         client.reinstall_skill(skill).await
     });
-    held(cx, reinstalled).await?;
+    held(ui, reinstalled).await?;
     Ok(Changed::said(done))
 }
 

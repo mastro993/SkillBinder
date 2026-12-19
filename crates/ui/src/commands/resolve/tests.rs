@@ -1,5 +1,5 @@
 use super::{agents, folder, one, preset, skill, workspace};
-use crate::native_view::fixture::Fixture;
+use crate::snapshot_query::fixture::Fixture;
 use skillbinder_proto::LibrarySnapshot;
 use skillbinder_proto::command_line::{ErrorCode, WorkspaceName};
 

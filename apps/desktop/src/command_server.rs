@@ -41,16 +41,19 @@ pub(crate) fn serve(
     Ok(())
 }
 
-/// The endpoint for `data`. A socket path too long for application data goes in the per-user
-/// `$XDG_RUNTIME_DIR` where there is one, since Linux's shared `/tmp` would let another user bind
-/// the name first; otherwise in the temporary folder, which is per user on macOS. The command
-/// picks the same.
+/// The endpoint for `data`. The command picks the same.
 fn endpoint(data: &Path) -> Endpoint {
-    let private = std::env::var_os("XDG_RUNTIME_DIR")
+    Endpoint::of(data, &private_folder())
+}
+
+/// Where a socket path too long for application data goes: the per-user `$XDG_RUNTIME_DIR` where
+/// there is one, since Linux's shared `/tmp` would let another user bind the name first;
+/// otherwise the temporary folder, which is per user on macOS.
+pub(crate) fn private_folder() -> std::path::PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR")
         .map(std::path::PathBuf::from)
         .filter(|folder| folder.is_absolute())
-        .unwrap_or_else(std::env::temp_dir);
-    Endpoint::of(data, &private)
+        .unwrap_or_else(std::env::temp_dir)
 }
 
 fn bind(endpoint: &Endpoint) -> anyhow::Result<LocalSocketListener> {

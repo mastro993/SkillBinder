@@ -1,0 +1,40 @@
+//! What Your repositories shows, derived from the snapshot alone: the skills Install all
+//! installs, and how an Install all ended (R3, R5).
+
+use super::install_error;
+use skillbinder_proto::{AppSnapshot, InstallAllOutcome, Repository};
+
+/// How many of `repository`'s skills Install all installs: those whose slug the library does
+/// not hold.
+pub(crate) fn installable(snapshot: &AppSnapshot, repository: &Repository) -> usize {
+    let held = |key: &str| {
+        snapshot
+            .library
+            .as_ref()
+            .is_some_and(|library| library.keys.contains_key(key))
+    };
+    repository
+        .skills
+        .iter()
+        .filter(|skill| !held(&skill.key))
+        .count()
+}
+
+/// The toast of an ended Install all: "Installed 14 skills", or "Installed 13 · 1 failed".
+pub(crate) fn toast(outcome: &InstallAllOutcome) -> String {
+    match (outcome.installed.len(), outcome.failed.len()) {
+        (1, 0) => "Installed 1 skill".to_owned(),
+        (installed, 0) => format!("Installed {installed} skills"),
+        (installed, failed) => format!("Installed {installed} · {failed} failed"),
+    }
+}
+
+/// The summary's tooltip: each failed skill's error line, one per line.
+pub(crate) fn failures(repository: &Repository, outcome: &InstallAllOutcome) -> String {
+    outcome
+        .failed
+        .iter()
+        .map(|(slug, failure)| install_error(slug, &repository.url, failure))
+        .collect::<Vec<_>>()
+        .join("\n")
+}

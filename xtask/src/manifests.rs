@@ -3,8 +3,9 @@ use anyhow::{Context, ensure};
 use std::{fs, path::Path};
 use toml::{Table, Value};
 
-pub const GPUI_MCP_GIT: &str = "https://github.com/mastro993/gpui-mcp";
-pub const GPUI_MCP_REV: &str = "5a7cc6e33969a29cee2e4c2e08addd8952de17bc";
+/// Where Rune and its kit come from, at the one revision every member builds against (ADR 0043).
+pub const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
+pub const RUNE_REV: &str = "9e87603527d565b30e40df355434b6962cc09cf6";
 
 fn read_table(path: &Path) -> anyhow::Result<Table> {
     let text =
@@ -54,18 +55,13 @@ pub fn check_workspace_lint_levels(root: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The only dependency override is the `gpui-pre` backend from the pinned gpui-mcp revision, and
-/// Cargo configuration does not add patches or replace sources.
+/// No dependency is overridden: the manifest has no `[patch]`, and Cargo configuration does not
+/// add patches or replace sources. Dependency sources are not patched or forked (AGENTS.md).
 pub fn check_overrides(root: &Path) -> anyhow::Result<()> {
     let manifest = read_table(&root.join("Cargo.toml"))?;
-    let expected: Table = toml::toml! {
-        [crates-io.gpui-pre]
-        git = GPUI_MCP_GIT
-        rev = GPUI_MCP_REV
-    };
     ensure!(
-        manifest.get("patch").and_then(Value::as_table) == Some(&expected),
-        "Cargo.toml [patch] changed; only gpui-pre from gpui-mcp {GPUI_MCP_REV} is allowed"
+        !manifest.contains_key("patch"),
+        "Cargo.toml must not use [patch]; dependency sources are not patched"
     );
     ensure!(
         !manifest.contains_key("replace"),
@@ -123,10 +119,7 @@ mod tests {
         clippy::expect_used,
         reason = "Test assertions report fixture failures."
     )]
-    use super::{
-        GPUI_MCP_GIT, GPUI_MCP_REV, check_overrides, check_workspace_lint_levels,
-        check_workspace_lints,
-    };
+    use super::{check_overrides, check_workspace_lint_levels, check_workspace_lints};
     use std::fs;
 
     #[test]
@@ -160,18 +153,13 @@ mod tests {
     }
 
     #[test]
-    fn only_the_pinned_backend_patch_is_allowed() {
+    fn no_dependency_is_patched() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let manifest = |rev: &str| {
-            format!(
-                "[patch.crates-io]\ngpui-pre = {{ git = \"{GPUI_MCP_GIT}\", rev = \"{rev}\" }}\n"
-            )
-        };
-        fs::write(dir.path().join("Cargo.toml"), manifest(GPUI_MCP_REV)).expect("write");
-        assert!(check_overrides(dir.path()).is_ok());
-        fs::write(dir.path().join("Cargo.toml"), manifest("0000000")).expect("write");
+        let patched = "[patch.crates-io]\nrune = { git = \"https://example.com/fork\" }\n";
+        fs::write(dir.path().join("Cargo.toml"), patched).expect("write");
         assert!(check_overrides(dir.path()).is_err());
-        fs::write(dir.path().join("Cargo.toml"), manifest(GPUI_MCP_REV)).expect("write");
+        fs::write(dir.path().join("Cargo.toml"), "[workspace]\n").expect("write");
+        assert!(check_overrides(dir.path()).is_ok());
         fs::create_dir(dir.path().join(".cargo")).expect("mkdir");
         for config in [
             "[patch.crates-io]\n",

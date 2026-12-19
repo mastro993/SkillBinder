@@ -5,7 +5,7 @@
 use super::plan::Plan;
 use super::resolve;
 use super::run::on_runtime;
-use crate::native_view::{
+use crate::pages::explore::query::{
     Local, all_time_label, collides, creator_of, in_library, install_error, installs_label,
     result_collides, result_in_library,
 };
@@ -35,7 +35,7 @@ pub(super) fn found(snapshot: &AppSnapshot, query: &str, answered: &SkillsShStat
     let search = query.trim().to_lowercase();
     let empty = Catalog::default();
     let local = local(snapshot, &empty);
-    let listed = local.results(&search, None);
+    let listed = local.results(&search);
     let shown: Vec<(String, &str)> = listed
         .iter()
         .map(|skill| (normalized_url(&skill.source.url), skill.key.as_str()))
@@ -147,7 +147,7 @@ pub(super) fn target(snapshot: &AppSnapshot, reference: &str) -> Result<Target, 
         return skills_sh(reference, repository, skill).map(Target::SkillsSh);
     }
     let empty = Catalog::default();
-    let listed = local(snapshot, &empty).results("", None);
+    let listed = local(snapshot, &empty).results("");
     resolve::one(
         "skill",
         reference,

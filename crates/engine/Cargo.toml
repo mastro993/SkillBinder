@@ -41,8 +41,9 @@ rustix.workspace = true
 winsafe.workspace = true
 
 [dev-dependencies]
-# Tests that GPUI Kit's `Diff` reads back every patch shape the review builds.
-gpui-kit.workspace = true
+# Tests that rune-kit's diff parser, which the review reads patches with, reads back every patch
+# shape the review builds.
+rune-kit.workspace = true
 minisign.workspace = true
 
 [lints]

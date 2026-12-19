@@ -8,19 +8,21 @@ use super::consent::{confirm, copies_wait, decide, left_waiting};
 use super::plan::{Plan, Save, Work};
 use super::reads::{copy_row, running};
 use super::{Peer, explore, import, repositories, resolve, sync, updates};
-use crate::gate::{self, Gate};
-use crate::native_view::{Activity, Landing, switch_note};
-use gpui_kit::{AsyncApp, Task};
+use crate::activity::Activity;
+use crate::presets::switch_note;
+use crate::state::{Gate, Ui, block};
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
     Changed, CommandError, Consent, ErrorCode, Failure, Output, Progress,
 };
 use skillbinder_proto::{
-    AppError, AppResult, AppSnapshot, ErrorCategory, ManagedCopy, OrganizationChange, PresetId,
-    PresetSwitch, RepositoryId, SyncAction, Workspace, owner_repo,
+    AppError, AppResult, AppSnapshot, ErrorCategory, ManagedCopy, OrganizationChange, PresetSwitch,
+    RepositoryId, SyncAction, Workspace, owner_repo,
 };
 use std::future::Future;
 use std::path::PathBuf;
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
 
 /// Runs `plan` with `consent`, telling `peer` how it goes.
 pub(super) async fn run(
@@ -28,18 +30,18 @@ pub(super) async fn run(
     consent: Consent,
     peer: &Peer,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Output, Failure> {
     let before = copies(&client.snapshot()).to_vec();
-    let progress = forward_progress(&plan, peer, client, cx);
-    let changed = apply(plan, consent, peer, client, cx).await;
+    let progress = forward_progress(&plan, peer, client);
+    let changed = apply(plan, consent, peer, client, ui).await;
     drop(progress);
     let mut changed = changed?;
     let after = client.snapshot();
     let home = after.home.clone();
     let waiting = left_waiting(&before, copies(&after));
     let (mut pending, mut left) = decide(waiting, consent.replace, peer, &home).await;
-    let replaced = replace_copies(&mut pending, client, cx).await;
+    let replaced = replace_copies(&mut pending, client, ui).await;
     // A copy not replaced, refused or failed, still waits beside those answered no.
     pending.append(&mut left);
     changed.waiting = pending.iter().map(|copy| copy_row(copy, &home)).collect();
@@ -61,19 +63,15 @@ pub(super) async fn run(
 
 /// Replaces each of `pending`, removing it once replaced. A question may have waited on the user
 /// meanwhile, so it is refused when something else started since, as the window would refuse it.
-/// The command's own change landing behind a strip that still shows does not count.
 async fn replace_copies(
     pending: &mut Vec<ManagedCopy>,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<(), CommandError> {
     if pending.is_empty() {
         return Ok(());
     }
-    let snapshot = client.snapshot();
-    if let Some(refused) = cx.update(|cx| interrupted(&Gate::of(cx), &snapshot)) {
-        return Err(refused);
-    }
+    free(client, ui).await?;
     let replaced = async {
         while let Some(copy) = pending.first().cloned() {
             on_runtime(client, move |client| async move {
@@ -86,7 +84,7 @@ async fn replace_copies(
         }
         AppResult::Ok(())
     };
-    held(cx, replaced).await.map_err(CommandError::from)
+    held(ui, replaced).await.map_err(CommandError::from)
 }
 
 async fn apply(
@@ -94,19 +92,19 @@ async fn apply(
     consent: Consent,
     peer: &Peer,
     client: &Client,
-    cx: &mut AsyncApp,
+    ui: &Ui,
 ) -> Result<Changed, Failure> {
     match plan {
         Plan::Save { saves, done } => {
             if !saves.is_empty() {
-                free(client, cx)?;
+                free(client, ui).await?;
                 let saved = async {
                     for change in saves {
                         save(client, change).await?;
                     }
                     AppResult::Ok(())
                 };
-                held(cx, saved).await?;
+                held(ui, saved).await?;
             }
             Ok(Changed::said(done))
         }
@@ -115,25 +113,24 @@ async fn apply(
             work,
             done,
         } => {
-            free(client, cx)?;
+            free(client, ui).await?;
             let worker = client.clone();
             let work = async move {
                 match work {
                     Work::Add(change) => worker.add_skills(change).await,
                     Work::TurnOn(dirs) => worker.set_agents_chosen(dirs, true).await,
                 }
-                .map(|()| Landing::default())
             };
-            blocking(client, activity, None, work, cx).await?;
+            blocking(ui, activity, work).await?;
             Ok(Changed::said(done))
         }
         Plan::Switch { id, name, switch } => {
-            free(client, cx)?;
+            free(client, ui).await?;
             let activity = Activity::Switching {
                 preset: name.clone(),
             };
             let change = OrganizationChange::ActivatePreset { id: id.clone() };
-            blocking(client, activity, Some(id), organizing(client, change), cx).await?;
+            blocking(ui, activity, organizing(client, change)).await?;
             Ok(switched(format!("{name} is active"), name, switch))
         }
         Plan::DeletePreset { id, name } => {
@@ -150,19 +147,19 @@ async fn apply(
                 prompt = format!("{prompt} {}", switch_note(switch));
             }
             confirm(prompt, consent.confirm, peer).await?;
-            free(client, cx)?;
+            free(client, ui).await?;
             let change = OrganizationChange::DeletePreset {
                 id: preview.preset.id.clone(),
                 revision: preview.revision.clone(),
             };
             let Some(switch) = preview.switch else {
-                held(cx, save(client, Save::Organize(change))).await?;
+                held(ui, save(client, Save::Organize(change))).await?;
                 return Ok(Changed::said(format!("Deleted {name}.")));
             };
             let activity = Activity::DeletingActive {
                 preset: name.clone(),
             };
-            blocking(client, activity, None, organizing(client, change), cx).await?;
+            blocking(ui, activity, organizing(client, change)).await?;
             let default = resolve::library(&client.snapshot())
                 .and_then(resolve::active)
                 .map_or_else(|_| "Default".to_owned(), |preset| preset.name.clone());
@@ -171,35 +168,35 @@ async fn apply(
         }
         Plan::Confirm { prompt, save, done } => {
             confirm(prompt, consent.confirm, peer).await?;
-            free(client, cx)?;
-            held(cx, self::save(client, save)).await?;
+            free(client, ui).await?;
+            held(ui, self::save(client, save)).await?;
             Ok(Changed::said(done))
         }
         Plan::AddWorkspace { folder } => {
-            free(client, cx)?;
+            free(client, ui).await?;
             let added = on_runtime(client, move |client| async move {
                 let grant = client.grant_directory(PathBuf::from(folder)).await?;
                 client.add_workspaces(grant.id).await
             });
-            let added = held(cx, added).await?;
+            let added = held(ui, added).await?;
             Ok(Changed::said(added_message(&added)))
         }
         Plan::Copy { copy, choice, done } => {
-            free(client, cx)?;
+            free(client, ui).await?;
             let resolved = on_runtime(client, move |client| async move {
                 client.resolve_copy(&copy, choice).await
             });
-            held(cx, resolved).await?;
+            held(ui, resolved).await?;
             Ok(Changed::said(done))
         }
         Plan::RetryCopies => {
-            free(client, cx)?;
+            free(client, ui).await?;
             let retried = on_runtime(client, |client| async move { client.retry_copies().await });
-            held(cx, retried).await?;
+            held(ui, retried).await?;
             Ok(Changed::said("Tried every unwritten copy again."))
         }
         Plan::Import { skills, all } => {
-            Ok(import::import(skills, all, consent.replace, peer, client, cx).await?)
+            Ok(import::import(skills, all, consent.replace, peer, client, ui).await?)
         }
         Plan::Install(skills) => explore::install(skills, client).await,
         Plan::AddRepository { url } => Ok(repositories::add_repository(url, client).await?),
@@ -207,15 +204,15 @@ async fn apply(
             Ok(repositories::remove_repository(repository, client).await?)
         }
         Plan::InstallAll(repository) => repositories::install_all(repository, client).await,
-        Plan::Update { skills, current } => updates::update(skills, current, client, cx).await,
-        Plan::UpdateAll => updates::update_all(client, cx).await,
-        Plan::Reinstall(skill) => Ok(updates::reinstall(skill, client, cx).await?),
-        Plan::Sync(action) => Ok(sync::synchronize(action, client, cx).await?),
-        Plan::Connect(remote) => Ok(sync::connect(remote, client, cx).await?),
-        Plan::Restore { skill, commit } => Ok(sync::restore(skill, commit, client, cx).await?),
-        Plan::Discard(skill) => Ok(sync::discard(skill, client, cx).await?),
-        Plan::Resolve(chosen) => Ok(sync::resolve_sync(chosen, client, cx).await?),
-        Plan::RenameDevice(name) => Ok(sync::rename_device(name, client, cx).await?),
+        Plan::Update { skills, current } => updates::update(skills, current, client, ui).await,
+        Plan::UpdateAll => updates::update_all(client, ui).await,
+        Plan::Reinstall(skill) => Ok(updates::reinstall(skill, client, ui).await?),
+        Plan::Sync(action) => Ok(sync::synchronize(action, client, ui).await?),
+        Plan::Connect(remote) => Ok(sync::connect(remote, client, ui).await?),
+        Plan::Restore { skill, commit } => Ok(sync::restore(skill, commit, client, ui).await?),
+        Plan::Discard(skill) => Ok(sync::discard(skill, client, ui).await?),
+        Plan::Resolve(chosen) => Ok(sync::resolve_sync(chosen, client, ui).await?),
+        Plan::RenameDevice(name) => Ok(sync::rename_device(name, client, ui).await?),
     }
 }
 
@@ -243,19 +240,9 @@ pub(super) fn refusal(gate: &Gate, snapshot: &AppSnapshot) -> Option<CommandErro
     gate.blocked(snapshot).then(|| busy(gate, snapshot))
 }
 
-/// Refuses once something started after the command's change landed: another change, the
-/// window's save, another command's, or an Update all.
-pub(super) fn interrupted(gate: &Gate, snapshot: &AppSnapshot) -> Option<CommandError> {
-    let started =
-        gate.running().is_some() || gate.busy || gate.commands > 0 || snapshot.updating.is_some();
-    started.then(|| busy(gate, snapshot))
-}
-
 /// "SkillBinder is busy", naming what blocks.
 pub(super) fn busy(gate: &Gate, snapshot: &AppSnapshot) -> CommandError {
-    // A change whose strip still shows refuses as it does while it runs.
-    let blocking = gate.change.as_ref().map(|change| change.activity.title());
-    let message = match blocking.or_else(|| running(gate, snapshot)) {
+    let message = match running(gate, snapshot) {
         Some(what) => format!("SkillBinder is busy: {what}…"),
         None => "SkillBinder is busy.".to_owned(),
     };
@@ -263,9 +250,9 @@ pub(super) fn busy(gate: &Gate, snapshot: &AppSnapshot) -> CommandError {
 }
 
 /// Checks again right before changing anything, since a question may have waited on the user.
-pub(super) fn free(client: &Client, cx: &mut AsyncApp) -> Result<(), CommandError> {
+pub(super) async fn free(client: &Client, ui: &Ui) -> Result<(), CommandError> {
     let snapshot = client.snapshot();
-    match cx.update(|cx| refusal(&Gate::of(cx), &snapshot)) {
+    match ui.update(move |s| refusal(&s.gate, &snapshot)).await? {
         Some(refusal) => Err(refusal),
         None => Ok(()),
     }
@@ -273,32 +260,30 @@ pub(super) fn free(client: &Client, cx: &mut AsyncApp) -> Result<(), CommandErro
 
 /// Runs `work`, a short change of the command's own, refusing other changes meanwhile as the
 /// window does during its saves.
-pub(super) async fn held<T>(cx: &mut AsyncApp, work: impl Future<Output = T>) -> T {
-    cx.update(|cx| gate::command_change(true, cx));
+pub(super) async fn held<T>(ui: &Ui, work: impl Future<Output = T>) -> T {
+    // An app that quits refuses nothing any more, so its count no longer matters.
+    let _ = ui.update(|s| s.gate.command_change(true)).await;
     let result = work.await;
-    cx.update(|cx| gate::command_change(false, cx));
+    ui.send(|s| s.gate.command_change(false));
     result
 }
 
 /// Runs `work`, a blocking change, as the window or the menu does, until it returns.
 pub(super) async fn blocking(
-    client: &Client,
+    ui: &Ui,
     activity: Activity,
-    preset: Option<PresetId>,
-    work: impl Future<Output = AppResult<Landing>> + Send + 'static,
-    cx: &mut AsyncApp,
+    work: impl Future<Output = AppResult<()>> + Send + 'static,
 ) -> Result<(), CommandError> {
-    let (report, reported) = async_channel::bounded(1);
-    let operation = async move {
-        let result = work.await;
-        let _ = report.try_send(result.clone());
-        result
-    };
-    let started = client.clone();
-    cx.update(|cx| gate::block(&started, activity, preset, operation, cx));
-    match reported.recv().await {
-        Ok(result) => result.map(|_| ()).map_err(CommandError::from),
-        // The window or the gate refused to start it, dropping it.
+    let (report, reported) = oneshot::channel();
+    ui.update(move |s| {
+        block(s, activity, work, move |_, result| {
+            let _ = report.send(result);
+        });
+    })
+    .await?;
+    match reported.await {
+        Ok(result) => result.map_err(CommandError::from),
+        // The gate refused to start it, dropping it.
         Err(_) => Err(CommandError::new(ErrorCode::Busy, "SkillBinder is busy.")
             .hint("Try again when it finishes.")),
     }
@@ -308,14 +293,9 @@ pub(super) async fn blocking(
 fn organizing(
     client: &Client,
     change: OrganizationChange,
-) -> impl Future<Output = AppResult<Landing>> + Send + 'static {
+) -> impl Future<Output = AppResult<()>> + Send + 'static {
     let client = client.clone();
-    async move {
-        client
-            .change_organization(change)
-            .await
-            .map(|_| Landing::default())
-    }
+    async move { client.change_organization(change).await.map(drop) }
 }
 
 async fn save(client: &Client, save: Save) -> AppResult<()> {
@@ -388,7 +368,7 @@ where
 
 /// Sends how far `plan` has got whenever it moves, until the returned task drops: the copies a
 /// change writes, the skills an Install all installs, or those an Update all updates.
-fn forward_progress(plan: &Plan, peer: &Peer, client: &Client, cx: &mut AsyncApp) -> Task<()> {
+fn forward_progress(plan: &Plan, peer: &Peer, client: &Client) -> Forwarding {
     let activity = title(plan);
     let counted = match plan {
         Plan::InstallAll(repository) => Counted::Installing(repository.id.clone()),
@@ -397,7 +377,7 @@ fn forward_progress(plan: &Plan, peer: &Peer, client: &Client, cx: &mut AsyncApp
     };
     let mut snapshots = client.subscribe();
     let peer = peer.clone();
-    cx.spawn(async move |_| {
+    Forwarding(client.runtime().spawn(async move {
         let mut sent = None;
         while snapshots.changed().await.is_ok() {
             let Some((done, total)) = counted.of(&snapshots.borrow_and_update()) else {
@@ -413,7 +393,16 @@ fn forward_progress(plan: &Plan, peer: &Peer, client: &Client, cx: &mut AsyncApp
                 });
             }
         }
-    })
+    }))
+}
+
+/// The task forwarding a change's progress, stopped once dropped.
+struct Forwarding(JoinHandle<()>);
+
+impl Drop for Forwarding {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 /// What a change's progress counts.

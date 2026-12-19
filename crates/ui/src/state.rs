@@ -1,0 +1,220 @@
+//! The app's one state (ADR 0043): what lives from launch to quit, with or without a window, and
+//! the window's part inside it, which opening the window creates and closing it drops.
+
+mod gate;
+mod nav;
+mod ui;
+
+pub(crate) use gate::{Gate, block};
+pub(crate) use nav::{Nav, Route};
+pub(crate) use ui::Ui;
+
+use crate::dialogs::DialogState;
+use crate::pages::Pages;
+use rune::machine::Seq;
+use rune::{App, AppHandle, AppSpec, MenuItem, Titlebar, Tx, Waker};
+use skillbinder_client::Client;
+use skillbinder_design::{FONT_FAMILIES, TRAFFIC_LIGHTS_ORIGIN, tokens::space};
+use skillbinder_proto::AppSnapshot;
+use std::sync::Arc;
+use tokio::sync::watch;
+
+/// The window's size at launch, and the smallest it resizes to, in points: layout measured from
+/// the approved shell prototype.
+const WINDOW_SIZE: (f32, f32) = (1180.0, 728.0);
+const MIN_WINDOW_SIZE: (f32, f32) = (860.0, 588.0);
+
+/// What the executable runs once the app starts to quit: the engine's drain, and what ends the
+/// process after it. It runs once, on the UI thread, before any window closes for the quit.
+pub type OnQuit = Box<dyn FnOnce(&State)>;
+
+/// What the state reaches the world through: the app, the client, and the client's snapshots.
+pub struct Services {
+    pub(crate) app: AppHandle<State>,
+    pub(crate) client: Client,
+    snapshots: watch::Receiver<Arc<AppSnapshot>>,
+    on_quit: Option<OnQuit>,
+}
+
+/// How the app starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Launch {
+    /// With its window, on Library.
+    Window,
+    /// For the `skillbinder` command (ADR 0022): no window and, on macOS, no Dock icon.
+    Background,
+}
+
+/// Everything the app shows and runs.
+pub struct State {
+    pub(crate) svc: Services,
+    /// The client's newest snapshot, replaced only in [`poll`].
+    pub(crate) snapshot: Arc<AppSnapshot>,
+    pub(crate) gate: Gate,
+    /// Issues each operation a window starts its own attempt, so a landing from an earlier window
+    /// or dialog never matches a later one.
+    pub(crate) attempts: Seq,
+    /// Commands connected now, and requests still running (ADR 0022).
+    pub(crate) connected: usize,
+    /// Why the window could not open, once it failed to.
+    open_failed: Option<String>,
+    pub(crate) window: Option<WindowState>,
+}
+
+/// One showing of the window: it starts on Library with no dialog open.
+#[derive(Default)]
+pub(crate) struct WindowState {
+    pub(crate) nav: Nav,
+    pub(crate) pages: Pages,
+    pub(crate) dialog: DialogState,
+}
+
+/// The app on `client`, starting as `launch` says; `on_quit` runs as it quits.
+pub fn app(client: Client, launch: Launch, on_quit: OnQuit) -> App<State> {
+    let snapshots = client.subscribe();
+    app_on(client, snapshots, launch, on_quit)
+}
+
+/// [`app`], showing the snapshots `snapshots` receives: the client's, or a test's fixture.
+pub(crate) fn app_on(
+    client: Client,
+    snapshots: watch::Receiver<Arc<AppSnapshot>>,
+    launch: Launch,
+    on_quit: OnQuit,
+) -> App<State> {
+    let spec = AppSpec::<State> {
+        setup: Some(setup),
+        poll: Some(poll),
+        min_size: Some(MIN_WINDOW_SIZE),
+        families: FONT_FAMILIES,
+        ..AppSpec::without_init("SkillBinder", WINDOW_SIZE, crate::shell::view)
+    };
+    let (x, y) = TRAFFIC_LIGHTS_ORIGIN;
+    let mut app = App::new(spec)
+        // Closing the window leaves the app running for the commands it serves; `on_close` quits
+        // once nothing needs it.
+        .keep_running()
+        .titlebar(Titlebar::new(space::HEADER).traffic_lights(x, y))
+        .on_close(on_close)
+        .on_reopen(on_reopen)
+        .on_open_failed(on_open_failed)
+        .on_quit(quit);
+    for item in menu() {
+        app = app.menu_item(item);
+    }
+    if launch == Launch::Background {
+        app = app.windowless().accessory();
+    }
+    let snapshot = snapshots.borrow().clone();
+    let state = State {
+        snapshot,
+        svc: Services {
+            app: app.handle(),
+            client,
+            snapshots,
+            on_quit: Some(on_quit),
+        },
+        gate: Gate::default(),
+        attempts: Seq::new(),
+        connected: 0,
+        open_failed: None,
+        window: (launch == Launch::Window).then(WindowState::default),
+    };
+    app.with_state(state)
+}
+
+/// The Go menu: Back and Forward through the visited pages.
+fn menu() -> [MenuItem<State>; 2] {
+    let item = |title: &str, shortcut: &str, action: fn(&mut State, &mut Tx)| {
+        let item = MenuItem::new(title, action).menu("Go");
+        match shortcut.parse() {
+            Ok(shortcut) => item.key_equivalent(shortcut),
+            Err(_) => item,
+        }
+    };
+    [
+        item("Back", "mod+[", |s, _| s.navigate(Nav::back)),
+        item("Forward", "mod+]", |s, _| s.navigate(Nav::forward)),
+    ]
+}
+
+/// Wakes the app whenever the client publishes a snapshot, window or not.
+fn setup(s: &mut State, waker: Waker) {
+    let mut snapshots = s.svc.snapshots.clone();
+    s.svc.client.runtime().spawn(async move {
+        while snapshots.changed().await.is_ok() {
+            waker();
+        }
+    });
+}
+
+/// Takes the newest snapshot, if it is new, and what follows from it: a page whose subject is
+/// gone falls back.
+fn poll(s: &mut State, _: f64, _: &mut Tx) -> bool {
+    let latest = s.svc.snapshots.borrow().clone();
+    if Arc::ptr_eq(&latest, &s.snapshot) {
+        return false;
+    }
+    s.snapshot = latest;
+    if let Some(window) = &mut s.window {
+        window.nav.follow(&s.snapshot);
+    }
+    true
+}
+
+fn on_close(s: &mut State, _: &mut Tx) {
+    s.window = None;
+    s.gate.window_closed();
+    if !rune::quitting() {
+        s.quit_if_unseen();
+    }
+}
+
+/// The Dock icon clicked, or the app opened again, with no window showing: Rune shows it, and it
+/// starts on Library.
+fn on_reopen(s: &mut State, visible: bool, _: &mut Tx) -> bool {
+    if !visible {
+        s.window.get_or_insert_with(WindowState::default);
+    }
+    false
+}
+
+fn on_open_failed(s: &mut State, reason: &str, _: &mut Tx) {
+    s.open_failed = Some(reason.to_owned());
+}
+
+fn quit(s: &mut State, _: &mut Tx) {
+    if let Some(on_quit) = s.svc.on_quit.take() {
+        on_quit(s);
+    }
+}
+
+impl State {
+    /// Why the window could not open, if it failed to.
+    pub fn open_failed(&self) -> Option<&str> {
+        self.open_failed.as_deref()
+    }
+
+    /// Quits when nothing shows the app and nothing needs it: no window, and no command connected
+    /// or running (ADR 0022). The menu bar icon, once it lands (#323), keeps it running too.
+    pub fn quit_if_unseen(&self) {
+        if self.window.is_none() && self.connected == 0 {
+            self.svc.app.quit();
+        }
+    }
+
+    /// Shows the window, on Library unless it shows already.
+    pub(crate) fn open_window(&mut self) {
+        self.window.get_or_insert_with(WindowState::default);
+        self.svc.app.open();
+    }
+
+    /// Moves the window's page as `step` says, closing what belongs to the page left.
+    pub(crate) fn navigate(&mut self, step: impl FnOnce(&mut Nav) -> bool) {
+        if let Some(window) = &mut self.window
+            && step(&mut window.nav)
+        {
+            window.dialog = DialogState::None;
+        }
+    }
+}
