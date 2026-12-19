@@ -12,6 +12,8 @@ mod skill_updates;
 pub mod smoke;
 mod snapshot_query;
 mod state;
+#[cfg(feature = "native-test")]
+mod test_controls;
 #[cfg(test)]
 mod testing;
 
