@@ -1,3 +1,5 @@
 [mcp_servers.skillbinder-inspector]
 command = "cargo"
 args = ["run", "-q", "-p", "xtask", "--locked", "--", "inspect-mcp"]
+# The app puts a long socket path in $XDG_RUNTIME_DIR on Linux; Codex passes servers only a few variables.
+env_vars = ["XDG_RUNTIME_DIR"]

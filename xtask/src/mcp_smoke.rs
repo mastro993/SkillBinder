@@ -9,7 +9,7 @@ use std::{
     ffi::OsString,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, Command, ExitStatus, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
     time::{Duration, Instant},
@@ -17,6 +17,8 @@ use std::{
 
 const RPC_TIMEOUT: Duration = Duration::from_secs(15);
 const START_TIMEOUT: Duration = Duration::from_secs(30);
+/// The onboarding smoke run walks every route the world has, each within 30 seconds.
+const ONBOARD_TIMEOUT: Duration = Duration::from_secs(180);
 /// What the smoke types: accents and CJK, which need font fallback.
 const TYPED: &str = "Smoke café 日本語";
 
@@ -144,7 +146,7 @@ pub(crate) fn run(mut args: impl Iterator<Item = OsString>) -> anyhow::Result<()
 
 fn smoke(app: &Path, rune: &Path, world: &Path) -> anyhow::Result<()> {
     let data = world.join("data");
-    onboard(app, &data)?;
+    onboard(app, world)?;
     let mut app = Guard(
         Command::new(app)
             .arg("--mcp")
@@ -191,16 +193,22 @@ fn smoke(app: &Path, rune: &Path, world: &Path) -> anyhow::Result<()> {
 }
 
 /// Onboarding is not on Rune yet, so the smoke run finishes it, as it does for CI's world.
-fn onboard(app: &Path, data: &Path) -> anyhow::Result<()> {
-    let output = Command::new(app)
-        .args(["--smoke-test", "--allow-unported", "--data-dir"])
-        .arg(data)
-        .stdin(Stdio::null())
-        .output()
-        .context("Could not run the smoke test to finish onboarding")?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
+fn onboard(app: &Path, world: &Path) -> anyhow::Result<()> {
+    let log = world.join("onboarding.log");
+    let mut smoke = Guard(
+        Command::new(app)
+            .args(["--smoke-test", "--allow-unported", "--data-dir"])
+            .arg(world.join("data"))
+            .stdin(Stdio::null())
+            .stdout(std::fs::File::create(&log)?)
+            .stderr(Stdio::null())
+            .spawn()
+            .context("Could not run the smoke test to finish onboarding")?,
+    );
+    let status = exited(&mut smoke, ONBOARD_TIMEOUT, "The smoke test kept running")?;
+    let stdout = std::fs::read_to_string(&log)?;
     ensure!(
-        output.status.success() && stdout.contains("NATIVE_SMOKE_OK"),
+        status.success() && stdout.contains("NATIVE_SMOKE_OK"),
         "The smoke test could not finish onboarding: {stdout}"
     );
     Ok(())
@@ -235,7 +243,6 @@ fn exercise(rpc: &mut Rpc, world: &Path) -> anyhow::Result<()> {
         element(tree, "test-controls").and_then(|controls| controls["description"].as_str())
             == Some("strip released, toast held")
     })
-    .map(drop)
 }
 
 /// Runs `test-controls`' `hold-toast`. An action names the tree's revision, so on a screen that
@@ -254,12 +261,11 @@ fn hold_toast(rpc: &mut Rpc) -> anyhow::Result<()> {
 }
 
 /// Reads the tree until `ready` holds of it.
-fn settle(rpc: &mut Rpc, what: &str, ready: impl Fn(&Value) -> bool) -> anyhow::Result<Value> {
+fn settle(rpc: &mut Rpc, what: &str, ready: impl Fn(&Value) -> bool) -> anyhow::Result<()> {
     let deadline = Instant::now() + RPC_TIMEOUT;
     loop {
-        let tree = rpc.tool("rune_tree", json!({}))?;
-        if ready(&tree) {
-            return Ok(tree);
+        if ready(&rpc.tool("rune_tree", json!({}))?) {
+            return Ok(());
         }
         ensure!(Instant::now() < deadline, "{what}");
         thread::sleep(Duration::from_millis(100));
@@ -276,16 +282,21 @@ fn quit(rune: &Path, socket: &Path, app: &mut Guard) -> anyhow::Result<()> {
         .status()
         .context("Could not run `rune inspect call quit`")?;
     ensure!(status.success(), "The inspector refused to quit the app");
-    let deadline = Instant::now() + START_TIMEOUT;
-    let status = loop {
-        if let Some(status) = app.0.try_wait()? {
-            break status;
-        }
-        ensure!(Instant::now() < deadline, "The app kept running after quit");
-        thread::sleep(Duration::from_millis(150));
-    };
+    let status = exited(app, START_TIMEOUT, "The app kept running after quit")?;
     ensure!(status.success(), "The app quit unsuccessfully: {status}");
     Ok(())
+}
+
+/// Waits up to `within` for `process` to exit; `what` says what went wrong when it doesn't.
+fn exited(process: &mut Guard, within: Duration, what: &str) -> anyhow::Result<ExitStatus> {
+    let deadline = Instant::now() + within;
+    loop {
+        if let Some(status) = process.0.try_wait()? {
+            return Ok(status);
+        }
+        ensure!(Instant::now() < deadline, "{what}");
+        thread::sleep(Duration::from_millis(150));
+    }
 }
 
 fn element<'a>(tree: &'a Value, key: &str) -> Option<&'a Value> {
