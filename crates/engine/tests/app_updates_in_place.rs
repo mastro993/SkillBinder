@@ -11,7 +11,7 @@ mod update_site;
 use skillbinder_engine::{Engine, Logger, QuitCause};
 use skillbinder_proto::{AppUpdateState, CannotInstall, Channel, CheckFailure};
 use std::fs;
-use update_site::{Fixture, TARGET, UP_TO_DATE, ready, state};
+use update_site::{Fixture, TARGET, UP_TO_DATE, logged, ready, state};
 
 const APP: &str = "SkillBinder.app";
 
@@ -44,9 +44,10 @@ async fn a_newer_version_downloads_and_waits_beside_the_app() {
     engine.check_app_update(true).await.unwrap();
     assert_eq!(state(&engine), ready("0.2.0"));
     engine.shutdown().await.unwrap();
-    let bundle = fixture.bundle.as_ref().unwrap().display();
+    let bundle = logged(fixture.bundle.as_ref().unwrap());
     let located = format!("located location=installed swap=whole path={bundle}");
-    assert!(fixture.log().contains(&located));
+    let log = fixture.log();
+    assert!(log.contains(&located), "{log}");
 }
 
 #[tokio::test]
@@ -196,9 +197,10 @@ async fn outside_applications_a_newer_version_is_download_only() {
     engine.shutdown().await.unwrap();
     let located = format!(
         "located location=outside_applications path={}",
-        bundle.display()
+        logged(&bundle)
     );
-    assert!(fixture.log().contains(&located));
+    let log = fixture.log();
+    assert!(log.contains(&located), "{log}");
 }
 
 #[cfg(unix)]

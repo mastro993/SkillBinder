@@ -10,7 +10,11 @@ use skillbinder_engine::{
     CatalogSource, Engine, EngineConfig, Logger, UpdatePayload, UpdateSource,
 };
 use skillbinder_proto::{AppUpdateState, AppVersion};
-use std::{fs, io::Cursor, path::PathBuf};
+use std::{
+    fs,
+    io::Cursor,
+    path::{Path, PathBuf},
+};
 use tempfile::TempDir;
 
 /// The archive key of the platform the tests run on.
@@ -184,6 +188,20 @@ impl Fixture {
                 .join("Contents/MacOS/skillbinder"),
         )
         .unwrap()
+    }
+}
+
+/// `path` as a log line writes it (diagnostic logs spec rule 3): bare when it holds only
+/// `A–Z a–z 0–9 . _ / : ~ @ + - ,`, and otherwise double-quoted with `\` and `"` escaped, as
+/// every Windows path is.
+pub fn logged(path: &Path) -> String {
+    let path = path.display().to_string();
+    let bare =
+        |character: char| character.is_ascii_alphanumeric() || "._/:~@+-,".contains(character);
+    if path.chars().all(bare) {
+        path
+    } else {
+        format!("\"{}\"", path.replace('\\', r"\\").replace('"', "\\\""))
     }
 }
 
