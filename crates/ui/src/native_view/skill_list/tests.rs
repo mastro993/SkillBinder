@@ -1,4 +1,4 @@
-use super::super::skill_picker::Resolved;
+use super::super::skill_picker::{Place, Resolved};
 use super::super::snapshot_query::fixture::places;
 use super::*;
 

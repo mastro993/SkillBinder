@@ -44,6 +44,7 @@ mod preset_activation;
 mod preset_colors;
 mod preset_dialogs;
 mod preset_icons;
+mod presets;
 mod progress_strip;
 mod route;
 mod settings;
@@ -59,6 +60,7 @@ mod sidebar_workspaces;
 mod skill_list;
 mod skill_page;
 mod skill_picker;
+mod skill_updates;
 mod snapshot_query;
 mod sync;
 mod toasts;
@@ -73,6 +75,7 @@ mod workspace_page;
 mod workspace_targets;
 
 pub(crate) use app_update_notice::RestartBlocker;
+pub(crate) use copies_review::waiting_copies;
 pub(crate) use explore::{
     Local, all_time_label, collides, creator_of, failures, in_library, install_error, installable,
     installs_label, result_collides, result_in_library, toast as install_all_message,
@@ -81,14 +84,13 @@ pub(crate) use import_dialog::{Row, default_ticks, groups, location_label, rows,
 pub(crate) use import_review::replaced_in;
 pub(crate) use library_copies::{AgentRow, found_rows, shown_dir};
 pub(crate) use library_targets::held;
-pub(crate) use library_updates::{available, summary};
 #[cfg(feature = "native-test")]
 pub use native_test::StripHold;
 pub(crate) use place_popover::bind_keys;
-pub(crate) use preset_activation::{activate, resolved_active, switching};
-pub(crate) use preset_dialogs::switch_note;
-pub(crate) use progress_strip::{Activity, Landing, waiting_copies};
+pub(crate) use presets::{activate, resolved_active, switch_note, switching};
+pub(crate) use progress_strip::{Activity, Landing};
 pub use shell::{GoBack, GoForward, ToggleSidebar};
+pub(crate) use skill_updates::{GIT_NEEDED, available, fetch_failed, summary};
 #[cfg(test)]
 pub(crate) use snapshot_query::fixture;
 pub(crate) use snapshot_query::{
@@ -96,8 +98,6 @@ pub(crate) use snapshot_query::{
     library_skills, workspace_skills,
 };
 pub(crate) use sync::{HISTORY_PAGE, change_day, change_time, kept, skill_count, why, why_changed};
-pub(crate) use update_review::fetch_failed;
-pub(crate) use without_git::GIT_NEEDED;
 pub(crate) use workspace_targets::offered_folders;
 
 use std::{

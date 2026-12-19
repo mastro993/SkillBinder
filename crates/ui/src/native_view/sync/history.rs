@@ -7,7 +7,7 @@
 mod choices;
 mod days;
 
-pub(crate) use days::{day, time};
+pub(crate) use days::{PAGE, day, time};
 
 use super::super::NativeView;
 use super::super::ignore_actions::{Flash, flash_overlay};
@@ -24,9 +24,6 @@ use skillbinder_design::{
 };
 use skillbinder_proto::{AppError, AppResult, ChangeKind, ChangedSkill, SyncChange, SyncHistory};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// How many changes a page holds (A3).
-pub(crate) const PAGE: usize = 50;
 
 /// The pages of History read so far, and which changes are open.
 #[derive(Default)]

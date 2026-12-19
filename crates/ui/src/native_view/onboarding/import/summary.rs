@@ -5,7 +5,7 @@
 
 use super::super::super::NativeView;
 use super::super::super::controls::reader_logo;
-use super::super::super::import_dialog::versions::found_skills;
+use super::super::super::import_dialog::found::found_skills;
 use super::super::super::library_copies::{AgentRow, agent_rows};
 use gpui_kit::{AnyElement, IntoElement};
 use skillbinder_design::{AvatarStack, CardList, ListRow, Logo, Text, format_count};

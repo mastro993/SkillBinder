@@ -6,6 +6,7 @@
 //! Review list opens ending with Done (O7).
 
 mod entry;
+pub(super) mod found;
 mod frame;
 mod ignored;
 pub(super) mod list;
@@ -14,9 +15,9 @@ mod rows;
 mod tests;
 pub(super) mod versions;
 
+pub(crate) use found::location_label;
 pub(super) use frame::changed_line;
 pub(crate) use list::{Row, default_ticks, groups, rows, selection};
-pub(crate) use versions::location_label;
 
 use super::ignore_actions::Flash;
 use super::progress_strip::{Activity, Landing};

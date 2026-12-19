@@ -10,12 +10,12 @@ mod rows;
 
 pub(super) use rows::AgentPageRow;
 
-use super::agent_skills::{agent_name, split_universal, your_agents};
+use super::NativeView;
+use super::agent_skills::{agent_name, your_agents};
 use super::controls::reader_logo;
 use super::library_copies::AgentRow;
 use super::skill_list::ListProfile;
 use super::skill_picker::{Place, Resolved};
-use super::{NativeView, Route};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{AnyElement, App, Context, IntoElement, ParentElement, Styled, Window, div};
 use skillbinder_design::{EmptyState, IconSize};
@@ -113,19 +113,6 @@ fn readers<'a>(
                 .is_some_and(|dir| dir == resolved)
         })
         .collect()
-}
-
-/// Where an agent's or Universal's page goes once `agents` no longer lists it: a universal
-/// agent's page becomes Universal's, and the page of an agent that is no longer yours, or
-/// Universal's with no universal agent left, opens Library, as a removed workspace's does.
-pub(super) fn agent_fallback(agents: &[AgentOption], home: &str, route: Route) -> Route {
-    let (universal, others) = split_universal(your_agents(agents), home);
-    match route {
-        Route::Agent(id) if universal.iter().any(|agent| agent.id == id) => Route::Universal,
-        Route::Agent(id) if !others.iter().any(|agent| agent.id == id) => Route::Library,
-        Route::Universal if universal.is_empty() => Route::Library,
-        route => route,
-    }
 }
 
 /// `agents` as the Agents section names them.

@@ -5,12 +5,13 @@
 //! N need attention` with Review and Close, N counting every copy that waits, whichever change
 //! left it.
 
+mod activity;
 mod flow;
 mod render;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use flow::waiting_copies;
+pub(crate) use activity::{Activity, Landing};
 
 use super::copies_review::{Review, attention_label};
 use gpui_kit::App;
@@ -23,79 +24,6 @@ pub(super) const REVEAL_AFTER: Duration = Duration::from_millis(300);
 /// How long a shown strip stays at least.
 pub(super) const SHOWN_AT_LEAST: Duration = Duration::from_millis(500);
 
-/// The change the app is blocked for, which names the strip's label and its end toast.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Activity {
-    /// Activating the preset named `preset`.
-    Switching { preset: String },
-    /// Deleting the active preset named `preset`, which activates the Default preset.
-    DeletingActive { preset: String },
-    /// Applying an import of `skills` reviewed skills.
-    Importing { skills: usize },
-    /// Adding these library skills, by slug, to a workspace or your agents.
-    Adding { skills: Vec<String> },
-    /// Turning on the agents of these Agents rows, by name, which applies the active preset to
-    /// them.
-    TurningOn { agents: Vec<String> },
-}
-
-impl Activity {
-    /// The running pill's label.
-    pub(super) fn label(&self) -> &'static str {
-        match self {
-            Self::Switching { .. } | Self::DeletingActive { .. } => "Switching…",
-            Self::Importing { .. } => "Importing…",
-            Self::Adding { .. } | Self::TurningOn { .. } => "Adding…",
-        }
-    }
-
-    /// The first line of the running pill's tooltip, and the menu's Presets header while the
-    /// change runs.
-    pub(crate) fn title(&self) -> String {
-        match self {
-            Self::Switching { preset } => format!("Switching to {preset}"),
-            Self::DeletingActive { .. } => "Switching to Default".to_owned(),
-            Self::Importing { skills: count } => skills("Importing", *count),
-            Self::Adding { skills } => named("Adding", skills),
-            Self::TurningOn { agents } => match agents.as_slice() {
-                [agent] => format!("Adding skills to {agent}"),
-                agents => format!("Adding skills to {} agents", agents.len()),
-            },
-        }
-    }
-
-    /// The toast once the change lands with nothing for the user.
-    pub(super) fn toast(&self, landing: &Landing) -> String {
-        match self {
-            Self::Switching { preset } => format!("Switched to {preset}"),
-            Self::DeletingActive { preset } => format!("Deleted {preset} · Switched to Default"),
-            Self::Importing { .. } => skills("Imported", landing.imported),
-            Self::Adding { skills } => named("Added", skills),
-            Self::TurningOn { agents } => match agents.as_slice() {
-                [agent] => format!("{agent} is on"),
-                [first, second] => format!("{first} and {second} are on"),
-                agents => format!("{} agents are on", agents.len()),
-            },
-        }
-    }
-}
-
-/// `<verb> 1 skill` or `<verb> <n> skills`.
-fn skills(verb: &str, count: usize) -> String {
-    match count {
-        1 => format!("{verb} 1 skill"),
-        count => format!("{verb} {count} skills"),
-    }
-}
-
-/// `<verb> <slug>` for one skill, otherwise `<verb> <n> skills`.
-fn named(verb: &str, slugs: &[String]) -> String {
-    match slugs {
-        [slug] => format!("{verb} {slug}"),
-        slugs => skills(verb, slugs.len()),
-    }
-}
-
 /// The Done pill's label for `waiting` copies.
 pub(super) fn done_label(waiting: usize) -> String {
     format!("Done · {}", attention_label(waiting))
@@ -105,13 +33,6 @@ pub(super) fn done_label(waiting: usize) -> String {
 /// motion duration, which both the fade and the timer that removes the faded wash read.
 pub(super) fn wash_fade(cx: &App) -> Duration {
     cx.theme().motion.duration_normal
-}
-
-/// What a blocking change reports when it lands.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(crate) struct Landing {
-    /// The skills an import brought into the library.
-    pub(crate) imported: usize,
 }
 
 /// How far the strip has got.

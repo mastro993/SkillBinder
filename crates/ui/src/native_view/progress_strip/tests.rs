@@ -193,47 +193,7 @@ fn a_refused_change_closes_without_a_toast() {
 }
 
 #[test]
-fn labels_and_toasts_name_each_change() {
-    let deleting = Activity::DeletingActive {
-        preset: "Frontend".to_owned(),
-    };
-    let importing = Activity::Importing { skills: 6 };
-    let imported = |count| Landing { imported: count };
-    assert_eq!(switching().label(), "Switching…");
-    assert_eq!(deleting.label(), "Switching…");
-    assert_eq!(importing.label(), "Importing…");
-    assert_eq!(switching().toast(&imported(0)), "Switched to Frontend");
-    assert_eq!(
-        deleting.toast(&imported(0)),
-        "Deleted Frontend · Switched to Default"
-    );
-    assert_eq!(importing.toast(&imported(6)), "Imported 6 skills");
-    assert_eq!(importing.toast(&imported(1)), "Imported 1 skill");
-    let adding = |slugs: &[&str]| Activity::Adding {
-        skills: slugs.iter().map(|slug| (*slug).to_owned()).collect(),
-    };
-    assert_eq!(adding(&["pdf"]).label(), "Adding…");
-    assert_eq!(adding(&["pdf"]).title(), "Adding pdf");
-    assert_eq!(adding(&["pdf"]).toast(&imported(0)), "Added pdf");
-    assert_eq!(
-        adding(&["pdf", "a", "b"]).toast(&imported(0)),
-        "Added 3 skills"
-    );
-    let turning_on = |agents: &[&str]| Activity::TurningOn {
-        agents: agents.iter().map(|agent| (*agent).to_owned()).collect(),
-    };
-    assert_eq!(turning_on(&["Cursor"]).label(), "Adding…");
-    assert_eq!(turning_on(&["Cursor"]).title(), "Adding skills to Cursor");
-    assert_eq!(turning_on(&["A", "B"]).title(), "Adding skills to 2 agents");
-    assert_eq!(turning_on(&["Cursor"]).toast(&imported(0)), "Cursor is on");
-    assert_eq!(
-        turning_on(&["Windsurf", "Kiro CLI"]).toast(&imported(0)),
-        "Windsurf and Kiro CLI are on"
-    );
-    assert_eq!(
-        turning_on(&["A", "B", "C"]).toast(&imported(0)),
-        "3 agents are on"
-    );
+fn the_done_pill_counts_the_copies_that_wait() {
     assert_eq!(done_label(1), "Done · 1 needs attention");
     assert_eq!(done_label(2), "Done · 2 need attention");
 }
@@ -264,9 +224,5 @@ fn the_tooltip_names_the_change_and_its_step() {
     assert_eq!(
         strip.tooltip(place),
         "Switching to Frontend\nRemoving release-notes from Claude Code"
-    );
-    assert_eq!(
-        Activity::Importing { skills: 6 }.title(),
-        "Importing 6 skills"
     );
 }

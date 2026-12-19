@@ -8,6 +8,9 @@ use skillbinder_proto::{ChangedSkill, SyncChange};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 
+/// How many changes a page holds (A3).
+pub(crate) const PAGE: usize = 50;
+
 /// The most skill chips a change shows before "+<n> more".
 const CHIPS: usize = 4;
 

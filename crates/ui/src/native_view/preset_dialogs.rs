@@ -1,13 +1,14 @@
 //! Deleting a preset: its skills stay in the library, and deleting the active preset activates
 //! the Default preset, so the confirmation states the skills that switch adds and removes.
 
+use super::presets::switch_note;
 use super::progress_strip::{Activity, Landing};
 use super::{DialogState, Effect, NativeView};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::{Context, ParentElement, Styled, div, px};
 use skillbinder_design::tokens::space;
 use skillbinder_design::{Button, DialogFooter, DialogHeader, DialogSize};
-use skillbinder_proto::{DeletePreview, OrganizationChange, PresetSwitch, SkillId};
+use skillbinder_proto::{DeletePreview, OrganizationChange};
 
 impl NativeView {
     pub(super) fn delete_preset_dialog(
@@ -72,56 +73,5 @@ impl NativeView {
             .footer(footer)
             .apply(dialog, cx)
             .child(body)
-    }
-}
-
-/// What activating the Default preset in the deleted one's place does for your agents.
-pub(crate) fn switch_note(switch: &PresetSwitch) -> String {
-    let list = |skills: &[SkillId]| {
-        skills
-            .iter()
-            .map(SkillId::as_str)
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let changes = match (switch.adds.as_slice(), switch.removes.as_slice()) {
-        ([], []) => return "Default becomes the active preset, with the same skills.".to_owned(),
-        (adds, []) => format!("adds {}", list(adds)),
-        ([], removes) => format!("removes {}", list(removes)),
-        (adds, removes) => format!("adds {} and removes {}", list(adds), list(removes)),
-    };
-    format!("Default becomes the active preset, which {changes} for your agents.")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn skills(slugs: &[&str]) -> Vec<SkillId> {
-        slugs
-            .iter()
-            .map(|slug| SkillId((*slug).to_owned()))
-            .collect()
-    }
-
-    #[test]
-    fn the_switch_note_names_what_default_adds_and_removes() {
-        let switch = |adds: &[&str], removes: &[&str]| PresetSwitch {
-            adds: skills(adds),
-            removes: skills(removes),
-        };
-        assert_eq!(
-            switch_note(&switch(&["pdf"], &["docx", "xlsx"])),
-            "Default becomes the active preset, which adds pdf and removes docx, xlsx for your \
-             agents."
-        );
-        assert_eq!(
-            switch_note(&switch(&[], &["docx"])),
-            "Default becomes the active preset, which removes docx for your agents."
-        );
-        assert_eq!(
-            switch_note(&switch(&[], &[])),
-            "Default becomes the active preset, with the same skills."
-        );
     }
 }

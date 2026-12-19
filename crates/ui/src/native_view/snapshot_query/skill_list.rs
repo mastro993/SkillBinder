@@ -2,14 +2,68 @@
 //! 0041), and found skills that the search and its filters keep, in the order they are listed,
 //! with the counts its toolbar shows.
 
-use super::super::skill_list::ListProfile;
+use super::super::library_copies::AgentRow;
 use super::plugins::{library_plugin_skills, plugin_counts};
 use super::{
     FilterCounts, FoundRow, Here, LibraryFilter, Places, PluginEntry, Query, filter_counts,
     found_here, has_update, library_skills, matching, page_plugin_skills, page_skills,
     workspace_skills,
 };
-use skillbinder_proto::{AppSnapshot, PresetId, Skill, SkillId};
+use skillbinder_proto::{AppSnapshot, Folder, PresetId, Skill, SkillId, Workspace, WorkspaceId};
+
+/// Where the picker adds skills.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Place {
+    Workspace(WorkspaceId),
+    /// One of your agents' global skill directory, by registry identity.
+    Agent(String),
+    /// The universal agents' shared global skill directory.
+    Universal,
+}
+
+/// The page a skill list is drawn for. Every match on it is exhaustive, so a new page fails to
+/// compile until it says what it shows.
+pub(crate) enum ListProfile<'a> {
+    /// Library, on one folder's tab or on All skills.
+    Library { folder: Option<&'a Folder> },
+    /// A workspace's page.
+    Workspace(&'a Workspace),
+    /// An agent's or Universal's page: its Agents row, and each of your agents reading its
+    /// directory.
+    Agents {
+        place: Place,
+        row: AgentRow,
+        ids: Vec<String>,
+    },
+}
+
+impl ListProfile<'_> {
+    /// The card's first line while nothing is on there and nothing is searched (U9): "No skills on
+    /// in <place>", with " · No agents here yet" for a workspace that uses no agent. Library has
+    /// none.
+    pub(crate) fn nothing_on(&self) -> Option<String> {
+        match self {
+            Self::Library { .. } => None,
+            Self::Workspace(workspace) => {
+                let line = format!("No skills on in {}", workspace.name);
+                Some(if workspace.dirs.is_empty() {
+                    format!("{line} · No agents here yet")
+                } else {
+                    line
+                })
+            }
+            Self::Agents { row, .. } => Some(format!("No skills on in {}", row.name)),
+        }
+    }
+
+    /// The workspace whose page this is.
+    pub(crate) fn workspace(&self) -> Option<&Workspace> {
+        match self {
+            Self::Workspace(workspace) => Some(workspace),
+            Self::Library { .. } | Self::Agents { .. } => None,
+        }
+    }
+}
 
 /// One entry of a skill list. Every match on it is exhaustive, so a new kind of entry fails to
 /// compile until it is drawn.

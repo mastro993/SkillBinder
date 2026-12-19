@@ -24,11 +24,6 @@ fn library_copies(snapshot: &AppSnapshot) -> &[ManagedCopy] {
         .map_or(&[], |library| library.copies.as_slice())
 }
 
-/// How many copies in `snapshot` wait for the user, as the Done pill counts them.
-pub(crate) fn waiting_copies(snapshot: &AppSnapshot) -> usize {
-    Review::of(library_copies(snapshot)).len()
-}
-
 impl NativeView {
     /// Whether the app takes no new change: one is in flight, or the strip is up. While the window
     /// is open this is the [`Gate`]'s `blocked`, since the view writes both: `busy` beside the

@@ -455,8 +455,8 @@ pub(crate) use plugins::{
 pub(crate) use scoped::workspace_skills;
 pub(super) use scoped::{agent_skills, matching, page_skills, searched};
 pub(crate) use skill_list::{
-    Blank, ListCounts, ListEntry, ListModel, ListQuery, PlaceCounts, PlaceFilter, PlaceStatus,
-    skill_list,
+    Blank, ListCounts, ListEntry, ListModel, ListProfile, ListQuery, Place, PlaceCounts,
+    PlaceFilter, PlaceStatus, skill_list,
 };
 
 #[cfg(test)]

@@ -140,26 +140,6 @@ fn a_skill_the_page_does_not_hold_is_never_added() {
 }
 
 #[test]
-fn pages_of_agents_no_longer_yours_open_library() {
-    let agents = [
-        agent("codex", "/home/.agents/skills", true),
-        agent("claude-code", "/home/.claude/skills", true),
-        agent("cursor", "/home/.cursor/skills", false),
-    ];
-    let fallback = |route| agent_fallback(&agents, "/home", route);
-    let page = |id: &str| Route::Agent(id.to_owned());
-    assert_eq!(fallback(page("claude-code")), page("claude-code"));
-    assert_eq!(fallback(page("codex")), Route::Universal);
-    assert_eq!(fallback(page("cursor")), Route::Library);
-    assert_eq!(fallback(Route::Universal), Route::Universal);
-    let others = [agent("codex", "/home/.agents/skills", false)];
-    assert_eq!(
-        agent_fallback(&others, "/home", Route::Universal),
-        Route::Library
-    );
-}
-
-#[test]
 fn agents_reading_one_folder_through_a_link_share_it() {
     let mut claude = agent("claude-code", "/home/.claude/skills", true);
     claude.resolved_skills_dir = Some("/home/.agents/skills".to_owned());

@@ -4,7 +4,7 @@
 use super::super::NativeView;
 use super::super::controls::agent_detail;
 use super::super::git_setup::GitButton;
-use super::super::without_git::GIT_NEEDED;
+use super::super::skill_updates::GIT_NEEDED;
 use super::catalog::{Group, SettingRow};
 use gpui_kit::{AnyElement, Context};
 use skillbinder_design::Button;

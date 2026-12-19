@@ -7,8 +7,8 @@ use super::super::NativeView;
 use super::super::ignore_actions::flash_overlay;
 use super::super::import_review::place_name;
 use super::ImportDialog;
+use super::found::skill_directory;
 use super::list::{Group, Row};
-use super::versions::skill_directory;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::{
     App, Context, InteractiveElement, ParentElement, Styled, div, prelude::FluentBuilder, px,

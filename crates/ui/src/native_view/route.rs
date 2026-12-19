@@ -1,7 +1,7 @@
 //! Navigable routes and the in-memory back/forward history between them.
 
-use super::agent_page::agent_fallback;
-use skillbinder_proto::{AppSnapshot, PluginId, SkillId, WorkspaceId};
+use super::agent_skills::{split_universal, your_agents};
+use skillbinder_proto::{AgentOption, AppSnapshot, PluginId, SkillId, WorkspaceId};
 
 /// A navigable page.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,6 +47,19 @@ pub(super) fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
     }
 }
 
+/// Where an agent's or Universal's page goes once `agents` no longer lists it: a universal
+/// agent's page becomes Universal's, and the page of an agent that is no longer yours, or
+/// Universal's with no universal agent left, opens Library, as a removed workspace's does.
+fn agent_fallback(agents: &[AgentOption], home: &str, route: Route) -> Route {
+    let (universal, others) = split_universal(your_agents(agents), home);
+    match route {
+        Route::Agent(id) if universal.iter().any(|agent| agent.id == id) => Route::Universal,
+        Route::Agent(id) if !others.iter().any(|agent| agent.id == id) => Route::Library,
+        Route::Universal if universal.is_empty() => Route::Library,
+        route => route,
+    }
+}
+
 /// Routes behind and ahead of the current one.
 #[derive(Default)]
 pub(super) struct History {
@@ -85,10 +98,28 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::super::snapshot_query::fixture::Fixture;
-    use super::{History, Route, fallback};
+    use super::{History, Route, agent_fallback, fallback};
     use skillbinder_proto::{
-        Plugin, PluginId, PluginSkill, PluginSource, PluginsSnapshot, WorkspaceId,
+        AgentOption, Plugin, PluginId, PluginSkill, PluginSource, PluginsSnapshot, SameSlug,
+        WorkspaceId,
     };
+
+    /// An agent reading `global`, one of your agents when `yours`.
+    fn agent(id: &str, global: &str, yours: bool) -> AgentOption {
+        AgentOption {
+            id: id.to_owned(),
+            display_name: id.to_owned(),
+            workspace_skills_dir: ".agents/skills".to_owned(),
+            other_workspace_dirs: Vec::new(),
+            global_skills_dir: Some(global.to_owned()),
+            resolved_skills_dir: Some(global.to_owned()),
+            other_global_dirs: Vec::new(),
+            same_slug: SameSlug::Unknown,
+            detected: yours,
+            chosen: yours,
+            asked: yours,
+        }
+    }
 
     #[test]
     fn the_app_starts_on_library() {
@@ -142,6 +173,26 @@ mod tests {
         assert_eq!(fallback(&snapshot, page.clone()), page);
         assert_eq!(fallback(&snapshot, skill("tdd")), skill("tdd"));
         assert_eq!(fallback(&snapshot, skill("gone")), page);
+    }
+
+    #[test]
+    fn pages_of_agents_no_longer_yours_open_library() {
+        let agents = [
+            agent("codex", "/home/.agents/skills", true),
+            agent("claude-code", "/home/.claude/skills", true),
+            agent("cursor", "/home/.cursor/skills", false),
+        ];
+        let fallback = |route| agent_fallback(&agents, "/home", route);
+        let page = |id: &str| Route::Agent(id.to_owned());
+        assert_eq!(fallback(page("claude-code")), page("claude-code"));
+        assert_eq!(fallback(page("codex")), Route::Universal);
+        assert_eq!(fallback(page("cursor")), Route::Library);
+        assert_eq!(fallback(Route::Universal), Route::Universal);
+        let others = [agent("codex", "/home/.agents/skills", false)];
+        assert_eq!(
+            agent_fallback(&others, "/home", Route::Universal),
+            Route::Library
+        );
     }
 
     #[test]

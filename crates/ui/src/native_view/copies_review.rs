@@ -5,8 +5,17 @@
 //! same copies.
 
 mod render;
-use skillbinder_proto::{CopyState, ManagedCopy, SkillId};
+use skillbinder_proto::{AppSnapshot, CopyState, ManagedCopy, SkillId};
 use std::collections::BTreeMap;
+
+/// How many copies in `snapshot` wait for the user, as the Done pill counts them.
+pub(crate) fn waiting_copies(snapshot: &AppSnapshot) -> usize {
+    let copies = snapshot
+        .library
+        .as_ref()
+        .map_or(&[][..], |library| library.copies.as_slice());
+    Review::of(copies).len()
+}
 
 /// A copy the review lists, by directory and skill.
 type Item = (String, SkillId);

@@ -8,6 +8,7 @@
 mod notes;
 mod render;
 
+use super::skill_updates::fetch_failed;
 use super::{DialogState, Effect, NativeView, Route};
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::{Context, Entity};
@@ -178,10 +179,4 @@ impl NativeView {
         };
         cx.notify();
     }
-}
-
-/// Why `id`'s changes can't be shown: "Couldn't fetch <slug>'s source: <reason>", which the
-/// dialog and `update --diff` both say.
-pub(crate) fn fetch_failed(id: &SkillId, reason: &str) -> String {
-    format!("Couldn't fetch {id}'s source: {reason}")
 }

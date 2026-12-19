@@ -1,35 +1,12 @@
 //! Which agents the active preset holds a library skill for, and the targets after choosing an
 //! agent row. Universal is one row, since its agents share one directory.
 
+mod view;
+
 use std::collections::BTreeSet;
 
-use super::NativeView;
 use super::library_copies::AgentRow;
-use gpui_kit::Context;
-use skillbinder_proto::{OrganizationChange, SkillId, Targets};
-
-impl NativeView {
-    /// The agents the active preset holds `skill` for, while it holds it.
-    pub(super) fn skill_targets(&self, skill: &SkillId) -> Option<&Targets> {
-        let library = self.snapshot.library.as_ref()?;
-        let active = self.active_preset(library)?;
-        library
-            .library
-            .skills
-            .iter()
-            .find(|held| &held.id == skill)?
-            .presets
-            .get(&active.id)
-    }
-
-    /// Holds `skill` in the active preset for `targets`; no agents removes it from the preset.
-    pub(super) fn set_targets(&mut self, skill: SkillId, targets: Targets, cx: &mut Context<Self>) {
-        let Some(id) = self.active_preset_id() else {
-            return;
-        };
-        self.change_organization(OrganizationChange::SetTargets { id, skill, targets }, cx);
-    }
-}
+use skillbinder_proto::Targets;
 
 /// The agents of `row` and of every other row reading the same directory, such as an agent whose
 /// global skill directory links to the universal one: the target is the directory, so they are

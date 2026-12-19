@@ -3,6 +3,8 @@
 //! skill picker also offer your agents' directories it does not use yet. Each directory is
 //! one row, naming the agents that read it, since every one of them loads what it holds.
 
+mod view;
+
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -12,9 +14,7 @@ use super::agent_skills::{UNIVERSAL, universal_dir, your_agents};
 use super::library_copies::{AgentRow, Reader, shown_dir};
 use super::library_targets::held_label;
 use super::snapshot_query::Entry;
-use super::{Effect, NativeView};
-use gpui_kit::Context;
-use skillbinder_proto::{AgentOption, DirRole, SkillId, Workspace, WorkspaceId, WorkspaceTargets};
+use skillbinder_proto::{AgentOption, DirRole, Workspace, WorkspaceTargets};
 
 /// The workspace skill directory the universal agents, and many others, read.
 const UNIVERSAL_DIR: &str = ".agents/skills";
@@ -140,28 +140,6 @@ fn joined(folder: &str, dir: &str) -> String {
         .fold(PathBuf::from(folder), |path, part| path.join(part))
         .display()
         .to_string()
-}
-
-impl NativeView {
-    /// Holds `skill` in workspace `id` for `targets`, or deactivates it there, saving at once.
-    pub(super) fn set_workspace_skill(
-        &mut self,
-        id: WorkspaceId,
-        skill: SkillId,
-        targets: Option<WorkspaceTargets>,
-        cx: &mut Context<Self>,
-    ) {
-        let client = self.client.clone();
-        self.run(
-            async move {
-                client
-                    .set_workspace_skill(id, skill, targets)
-                    .await
-                    .map(|()| Effect::None)
-            },
-            cx,
-        );
-    }
 }
 
 /// The folders the Add skill picker offers a workspace: the directories it uses and your agents',

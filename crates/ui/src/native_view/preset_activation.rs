@@ -3,11 +3,11 @@
 //! skills and saves at once.
 
 use super::NativeView;
+use super::presets::{activate, resolved_active, switching};
 use super::progress_strip::{Activity, Landing};
 use gpui_kit::Context;
-use skillbinder_client::Client;
 use skillbinder_proto::{
-    AppResult, AppSnapshot, LibrarySnapshot, OrganizationChange, Preset, PresetId, SkillId,
+    AppResult, LibrarySnapshot, OrganizationChange, Preset, PresetId, SkillId,
 };
 use std::future::Future;
 
@@ -109,63 +109,5 @@ impl NativeView {
             }
         };
         self.change_organization(change, cx);
-    }
-}
-
-/// Switching to preset `id`, while it exists in `snapshot`.
-pub(crate) fn switching(snapshot: &AppSnapshot, id: &PresetId) -> Option<Activity> {
-    let library = snapshot.library.as_ref()?;
-    let preset = library.library.presets.iter().find(|p| &p.id == id)?;
-    Some(Activity::Switching {
-        preset: preset.name.clone(),
-    })
-}
-
-/// The change that activates preset `id`, writing and removing your agents' copies to match it.
-pub(crate) async fn activate(client: Client, id: PresetId) -> AppResult<Landing> {
-    let change = OrganizationChange::ActivatePreset { id };
-    client.change_organization(change).await?;
-    Ok(Landing::default())
-}
-
-/// The chosen preset while it exists, otherwise the Default preset.
-pub(crate) fn resolved_active<'a>(presets: &'a [Preset], chosen: &PresetId) -> Option<&'a Preset> {
-    presets
-        .iter()
-        .find(|preset| &preset.id == chosen)
-        .or_else(|| presets.iter().find(|preset| preset.is_default()))
-        .or_else(|| presets.first())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use skillbinder_proto::PresetIcon;
-
-    fn preset(id: &str, name: &str, position: u32) -> Preset {
-        Preset {
-            id: PresetId(id.to_owned()),
-            name: name.to_owned(),
-            position,
-            color: None,
-            icon: PresetIcon::Layers,
-        }
-    }
-
-    #[test]
-    fn the_chosen_preset_wins_while_it_exists_and_default_returns_otherwise() {
-        let presets = [
-            preset("default", "Default", 0),
-            preset("review", "Review", 1),
-        ];
-        let chosen = |id: &str| PresetId(id.to_owned());
-        assert_eq!(
-            resolved_active(&presets, &chosen("review")).map(|p| p.name.as_str()),
-            Some("Review")
-        );
-        assert_eq!(
-            resolved_active(&presets, &chosen("gone")).map(|p| p.name.as_str()),
-            Some("Default")
-        );
     }
 }

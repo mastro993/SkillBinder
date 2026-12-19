@@ -2,6 +2,7 @@
 //! the last update's result, and why a check or update failed.
 
 use super::library::LibraryTab;
+use super::skill_updates::{available, summary};
 use super::without_git::{CHECK_NEEDS_GIT, needs_git};
 use super::{NativeView, Route, snapshot_query};
 use gpui_kit::component::{ActiveTheme, Sizable, Size, progress::ProgressCircle, v_flex};
@@ -13,16 +14,6 @@ use skillbinder_design::tokens::{space, text};
 use skillbinder_design::{Button, IconSize, Notice, NoticeSize, Spinner, icon, tooltip};
 use skillbinder_proto::{AppSnapshot, SkillId, UpdateCheck, UpdateOutcome};
 
-/// The library skills with an update, in slug order.
-pub(crate) fn available(snapshot: &AppSnapshot) -> Vec<SkillId> {
-    snapshot
-        .updates
-        .iter()
-        .filter(|(_, update)| update.available())
-        .map(|(id, _)| id.clone())
-        .collect()
-}
-
 /// The outcome of an Update all that finished between `shown` and `latest`: a new outcome, or
 /// the same as the last one once a run ends.
 fn finished_update_all<'a>(
@@ -32,15 +23,6 @@ fn finished_update_all<'a>(
     latest.update_all_outcome.as_ref().filter(|outcome| {
         shown.updating.is_some() || shown.update_all_outcome.as_ref() != Some(*outcome)
     })
-}
-
-/// "Updated 2 · 1 failed".
-pub(crate) fn summary(outcome: &UpdateOutcome) -> String {
-    format!(
-        "Updated {} · {} failed",
-        outcome.updated.len(),
-        outcome.failed.len()
-    )
 }
 
 impl NativeView {
@@ -280,16 +262,6 @@ pub(super) fn spinner() -> Spinner {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_result_counts_updated_and_failed_skills() {
-        let id = |slug: &str| SkillId(slug.to_owned());
-        let outcome = UpdateOutcome {
-            updated: vec![id("a"), id("b")],
-            failed: vec![id("c")],
-        };
-        assert_eq!(summary(&outcome), "Updated 2 · 1 failed");
-    }
 
     #[test]
     fn a_finished_update_all_shows_its_outcome_once() {

@@ -7,12 +7,11 @@
 mod entries;
 mod toolbar;
 
+pub(crate) use super::snapshot_query::ListProfile;
 pub(super) use entries::grid_columns;
 
 use super::NativeView;
-use super::library_copies::AgentRow;
 use super::plugins::read_error;
-use super::skill_picker::Place;
 use super::snapshot_query::{Blank, LibraryFilter, ListQuery, PlaceFilter, Places, skill_list};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
@@ -20,51 +19,6 @@ use gpui_kit::{
 };
 use skillbinder_design::page::GAP;
 use skillbinder_design::{Button, EmptyState};
-use skillbinder_proto::{Folder, Workspace};
-
-/// The page a skill list is drawn for. Every match on it is exhaustive, so a new page fails to
-/// compile until it says what it shows.
-pub(crate) enum ListProfile<'a> {
-    /// Library, on one folder's tab or on All skills.
-    Library { folder: Option<&'a Folder> },
-    /// A workspace's page.
-    Workspace(&'a Workspace),
-    /// An agent's or Universal's page: its Agents row, and each of your agents reading its
-    /// directory.
-    Agents {
-        place: Place,
-        row: AgentRow,
-        ids: Vec<String>,
-    },
-}
-
-impl ListProfile<'_> {
-    /// The card's first line while nothing is on there and nothing is searched (U9): "No skills on
-    /// in <place>", with " · No agents here yet" for a workspace that uses no agent. Library has
-    /// none.
-    pub(crate) fn nothing_on(&self) -> Option<String> {
-        match self {
-            Self::Library { .. } => None,
-            Self::Workspace(workspace) => {
-                let line = format!("No skills on in {}", workspace.name);
-                Some(if workspace.dirs.is_empty() {
-                    format!("{line} · No agents here yet")
-                } else {
-                    line
-                })
-            }
-            Self::Agents { row, .. } => Some(format!("No skills on in {}", row.name)),
-        }
-    }
-
-    /// The workspace whose page this is.
-    pub(crate) fn workspace(&self) -> Option<&Workspace> {
-        match self {
-            Self::Workspace(workspace) => Some(workspace),
-            Self::Library { .. } | Self::Agents { .. } => None,
-        }
-    }
-}
 
 impl NativeView {
     /// `profile`'s page: its notes and its list under its toolbar, or a place page's own empty

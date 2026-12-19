@@ -3,7 +3,7 @@
 //! ignored ones marked. A workspace's place is every skill directory the scan walks in its folder;
 //! an agent's or Universal's is its own global skill directory.
 
-use super::super::import_dialog::versions::{found_skills, skill_directory};
+use super::super::import_dialog::found::{found_skills, skill_directory};
 use super::super::import_review::place_name;
 use skillbinder_proto::{AppSnapshot, Candidate, CandidateLocation, Workspace, WorkspaceId};
 use std::path::Path;

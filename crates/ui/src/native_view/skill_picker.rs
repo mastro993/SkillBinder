@@ -12,6 +12,7 @@ mod tests;
 use super::library_copies::{AgentRow, Reader, agent_rows};
 use super::library_targets::sharing;
 use super::progress_strip::{Activity, Landing};
+pub(super) use super::snapshot_query::Place;
 use super::snapshot_query::{Entry, agent_skills, workspace_skills};
 use super::workspace_targets::offered_folders;
 use super::{DialogState, NativeView};
@@ -20,16 +21,6 @@ use gpui_kit::{AppContext, Context, Entity, Subscription, Window};
 use skillbinder_proto::{AddSkills, AppSnapshot, FolderId, PresetId, SkillId, Workspace};
 use skillbinder_proto::{WorkspaceId, WorkspaceTargets};
 use std::{collections::BTreeSet, sync::Arc};
-
-/// Where the picker adds skills.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Place {
-    Workspace(WorkspaceId),
-    /// One of your agents' global skill directory, by registry identity.
-    Agent(String),
-    /// The universal agents' shared global skill directory.
-    Universal,
-}
 
 /// The agents a workspace card holds its skill for: `all` holds it for every directory the
 /// workspace uses, including later ones; otherwise exactly the ticked `dirs`. While `all` is on,

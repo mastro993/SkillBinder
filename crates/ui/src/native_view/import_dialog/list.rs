@@ -2,7 +2,7 @@
 //! once, the offered ones grouped under Your agents and each workspace and the ignored ones apart,
 //! with the plan item that imports it, and the ticks over the offered ones by key.
 
-use super::versions::{FoundSkill, found_skills};
+use super::found::{FoundSkill, found_skills};
 use skillbinder_proto::{
     AppSnapshot, Candidate, CandidateId, FoundImport, ImportItem, MAX_IMPORT, ValidationStatus,
     Workspace, WorkspaceId,
