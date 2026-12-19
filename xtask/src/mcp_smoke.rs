@@ -69,14 +69,22 @@ impl Rpc {
         })
     }
 
+    /// Opens the session as Claude Code and Codex do: `initialize`, then `notifications/initialized`.
+    fn initialize(&mut self) -> anyhow::Result<()> {
+        let init = json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"skillbinder-mcp-smoke","version":"1"}});
+        self.request("initialize", init)?;
+        self.send(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+    }
+
+    fn send(&mut self, message: &Value) -> anyhow::Result<()> {
+        writeln!(self.input, "{message}").context("Could not write an MCP message")?;
+        self.input.flush().context("Could not flush an MCP message")
+    }
+
     fn request(&mut self, method: &str, params: Value) -> anyhow::Result<Value> {
         let id = self.next_id;
         self.next_id += 1;
-        let request = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
-        writeln!(self.input, "{request}").context("Could not write an MCP request")?;
-        self.input
-            .flush()
-            .context("Could not flush an MCP request")?;
+        self.send(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))?;
         let deadline = Instant::now() + RPC_TIMEOUT;
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -160,8 +168,7 @@ fn smoke(app: &Path, rune: &Path, world: &Path) -> anyhow::Result<()> {
     );
     let socket = dev::inspector_socket(world)?;
     let mut rpc = Rpc::start(rune, &socket)?;
-    let init = json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"skillbinder-mcp-smoke","version":"1"}});
-    rpc.request("initialize", init)?;
+    rpc.initialize()?;
     let tools = rpc.request("tools/list", json!({}))?;
     for tool in [
         "rune_tree",
