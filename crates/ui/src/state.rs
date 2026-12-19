@@ -213,7 +213,6 @@ impl State {
 
     fn leave_window(&mut self) {
         self.window = None;
-        self.gate.window_closed();
     }
 
     /// Moves the window's page as `step` says, closing what belongs to the page left; a page

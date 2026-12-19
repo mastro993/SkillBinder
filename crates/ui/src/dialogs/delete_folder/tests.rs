@@ -41,7 +41,7 @@ fn ask(world: &mut World, tab: &str) {
 }
 
 fn deleting(world: &World) -> bool {
-    world.rt.state.gate.busy
+    world.rt.state.gate.attempt.is_some()
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn the_dialog_holds_while_its_delete_runs_and_closes_when_it_lands() {
     world.rt.pointer_up(4.0, 4.0);
     world.frame();
     assert!(world.shows(DIALOG), "nothing dismisses it while it runs");
-    world.until("the delete lands", |rt| !rt.state.gate.busy);
+    world.until("the delete lands", |rt| rt.state.gate.attempt.is_none());
     assert!(!world.shows(DIALOG));
     world.until("the tab is gone", move |rt| rt.find(&tab).is_none());
     assert_eq!(world.rt.presented_focus_key(), Some("folder-all"));
@@ -113,7 +113,7 @@ fn leaving_the_page_while_the_delete_runs_waits_for_its_landing() {
     world.rt.state.navigate(|nav| nav.go(Route::Sync));
     world.frame();
     assert!(world.shows(DIALOG), "the page holds while the delete runs");
-    world.until("the delete lands", |rt| !rt.state.gate.busy);
+    world.until("the delete lands", |rt| rt.state.gate.attempt.is_none());
     assert!(!world.shows(DIALOG));
 }
 

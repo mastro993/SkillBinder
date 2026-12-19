@@ -4,21 +4,26 @@
 
 use crate::activity::Activity;
 use crate::state::State;
+use rune::machine::Attempt;
 use skillbinder_proto::{AppError, AppResult, AppSnapshot};
 use std::future::Future;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Gate {
     pub(crate) change: Option<Activity>,
-    /// The window's short work: a dialog's operation.
-    pub(crate) busy: bool,
+    /// The window's short work: the dialog operation still running. It outlives the window, which
+    /// can hide while it runs, until its landing clears it.
+    pub(crate) attempt: Option<Attempt>,
     /// The `skillbinder` command's own short changes that run now.
     pub(crate) commands: usize,
 }
 
 impl Gate {
     pub(crate) fn blocked(&self, snapshot: &AppSnapshot) -> bool {
-        self.busy || self.commands > 0 || self.change.is_some() || snapshot.updating.is_some()
+        self.attempt.is_some()
+            || self.commands > 0
+            || self.change.is_some()
+            || snapshot.updating.is_some()
     }
 
     pub(crate) fn refuses_update_all(&self, snapshot: &AppSnapshot) -> bool {
@@ -31,10 +36,6 @@ impl Gate {
         } else {
             self.commands.saturating_sub(1)
         };
-    }
-
-    pub(crate) fn window_closed(&mut self) {
-        self.busy = false;
     }
 }
 
@@ -70,6 +71,7 @@ mod tests {
     use super::Gate;
     use crate::activity::Activity;
     use crate::snapshot_query::fixture::Fixture;
+    use rune::machine::Seq;
 
     fn switching() -> Option<Activity> {
         Some(Activity::Switching {
@@ -82,7 +84,7 @@ mod tests {
         let mut snapshot = Fixture::new().build();
         assert!(!Gate::default().blocked(&snapshot));
         let busy = Gate {
-            busy: true,
+            attempt: Some(Seq::new().next()),
             ..Gate::default()
         };
         assert!(busy.blocked(&snapshot));
@@ -107,17 +109,5 @@ mod tests {
         snapshot.syncing = Some(skillbinder_proto::SyncAction::Push);
         assert!(Gate::default().refuses_update_all(&snapshot));
         assert!(!Gate::default().blocked(&snapshot));
-    }
-
-    #[test]
-    fn closing_the_window_keeps_only_a_running_change() {
-        let mut gate = Gate {
-            change: switching(),
-            busy: true,
-            ..Gate::default()
-        };
-        gate.window_closed();
-        assert!(!gate.busy);
-        assert!(gate.change.is_some());
     }
 }

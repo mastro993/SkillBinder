@@ -9,6 +9,7 @@ use crate::skill_updates::GIT_NEEDED;
 use crate::snapshot_query::fixture::Fixture;
 use crate::state::Gate;
 use chrono::{TimeZone, Utc};
+use rune::machine::Seq;
 use skillbinder_proto::command_line::{CommandError, ErrorCode, SyncCommand, SyncKind};
 use skillbinder_proto::{
     AppError, AppSnapshot, ChangeKind, ChangedSkill, Choice, Conflict, ConflictSide, ErrorCategory,
@@ -100,7 +101,7 @@ fn a_running_push_is_named_when_it_refuses_a_change() {
     snapshot.syncing = Some(SyncAction::Push);
     // The window and the command hold the gate while they sync.
     let gate = Gate {
-        busy: true,
+        attempt: Some(Seq::new().next()),
         ..Gate::default()
     };
     let Some(refused) = refusal(&gate, &snapshot) else {

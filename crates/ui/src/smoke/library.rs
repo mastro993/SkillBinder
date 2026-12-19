@@ -89,5 +89,5 @@ fn asking(s: &State) -> bool {
 }
 
 fn deleting(s: &State) -> bool {
-    s.gate.busy
+    s.gate.attempt.is_some()
 }

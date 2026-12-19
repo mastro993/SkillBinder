@@ -107,7 +107,7 @@ fn confirm(s: &mut State) {
         id: dialog.id.clone(),
         revision: dialog.revision.clone(),
     };
-    s.gate.busy = true;
+    s.gate.attempt = Some(attempt);
     let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
     s.svc.client.runtime().spawn(async move {
         let result = client.change_organization(change).await.map(drop);
@@ -116,6 +116,9 @@ fn confirm(s: &mut State) {
 }
 
 fn landed(s: &mut State, attempt: Attempt, result: AppResult<()>) {
+    if s.gate.attempt == Some(attempt) {
+        s.gate.attempt = None;
+    }
     let Some(window) = &mut s.window else {
         return;
     };
@@ -125,7 +128,6 @@ fn landed(s: &mut State, attempt: Attempt, result: AppResult<()>) {
     if dialog.pending != Some(attempt) {
         return;
     }
-    s.gate.busy = false;
     match result {
         Ok(()) => window.dialog = DialogState::None,
         Err(error) => {
