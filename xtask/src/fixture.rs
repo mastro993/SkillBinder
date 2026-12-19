@@ -255,7 +255,8 @@ fn print_usage(out: &Path) {
         projects.display()
     );
     println!(
-        "  (or the MCP command add_workspace {{\"path\":\"{}\"}}).",
+        "  (or, while it runs: cargo run -p skillbinder-cli -- --data-dir {} workspace add {}).",
+        data.display(),
         projects.display()
     );
     println!("Sync remote: {remote}");
