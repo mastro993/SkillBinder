@@ -81,7 +81,7 @@ fn run() -> anyhow::Result<()> {
         None => Launch::Window,
     };
     #[cfg(feature = "native-test")]
-    let (mut config, mode) = native_test::parse_launch(arguments)?;
+    let (mut config, mode, rune) = native_test::parse_launch(arguments)?;
     #[cfg(not(feature = "native-test"))]
     let mut config = configuration(&arguments)?;
     config.log = log_config();
@@ -138,7 +138,7 @@ fn run() -> anyhow::Result<()> {
     }
     // Rune reads only these arguments, never the process's or its environment (ADR 0046).
     #[cfg(feature = "native-test")]
-    let app = native_test::attach(app, &data_dir, mode, smoke);
+    let app = native_test::attach(app, &data_dir, mode, smoke, rune);
     #[cfg(not(feature = "native-test"))]
     let app = app.args(Vec::new());
     app.run();

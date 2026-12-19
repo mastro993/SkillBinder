@@ -46,6 +46,8 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .child(sidebar::view(s, route, &k))
         .child(column);
+    #[cfg(feature = "native-test")]
+    let body = body.child(crate::test_controls::view(s.holds));
     rune_kit::root(body, layer)
 }
 

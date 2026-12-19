@@ -14,10 +14,12 @@ pub(crate) enum NativeMode {
     Mcp,
 }
 
+/// The engine's isolated configuration, the mode, and Rune's own flags to pass on through
+/// `App::args`: `--playground [<story>]` and `--snap <path>` (ADR 0045).
 pub(crate) fn parse_launch(
     args: impl IntoIterator<Item = OsString>,
-) -> anyhow::Result<(EngineConfig, NativeMode)> {
-    let mut args = args.into_iter();
+) -> anyhow::Result<(EngineConfig, NativeMode, Vec<String>)> {
+    let mut args = args.into_iter().peekable();
     let mut data = None;
     let mut home = None;
     let mut git = None;
@@ -28,21 +30,15 @@ pub(crate) fn parse_launch(
     let mut appimage = None;
     let mut mode = NativeMode::Interactive;
     let mut allow_unported = false;
+    let mut playground = None;
+    let mut snap = None;
     while let Some(argument) = args.next() {
         match argument.to_str() {
             Some(
                 "--data-dir" | "--home" | "--git-dir" | "--catalog-dir" | "--update-dir"
                 | "--app-version" | "--app-bundle" | "--appimage",
             ) => {
-                let value = args.next().ok_or_else(|| {
-                    anyhow::anyhow!("Missing value for {}", argument.to_string_lossy())
-                })?;
-                ensure!(
-                    !value.to_string_lossy().starts_with("--"),
-                    "Missing value for {}",
-                    argument.to_string_lossy()
-                );
-                let path = PathBuf::from(value);
+                let path = PathBuf::from(value(&argument, &mut args)?);
                 ensure!(
                     !path.as_os_str().is_empty(),
                     "Empty value for {}",
@@ -74,6 +70,12 @@ pub(crate) fn parse_launch(
                 bail!("Native test modes cannot be combined or repeated")
             }
             Some("--allow-unported") if !allow_unported => allow_unported = true,
+            // Rune's `--playground [NAME]`: the story's path, when the next argument isn't a flag.
+            Some("--playground") if playground.is_none() => {
+                let story = args.next_if(|next| !next.to_string_lossy().starts_with("--"));
+                playground = Some(story.map(utf8).transpose()?);
+            }
+            Some("--snap") if snap.is_none() => snap = Some(utf8(value(&argument, &mut args)?)?),
             _ => bail!(
                 "Unknown native-test argument: {}",
                 argument.to_string_lossy()
@@ -86,6 +88,18 @@ pub(crate) fn parse_launch(
         };
         mode = NativeMode::Smoke { allow_unported };
     }
+    let mut rune = Vec::new();
+    if let Some(story) = playground {
+        rune.push("--playground".to_owned());
+        rune.extend(story);
+    }
+    if let Some(snap) = snap {
+        rune.extend(["--snap".to_owned(), snap]);
+    }
+    ensure!(
+        rune.is_empty() || !matches!(mode, NativeMode::Smoke { .. }),
+        "--playground and --snap don't combine with --smoke-test"
+    );
     let data =
         data.ok_or_else(|| anyhow::anyhow!("Native test builds require an isolated --data-dir"))?;
     let platform = EngineConfig::platform()?;
@@ -137,7 +151,27 @@ pub(crate) fn parse_launch(
     if let Some(appimage) = appimage {
         config.placement.appimage = Some(resolved_path(&appimage)?);
     }
-    Ok((config, mode))
+    Ok((config, mode, rune))
+}
+
+/// The value after `flag`, which may not be another flag.
+fn value(flag: &OsString, args: &mut impl Iterator<Item = OsString>) -> anyhow::Result<OsString> {
+    let flag = flag.to_string_lossy();
+    let value = args
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("Missing value for {flag}"))?;
+    ensure!(
+        !value.to_string_lossy().starts_with("--"),
+        "Missing value for {flag}"
+    );
+    Ok(value)
+}
+
+/// Rune reads its flags as UTF-8.
+fn utf8(value: OsString) -> anyhow::Result<String> {
+    value
+        .into_string()
+        .map_err(|value| anyhow::anyhow!("{} is not UTF-8", value.to_string_lossy()))
 }
 
 fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
@@ -164,7 +198,7 @@ fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
 mod tests {
     use super::*;
 
-    fn parse(args: &[&str]) -> anyhow::Result<(EngineConfig, NativeMode)> {
+    fn parse(args: &[&str]) -> anyhow::Result<(EngineConfig, NativeMode, Vec<String>)> {
         parse_launch(args.iter().map(OsString::from))
     }
 
@@ -245,6 +279,38 @@ mod tests {
             ],
         ] {
             assert!(parse(&args).is_err(), "accepted {args:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn passes_the_playground_and_snap_on_to_rune() -> anyhow::Result<()> {
+        let fixture = std::env::temp_dir().join("skillbinder-parser-fixture");
+        let fixture = fixture.to_str().context("fixture path is not UTF-8")?;
+        let rune = |args: &[&str]| {
+            let args = [&["--data-dir", fixture][..], args].concat();
+            parse(&args).map(|(_, mode, rune)| (mode, rune))
+        };
+        let none = Vec::<String>::new();
+        assert_eq!(rune(&[])?, (NativeMode::Interactive, none));
+        assert_eq!(
+            rune(&["--playground", "--mcp"])?,
+            (NativeMode::Mcp, vec!["--playground".to_owned()])
+        );
+        assert_eq!(
+            rune(&["--playground", "Tokens/Type", "--snap", "type.png"])?.1,
+            ["--playground", "Tokens/Type", "--snap", "type.png"]
+        );
+        assert_eq!(rune(&["--snap", "app.png"])?.1, ["--snap", "app.png"]);
+        for args in [
+            &["--snap"][..],
+            &["--snap", "--mcp"],
+            &["--playground", "--playground"],
+            &["--snap", "a.png", "--snap", "b.png"],
+            &["--smoke-test", "--playground"],
+            &["--snap", "a.png", "--smoke-test"],
+        ] {
+            assert!(rune(args).is_err(), "accepted {args:?}");
         }
         Ok(())
     }

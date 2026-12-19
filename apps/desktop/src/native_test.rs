@@ -1,5 +1,5 @@
 //! What a `native-test` build adds (ADR 0046): launch arguments that isolate it on a world, the
-//! smoke run, and Rune's inspector socket behind `--mcp`.
+//! smoke run, Rune's inspector socket behind `--mcp`, and the playground (ADR 0045).
 
 mod arguments;
 
@@ -82,17 +82,20 @@ pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result
     Ok(())
 }
 
+/// Attaches the smoke run and the playground, and passes Rune the inspector's flags under `--mcp`
+/// and the `rune` flags the launch was given.
 pub(crate) fn attach(
     app: App<State>,
     data: &Path,
     mode: NativeMode,
     smoke: Option<Smoke>,
+    rune: Vec<String>,
 ) -> App<State> {
     let app = match smoke {
         Some(smoke) => smoke.attach(app),
         None => app,
     };
-    let arguments = match mode {
+    let mut arguments = match mode {
         NativeMode::Mcp => {
             let socket = Endpoint::inspector(data, &crate::command_server::private_folder());
             eprintln!("Inspector: rune inspect --socket {}", socket.display());
@@ -104,5 +107,6 @@ pub(crate) fn attach(
         }
         NativeMode::Interactive | NativeMode::Smoke { .. } => Vec::new(),
     };
-    app.args(arguments)
+    arguments.extend(rune);
+    app.playground(skillbinder_ui::playground()).args(arguments)
 }

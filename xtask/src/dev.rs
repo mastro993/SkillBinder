@@ -4,6 +4,7 @@
 
 use crate::fixture;
 use anyhow::{Context as _, bail, ensure};
+use skillbinder_proto::command_line::Endpoint;
 use std::{
     ffi::OsString,
     fs::{self, File, TryLockError},
@@ -36,6 +37,10 @@ pub(crate) fn run(root: &Path, args: impl IntoIterator<Item = OsString>) -> anyh
         fs::write(world.join(COMPLETE), "")?;
     }
     print_summary(&world)?;
+    if app_args.iter().any(|arg| arg == "--mcp") {
+        let socket = inspector_socket(&world)?;
+        println!("  Inspector: rune inspect --socket {}", socket.display());
+    }
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let status = Command::new(cargo)
         .current_dir(root)
@@ -63,11 +68,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Dev> {
             _ => name = Some(text.to_owned()),
         }
     }
-    let name = name.unwrap_or_else(|| "default".to_owned());
-    ensure!(
-        !matches!(name.as_str(), "" | "." | "..") && !name.contains(['/', '\\']),
-        "Choose a world name without path separators, not {name:?}"
-    );
+    let name = checked(name.unwrap_or_else(|| "default".to_owned()))?;
     Ok(Dev {
         name,
         fresh,
@@ -75,8 +76,52 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Dev> {
     })
 }
 
-fn world(root: &Path, name: &str) -> PathBuf {
+/// `name` when it names a folder of its own under `.skillbinder-dev/`.
+pub(crate) fn checked(name: String) -> anyhow::Result<String> {
+    ensure!(
+        !matches!(name.as_str(), "" | "." | "..") && !name.contains(['/', '\\']),
+        "Choose a world name without path separators, not {name:?}"
+    );
+    Ok(name)
+}
+
+pub(crate) fn world(root: &Path, name: &str) -> PathBuf {
     root.join(".skillbinder-dev").join(name)
+}
+
+/// Where the app on `world` listens for Rune's inspector under `--mcp`: the path the app derives
+/// from its data folder (ADR 0046), resolved as the app resolves `--data-dir`, whether or not the
+/// world exists yet.
+pub(crate) fn inspector_socket(world: &Path) -> anyhow::Result<PathBuf> {
+    Ok(Endpoint::inspector(
+        &resolved(&world.join("data"))?,
+        &private_folder(),
+    ))
+}
+
+/// `path` with its nearest existing ancestor canonicalized, as the app resolves its paths.
+fn resolved(path: &Path) -> anyhow::Result<PathBuf> {
+    let absolute = std::path::absolute(path)?;
+    let mut ancestor = absolute.as_path();
+    let mut missing = Vec::new();
+    while !ancestor.exists() {
+        missing.extend(ancestor.file_name());
+        ancestor = ancestor
+            .parent()
+            .with_context(|| format!("No folder of {} exists", path.display()))?;
+    }
+    let mut resolved = fs::canonicalize(ancestor)?;
+    resolved.extend(missing.into_iter().rev());
+    Ok(resolved)
+}
+
+/// Where the app puts a socket whose path is too long for its data folder: the per-user
+/// `$XDG_RUNTIME_DIR` where there is one, otherwise the temporary folder.
+fn private_folder() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|folder| folder.is_absolute())
+        .unwrap_or_else(std::env::temp_dir)
 }
 
 /// Deletes a world that must be rebuilt, an incomplete one or any with `fresh`, and says whether
@@ -228,6 +273,23 @@ mod tests {
             world(Path::new("/checkout"), "second"),
             Path::new("/checkout/.skillbinder-dev/second")
         );
+    }
+
+    /// A world reached through a link gets the socket of the folder the app resolves.
+    #[cfg(unix)]
+    #[test]
+    fn derives_the_inspector_socket_from_the_resolved_world() -> anyhow::Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let real = fs::canonicalize(scratch.path())?.join("real");
+        fs::create_dir_all(real.join("data"))?;
+        let link = scratch.path().join("link");
+        std::os::unix::fs::symlink(&real, &link)?;
+        let expected = Endpoint::inspector(&real.join("data"), &private_folder());
+        assert_eq!(inspector_socket(&link)?, expected);
+        assert_eq!(inspector_socket(&real)?, expected);
+        let unbuilt = Endpoint::inspector(&real.join("later/data"), &private_folder());
+        assert_eq!(inspector_socket(&link.join("later"))?, unbuilt);
+        Ok(())
     }
 
     #[test]

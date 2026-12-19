@@ -32,7 +32,7 @@ What changes when you build UI:
 - **Tests:**
   - `cargo test` with Kit's `test-support`.
   - `controls/frames.rs` draws a view in a test window and reads its accessibility tree.
-  - Native checks run through gpui-mcp behind `native-test`.
+  - Native checks run through Rune's inspector behind `native-test` (ADR 0046).
 
 ## Critique
 

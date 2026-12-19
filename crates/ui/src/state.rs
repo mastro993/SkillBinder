@@ -55,6 +55,9 @@ pub struct State {
     pub(crate) connected: usize,
     open_failed: Option<String>,
     pub(crate) window: Option<WindowState>,
+    /// What a native check holds on screen (ADR 0046).
+    #[cfg(feature = "native-test")]
+    pub(crate) holds: crate::test_controls::Holds,
 }
 
 #[derive(Default)]
@@ -111,6 +114,8 @@ pub(crate) fn app_on(
         connected: 0,
         open_failed: None,
         window: (launch == Launch::Window).then(WindowState::default),
+        #[cfg(feature = "native-test")]
+        holds: crate::test_controls::Holds::default(),
     };
     app.with_state(state)
 }

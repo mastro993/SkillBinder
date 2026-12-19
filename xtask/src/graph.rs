@@ -118,6 +118,8 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
             "serde",
             "serde_json",
             "sha2",
+            // A world's inspector socket, by the rule the app derives it with (ADR 0046).
+            "skillbinder-proto",
             "tempfile",
             "toml",
             "ureq",

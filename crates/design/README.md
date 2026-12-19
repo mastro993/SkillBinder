@@ -4,9 +4,16 @@ SkillBinder's design system: the tokens, the app's Rune kit, and feature metrics
 
 ## Explore
 
-- **Stories.** Each component gets a playground story behind `native-test` as it is ported (ADR 0045); there are none yet.
-- **Catalog.** Below. The components are rebuilt on Rune as pages are ported, so the catalog has none yet; each rebuilt component adds its row, with its tier (atom, molecule, or organism), purpose, and main props.
-- **Tests.** `cargo test -p skillbinder-design`.
+- **Stories.** `stories::stories()`, behind `native-test`, is Rune's playground: the token scales (`Tokens/Type`, `Tokens/Spacing`, `Tokens/Radius`) and one story per catalogued component (ADR 0045). A `native-test` app opens it with ⌘⇧D (Ctrl+Shift+D elsewhere), or at launch with `--playground ["<story>"]`; `--playground "<story>" --snap <path>` writes that story's PNG with no window.
+- **Catalog.** [Below](#catalog).
+- **Tests.** `cargo test -p skillbinder-design --features native-test`.
+
+## Catalog
+
+Components are rebuilt on Rune as pages are ported, so the catalog has none yet. Each rebuilt component adds its row: its story's path first, then its tier (atom, molecule, or organism), purpose, and main props. `cargo test -p skillbinder-design --features native-test` fails while a row names a story the playground lacks.
+
+| Story | Tier | Purpose | Main props |
+| --- | --- | --- | --- |
 
 ## Tokens
 

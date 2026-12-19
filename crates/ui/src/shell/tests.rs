@@ -16,6 +16,15 @@ fn a_page_not_on_rune_yet_names_itself_in_its_place() {
     assert!(world.shows("library"));
 }
 
+/// The holds a native check runs exist only in `native-test` builds (ADR 0046).
+#[cfg(not(feature = "native-test"))]
+#[test]
+fn an_ordinary_build_has_no_test_controls() {
+    let world = World::showing(Fixture::new().build());
+    assert!(world.shows("library"));
+    assert!(!world.shows("test-controls"));
+}
+
 #[test]
 fn going_back_to_a_page_whose_subject_is_gone_lands_on_library() {
     let mut world = World::showing(Fixture::new().build());
