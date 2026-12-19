@@ -42,7 +42,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libssl-dev libvulkan1 mesa-vulkan-drivers libxkbcommon-dev libwayland-dev xdg-desktop-portal xvfb weston gdb
+          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libssl-dev libvulkan1 mesa-vulkan-drivers libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev xdg-desktop-portal xvfb weston gdb
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
       - name: Install pinned Rust toolchain
