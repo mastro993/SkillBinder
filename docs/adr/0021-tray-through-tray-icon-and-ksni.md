@@ -1,5 +1,9 @@
 # The menu bar menu is one typed model drawn by tray-icon, or by ksni on Linux
 
+Partly superseded by ADR 0047: Rune's `Tray` draws the menu on all three systems in place of `tray-icon`, `muda`, and `ksni`, and a menu that is open is no longer updated in place.
+
+Partly superseded by ADR 0043: what the window refuses is a field of the app's one state, not a GPUI global, and a menu action runs against that state whether or not a window is open.
+
 GPUI has no tray or status item API: neither upstream GPUI nor the `gpui-mcp` fork's `gpui-pre` 0.3.12 has one. The fork does provide what a resident app needs around it: `QuitMode::Explicit`, `set_activation_policy` (Regular or Accessory, macOS only), `on_reopen`, and `on_window_closed`. The menu has to be drawn natively on three platforms, kept current as the snapshot changes, and stay usable with no window open (ADR 0020).
 
 **One model.** `crates/ui` derives the menu from the client's `AppSnapshot` and from the running blocking change, as a typed `TrayMenu`: ordered items, each with an action id, a label, enabled, and checked, plus whether the icon shows its dot. This is a pure function with unit tests. The backends only draw it. When the next model has the same item ids, they update labels, enabled, and checked in place; otherwise they rebuild the menu. A menu that stays open while a switch runs keeps its progress current.
