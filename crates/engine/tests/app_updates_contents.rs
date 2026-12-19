@@ -19,7 +19,7 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
-use update_site::{Fixture, UP_TO_DATE, ready, state};
+use update_site::{Fixture, UP_TO_DATE, logged, ready, state};
 
 const APP: &str = "SkillBinder.app";
 
@@ -97,7 +97,7 @@ async fn a_writable_bundle_in_a_read_only_applications_folder_updates_its_conten
     let log = fixture.log();
     let located = format!(
         "located location=installed swap=contents path={}",
-        bundle.display()
+        logged(&bundle)
     );
     assert!(log.contains(&located), "{log}");
     assert!(log.contains("update installed version=0.2.0"), "{log}");
@@ -167,7 +167,7 @@ async fn a_read_only_bundle_in_a_read_only_applications_folder_is_download_only(
     assert!(!staging(&fixture).exists(), "nothing stages");
     engine.shutdown().await.unwrap();
     let log = fixture.log();
-    let located = format!("located location=not_writable path={}", bundle.display());
+    let located = format!("located location=not_writable path={}", logged(&bundle));
     assert!(log.contains(&located), "{log}");
 }
 
