@@ -34,7 +34,7 @@ fn the_icon_shows_at_launch_and_follows_the_switch() {
     let tray = world.tray.clone();
     world.until("the icon comes down", |_| !tray.up());
     // The window is open, so the app runs on.
-    assert_eq!(world.quits(), 0);
+    assert!(!world.rt.state.unseen());
     switch(&mut world, true);
     world.until("the icon goes up again", |_| tray.up());
 }
