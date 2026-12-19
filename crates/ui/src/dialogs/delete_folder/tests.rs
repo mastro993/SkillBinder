@@ -116,3 +116,22 @@ fn leaving_the_page_while_the_delete_runs_waits_for_its_landing() {
     world.until("the delete lands", |rt| !rt.state.gate.busy);
     assert!(!world.shows(DIALOG));
 }
+
+#[test]
+fn hiding_the_window_while_the_delete_runs_keeps_the_gate_closed_until_it_lands() {
+    let (mut world, tab) = with_folder("Docs");
+    ask(&mut world, &tab);
+    let _connection = world.commands.connect();
+    world.frame();
+    world.rt.click("folder-delete-confirm");
+    world.frame();
+    assert_eq!(world.rt.request_close(), rune::CloseResponse::Defer);
+    assert!(world.rt.state.window.is_none());
+    let blocked =
+        |rt: &rune::Runtime<crate::state::State>| rt.state.gate.blocked(&rt.state.snapshot);
+    assert!(
+        blocked(&world.rt),
+        "the delete still runs, so a change waits"
+    );
+    world.until("the delete lands", |rt| !blocked(rt));
+}
