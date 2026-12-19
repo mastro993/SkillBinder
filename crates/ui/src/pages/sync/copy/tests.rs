@@ -78,7 +78,6 @@ fn each_skill_says_why_it_changed() {
 #[test]
 fn a_restored_version_names_its_day_with_the_year_only_when_it_differs() {
     let day = |at: i64| version_day(at.unsigned_abs(), &now());
-    // 2027-01-15, the year of NOW, then a day of the year before.
     assert_eq!(day(NOW), "Jan 15");
     assert_eq!(day(NOW - 86_400 * 365), "Jan 15, 2026");
 }

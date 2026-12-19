@@ -79,7 +79,6 @@ mod tests {
         assert!(kit.contains("page: rgb(dark, 0xFFFFFF, 0x181A1D),"));
         assert!(kit.contains("text_base: rgb(dark, 0x1B1E23, 0xE9EBEE),"));
         assert!(kit.contains("bg_deep: rgb(dark, 0xE9EDF2, 0x0D0F12),"));
-        // Radii and type come from the token scales, not from copies of their values.
         assert!(kit.contains("sm: radius::SM,"));
         assert!(kit.contains("ui: text::BODY_SM,"));
     }
@@ -89,7 +88,6 @@ mod tests {
         let kit = kit(&design());
         assert!(kit.contains("pub sidebar_foreground: Color,"));
         assert!(kit.contains("sidebar_foreground: rgb(dark, 0x3C4045, 0xB6BBC1),"));
-        // The hairline is the palette's muted border.
         assert!(kit.contains("border_muted: rgb(dark, 0xEBEFF4, 0x212427),"));
         assert!(!kit.contains("pub hairline: Color,"));
         assert!(kit.contains("(\"pink\", self.preset_pink),"));
@@ -98,7 +96,6 @@ mod tests {
 
     #[test]
     fn shadows_double_the_blur_for_rune() {
-        // `overlay` is "0 1px … , 0 10px 15px -3px …, 0 4px 6px -4px …" in DESIGN.md.
         let kit = kit(&design());
         assert!(kit.contains("layer(0.0, 10.0, 30.0, -3.0, Color::BLACK.alpha(0.1)),"));
         assert!(

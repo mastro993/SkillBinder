@@ -1,7 +1,3 @@
-//! Delete folder: confirms deleting a library folder, whose skills stay in the library, unfiled.
-//! The delete is the window's short work (spec rule 12): while it runs the dialog stays open, and
-//! its landing closes the dialog only if it is still the dialog the delete started in.
-
 use super::{DialogState, close};
 use crate::pages::library::tab_key;
 use crate::state::State;
@@ -11,15 +7,10 @@ use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::{AppResult, FolderId, OrganizationChange};
 
-/// The folder to delete, as the confirmation showed it.
 pub(crate) struct DeleteFolder {
     id: FolderId,
-    /// The library revision the confirmation was shown for: the engine refuses a delete the
-    /// library moved on from.
     revision: String,
-    /// The delete that runs now.
     pending: Option<Attempt>,
-    /// Why the last delete failed.
     error: Option<String>,
 }
 
@@ -83,8 +74,6 @@ pub(super) fn view(s: &State, dialog: &DeleteFolder, k: &Kit, layer: &mut Vec<El
                 .color(k.c.danger.fg),
         );
     }
-    // While the delete runs only its landing closes the dialog: success removes the folder's tab,
-    // so focus goes to All skills; a failure keeps the dialog, and Cancel returns to the tab.
     let trigger = tab_key((!pending).then_some(&dialog.id));
     Dialog::new("delete-folder", "Delete folder")
         .open(true)
@@ -97,7 +86,6 @@ pub(super) fn view(s: &State, dialog: &DeleteFolder, k: &Kit, layer: &mut Vec<El
         .build(k, layer);
 }
 
-/// Starts the delete, unless one runs or the gate refuses a change.
 fn confirm(s: &mut State) {
     let blocked = s.gate.blocked(&s.snapshot);
     let Some(DialogState::DeleteFolder(dialog)) =
@@ -123,8 +111,6 @@ fn confirm(s: &mut State) {
     });
 }
 
-/// The delete `attempt` returned: it closes the dialog it started in, or shows why it failed. A
-/// dialog closed or replaced since ignores it, as the gate already took changes again.
 fn landed(s: &mut State, attempt: Attempt, result: AppResult<()>) {
     let Some(window) = &mut s.window else {
         return;

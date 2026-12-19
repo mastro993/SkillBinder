@@ -68,9 +68,7 @@ const PALETTE: &[(&str, &str)] = &[
     ("submit_icon", "primary-foreground"),
 ];
 
-/// Each `Palette` status field with its fill role and its readable text role. The kit's `fg` takes
-/// the text role, its `icon` the fill, and its `bg` and `border` the fill at [`STATUS_BG`] and
-/// [`STATUS_BORDER`] alpha.
+/// Each `Palette` status field with its fill role and its readable text role.
 const STATUS: &[(&str, &str, &str)] = &[
     ("success", "success", "success-text"),
     ("warning", "warning", "warning-text"),
@@ -107,7 +105,6 @@ const ELEVATION: &[(&str, &[&str])] = &[
     ("modal", &["overlay"]),
 ];
 
-/// The roles `Extra` holds: those with no `Palette` field.
 fn extra_role(name: &str) -> bool {
     matches!(
         name,
@@ -121,7 +118,6 @@ fn extra_role(name: &str) -> bool {
     ) || name.starts_with("preset-")
 }
 
-/// Whether a `Palette` field takes `name`.
 fn palette_role(name: &str) -> bool {
     PALETTE.iter().any(|(_, role)| *role == name)
         || STATUS
@@ -185,7 +181,6 @@ pub fn render(spec: &Spec) -> anyhow::Result<String> {
     Ok(out)
 }
 
-/// Every color goes to a `Palette` field or to `Extra`, never both and never neither.
 fn classify(spec: &Spec) -> anyhow::Result<()> {
     for color in &spec.colors {
         match (palette_role(&color.name), extra_role(&color.name)) {
@@ -210,7 +205,6 @@ fn role<'a>(spec: &'a Spec, name: &str, slot: &str) -> anyhow::Result<&'a Color>
         .with_context(|| format!("DESIGN.md has no colors.{name} for the kit's `{slot}`"))
 }
 
-/// The expression for the color `name` in the mode `dark`.
 fn color(spec: &Spec, name: &str, slot: &str) -> anyhow::Result<String> {
     let Color { light, dark, .. } = role(spec, name, slot)?;
     Ok(if light == dark {
@@ -220,7 +214,6 @@ fn color(spec: &Spec, name: &str, slot: &str) -> anyhow::Result<String> {
     })
 }
 
-/// `elevation`: the kit's shadows, from the neutral ones with the `DESIGN.md` levels in their slots.
 fn elevation(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
     for (name, layers) in &spec.elevation {
         if !layers.is_empty() && !ELEVATION.iter().any(|(level, _)| level == name) {
@@ -246,7 +239,7 @@ fn elevation(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// One layer. DESIGN.md's blur is half of CSS's, which Rune's takes.
+/// DESIGN.md's blur is half of CSS's, which Rune's takes.
 fn shadow(layer: &Layer, spec: &Spec, slot: &str) -> anyhow::Result<String> {
     let ink = match &layer.ink {
         Ink::Black(alpha) => format!("Color::BLACK.alpha({alpha:?})"),
@@ -285,7 +278,6 @@ fn types(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `Extra`: the roles with no `Palette` field, in the kit's mode.
 fn extra(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
     let own: Vec<&Color> = spec
         .colors

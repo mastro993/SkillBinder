@@ -65,7 +65,6 @@ pub fn render(spec: &Spec) -> anyhow::Result<String> {
     Ok(out)
 }
 
-/// Ends a module with `ALL`, every constant with its `DESIGN.md` name, for the stories.
 fn listed<T>(out: &mut String, kind: &str, values: &[(&str, T, &str)]) -> anyhow::Result<()> {
     out.truncate(out.len() - "}\n".len());
     let _ = write!(
@@ -129,7 +128,6 @@ fn text(out: &mut String, spec: &Spec) -> anyhow::Result<()> {
     listed(out, "TextStyle", &levels)
 }
 
-/// A level's line box in points: `size` times its `lineHeight` multiple, to two decimals.
 fn line_box(size: f32, multiple: f32) -> f32 {
     (size * multiple * 100.0).round() / 100.0
 }

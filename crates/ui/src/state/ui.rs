@@ -6,11 +6,9 @@ use rune::AppHandle;
 use skillbinder_proto::command_line::{CommandError, ErrorCode};
 use tokio::sync::oneshot;
 
-/// A handle on the state for async work.
 #[derive(Clone)]
 pub(crate) struct Ui(AppHandle<State>);
 
-/// The app quit before the closure ran.
 #[derive(Debug)]
 pub(crate) struct Quitting;
 
@@ -30,7 +28,6 @@ impl Ui {
         self.0.update(move |s, _| f(s));
     }
 
-    /// Runs `f` on the state and returns what it returns.
     pub(crate) async fn update<T: Send + 'static>(
         &self,
         f: impl FnOnce(&mut State) -> T + Send + 'static,

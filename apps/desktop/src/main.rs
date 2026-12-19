@@ -56,7 +56,6 @@ fn log_config() -> LogConfig {
     )
 }
 
-/// Sends this app's `log` records, and Rune's diagnostics (ADR 0048), to the log.
 fn install_logging(bridge: Bridge) -> anyhow::Result<()> {
     let level = bridge.max_level();
     log::set_boxed_logger(Box::new(bridge))?;
@@ -131,7 +130,6 @@ fn run() -> anyhow::Result<()> {
         log::error!("The skillbinder command can't reach this app: {error:#}");
     }
     if launch == Launch::Background {
-        // Should the command that started the app never connect, nothing would need it.
         let app = app.handle();
         runtime.spawn(async move {
             tokio::time::sleep(BACKGROUND_GRACE).await;
@@ -147,9 +145,7 @@ fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What runs as the app quits, on the UI thread, before any window closes for it: the engine's
-/// drain, then the exit a failed window or a smoke run asks for, and a ready app update. AppKit
-/// ends the process once the quit hooks return, so nothing after `run` may be relied on.
+/// AppKit ends the process once the quit hooks return, so nothing after `run` may be relied on.
 fn quitting(
     engine: Engine,
     instance: instance::Instance,
@@ -162,15 +158,11 @@ fn quitting(
             log::logger().flush();
             std::process::exit(1);
         }
-        // The engine logged `session stopped` once it drained.
-        // A launch whose window failed to open quits as failed.
         if let Some(reason) = state.open_failed() {
             log::error!("The window could not open: {reason}");
             log::logger().flush();
             std::process::exit(1);
         }
-        // A ready app update installs now. After Move to Applications or Restart, the app starts
-        // again once this one lets go of the instance lock.
         if let Some(relaunch) = engine.finish_app_update(quit_cause()) {
             drop(instance);
             if let Err(error) = relaunch.start() {
@@ -191,7 +183,6 @@ fn quitting(
     })
 }
 
-/// Rune quits the same way when Windows ends the session, so the session itself tells.
 #[cfg(windows)]
 fn quit_cause() -> QuitCause {
     use winsafe::{GetSystemMetrics, co::SM};

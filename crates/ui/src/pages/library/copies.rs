@@ -1,7 +1,3 @@
-//! The rows of skill directories a library skill's copies go to: the Agents rows for your agents,
-//! or a workspace's directory rows, and each directory as the user reads it. Universal stands for
-//! the universal agents together, which share one directory.
-
 use std::path::Path;
 
 use crate::pages::agents::skills::{

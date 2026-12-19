@@ -1,6 +1,3 @@
-//! The active preset as every surface resolves it, and what deleting the active one does for your
-//! agents: the window, the menu, and the command share these.
-
 use skillbinder_proto::{Preset, PresetId, PresetSwitch, SkillId};
 
 /// The chosen preset while it exists, otherwise the Default preset.
@@ -12,7 +9,6 @@ pub(crate) fn resolved_active<'a>(presets: &'a [Preset], chosen: &PresetId) -> O
         .or_else(|| presets.first())
 }
 
-/// What activating the Default preset in the deleted one's place does for your agents.
 pub(crate) fn switch_note(switch: &PresetSwitch) -> String {
     let list = |skills: &[SkillId]| {
         skills

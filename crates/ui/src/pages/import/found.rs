@@ -1,6 +1,3 @@
-//! Found skills: the not-in-library candidates grouped into one skill per key, each with its
-//! versions, and where a version was found, as the dialog, the place pages, and the command say.
-
 use crate::pages::import::review::place_name;
 use crate::pages::library::copies::shown_dir;
 use skillbinder_proto::{AppSnapshot, Candidate, CandidateLocation};
@@ -31,8 +28,6 @@ pub(crate) fn found_skills<'a>(listed: &[&'a Candidate]) -> Vec<FoundSkill<'a>> 
     skills
 }
 
-/// Where a version was found: its skill directory with home as `~`, then the Agents rows or the
-/// workspace that read it, as the app names places.
 pub(crate) fn location_label(location: &CandidateLocation, snapshot: &AppSnapshot) -> String {
     let directory = skill_directory(location);
     let shown = shown_dir(&directory, &snapshot.home);

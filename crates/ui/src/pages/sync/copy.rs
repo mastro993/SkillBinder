@@ -10,7 +10,6 @@ pub(crate) fn why(skill: &ChangedSkill) -> Option<String> {
     why_changed(skill.kind, skill.reason.as_ref())
 }
 
-/// Why a skill changed `kind`, from `reason`.
 pub(crate) fn why_changed(kind: ChangeKind, reason: Option<&Reason>) -> Option<String> {
     Some(match reason? {
         Reason::Imported { from: Some(from) } => format!("Imported from {from}"),
@@ -28,8 +27,7 @@ pub(crate) fn why_changed(kind: ChangeKind, reason: Option<&Reason>) -> Option<S
     })
 }
 
-/// The day a restored version was made, in `now`'s time zone: "Nov 18", or "Nov 18, 2024" in
-/// another year.
+/// The day a restored version was made, in `now`'s time zone.
 pub(crate) fn version_day<Tz: chrono::TimeZone>(at: u64, now: &DateTime<Tz>) -> String
 where
     Tz::Offset: std::fmt::Display,
@@ -52,7 +50,6 @@ pub(crate) fn kept(device: Option<&str>, slug: &str) -> String {
     }
 }
 
-/// "1 skill" or "<n> skills".
 pub(crate) fn skills(count: usize) -> String {
     match count {
         1 => "1 skill".to_owned(),

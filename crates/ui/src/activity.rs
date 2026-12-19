@@ -1,25 +1,21 @@
 //! What a blocking change is (ADR 0007) and what it says while it runs: the menu's header and the
 //! command's progress line.
 
-/// The change the app is blocked for.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Activity {
     /// Activating the preset named `preset`.
     Switching { preset: String },
-    /// Deleting the active preset named `preset`, which activates the Default preset.
+    /// Deleting the active preset named `preset`.
     DeletingActive { preset: String },
     /// Applying an import of `skills` reviewed skills.
     Importing { skills: usize },
     /// Adding these library skills, by slug, to a workspace or your agents.
     Adding { skills: Vec<String> },
-    /// Turning on the agents of these Agents rows, by name, which applies the active preset to
-    /// them.
+    /// Turning on the agents of these Agents rows, by name.
     TurningOn { agents: Vec<String> },
 }
 
 impl Activity {
-    /// What the change says while it runs: the menu's Presets header and the command's progress
-    /// line.
     pub(crate) fn title(&self) -> String {
         match self {
             Self::Switching { preset } => format!("Switching to {preset}"),
@@ -34,7 +30,6 @@ impl Activity {
     }
 }
 
-/// `<verb> 1 skill` or `<verb> <n> skills`.
 fn skills(verb: &str, count: usize) -> String {
     match count {
         1 => format!("{verb} 1 skill"),
@@ -42,7 +37,6 @@ fn skills(verb: &str, count: usize) -> String {
     }
 }
 
-/// `<verb> <slug>` for one skill, otherwise `<verb> <n> skills`.
 fn named(verb: &str, slugs: &[String]) -> String {
     match slugs {
         [slug] => format!("{verb} {slug}"),

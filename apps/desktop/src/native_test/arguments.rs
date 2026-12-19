@@ -10,11 +10,7 @@ use skillbinder_engine::{CatalogSource, EngineConfig, GitSearch, UpdatePayload, 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum NativeMode {
     Interactive,
-    /// `--smoke-test`; `--allow-unported` skips the routes not on Rune yet (ADR 0046).
-    Smoke {
-        allow_unported: bool,
-    },
-    /// `--mcp`: Rune's inspector socket (ADR 0046).
+    Smoke { allow_unported: bool },
     Mcp,
 }
 

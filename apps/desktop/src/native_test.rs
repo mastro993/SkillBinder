@@ -14,11 +14,8 @@ use skillbinder_ui::smoke::Smoke;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// The folder the smoke run deletes through its dialog, and whose tab focus returns to.
 const SMOKE_FOLDER: &str = "Smoke";
 
-/// The log's bridge, which in a smoke run also echoes `INFO` and above to stderr, so the run's
-/// output shows what it logged.
 struct SmokeLogger(Bridge);
 
 impl log::Log for SmokeLogger {
@@ -40,7 +37,6 @@ impl log::Log for SmokeLogger {
     }
 }
 
-/// Installs the log's bridge, wrapped in a smoke run so the run shows what it logs.
 pub(crate) fn initialize_logging(bridge: Bridge, mode: NativeMode) -> anyhow::Result<()> {
     if !matches!(mode, NativeMode::Smoke { .. }) {
         return crate::install_logging(bridge);
@@ -51,7 +47,6 @@ pub(crate) fn initialize_logging(bridge: Bridge, mode: NativeMode) -> anyhow::Re
     Ok(())
 }
 
-/// The smoke run `mode` asks for, if any.
 pub(crate) fn smoke(mode: NativeMode) -> Option<Smoke> {
     match mode {
         NativeMode::Smoke { allow_unported } => Some(Smoke::new(allow_unported)),
@@ -59,8 +54,6 @@ pub(crate) fn smoke(mode: NativeMode) -> Option<Smoke> {
     }
 }
 
-/// Sets up a smoke run's world: onboarding finished with every detected agent chosen and nothing
-/// imported, and one folder for the dialog step.
 pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result<()> {
     if !matches!(mode, NativeMode::Smoke { .. }) {
         return Ok(());
@@ -91,8 +84,6 @@ pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result
     Ok(())
 }
 
-/// Hands Rune the only arguments it reads: with `--mcp` the inspector socket of the world in
-/// `data`, which opens in the background; otherwise none. A smoke run steps the window's frames.
 pub(crate) fn attach(
     app: App<State>,
     data: &Path,

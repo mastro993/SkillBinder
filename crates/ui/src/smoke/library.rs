@@ -1,7 +1,3 @@
-//! Library's smoke steps: Unicode typed into the search, which narrows the list; then the Smoke
-//! folder's Delete dialog, which takes focus, refuses Return, and on Escape closes and gives focus
-//! back to the folder's tab. The world has no skills and one folder named Smoke.
-
 use super::driver::{Driver, ensure};
 use crate::pages::library::{ask_delete, tab_key};
 use crate::state::State;
@@ -12,7 +8,6 @@ use skillbinder_proto::FolderId;
 const TYPED: &str = "Smoke café 日本語";
 /// Kit's key for the dialog's panel.
 const DIALOG: &str = "delete-folder-dialog";
-/// The folder the world was given for the dialog.
 const FOLDER: &str = "Smoke";
 
 pub(super) fn steps(driver: &Driver) -> Result<(), String> {
@@ -74,13 +69,11 @@ fn press(key: Key) -> KeyEvent {
     }
 }
 
-/// What Library's search holds.
 fn search(s: &State) -> Option<&str> {
     let window = s.window.as_ref()?;
     Some(window.pages.library.search.text.as_str())
 }
 
-/// The Smoke folder, and the library revision it is in.
 fn folder(s: &State) -> Option<(FolderId, String)> {
     let library = s.snapshot.library.as_ref()?;
     let folders = &library.library.folders;
@@ -88,7 +81,6 @@ fn folder(s: &State) -> Option<(FolderId, String)> {
     Some((folder.id.clone(), library.revision.clone()))
 }
 
-/// Whether a delete runs: the dialog's confirm takes the window's gate as it starts one.
 fn deleting(s: &State) -> bool {
     s.gate.busy
 }

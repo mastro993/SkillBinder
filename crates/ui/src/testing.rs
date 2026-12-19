@@ -15,20 +15,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
-/// The window's size in tests.
 const SIZE: (f32, f32) = (1180.0, 728.0);
-/// One frame on the virtual clock.
 const FRAME: f64 = 1.0 / 60.0;
-/// How long a test waits for work on the engine to show.
 const PATIENCE: Duration = Duration::from_secs(20);
 
 pub(crate) struct World {
     pub(crate) rt: Runtime<State>,
-    /// The engine, open while the world is.
     _engine: Engine,
     pub(crate) commands: Commands,
     runtime: tokio::runtime::Runtime,
-    /// What a world showing a fixture shows, open while the world is.
     _shown: Option<watch::Sender<Arc<AppSnapshot>>>,
     _folder: tempfile::TempDir,
 }
@@ -100,12 +95,10 @@ impl World {
         }
     }
 
-    /// Runs `work` on the world's runtime.
     pub(crate) fn block_on<T>(&self, work: impl Future<Output = T>) -> T {
         self.runtime.block_on(work)
     }
 
-    /// Presses `key` with no modifiers.
     pub(crate) fn press(&mut self, key: Key) {
         self.rt.key(KeyEvent {
             key,
@@ -123,7 +116,6 @@ impl World {
             .any(|element| keyed(element) && !element.exiting)
     }
 
-    /// The text the element keyed `key` shows.
     pub(crate) fn text_of(&self, key: &str) -> Option<String> {
         let elements = self.rt.elements();
         let keyed = |element: &&rune::ElementInfo| element.key.as_deref() == Some(key);
@@ -141,7 +133,6 @@ impl World {
             .any(|element| element.text.as_deref() == Some(text))
     }
 
-    /// Whether the element keyed `key` is disabled.
     pub(crate) fn disabled(&self, key: &str) -> bool {
         let elements = self.rt.elements();
         let keyed = |element: &&rune::ElementInfo| element.key.as_deref() == Some(key);
@@ -151,7 +142,6 @@ impl World {
             .any(|element| element.disabled)
     }
 
-    /// Whether focus is on the element keyed `key` or inside it.
     pub(crate) fn focus_within(&self, key: &str) -> bool {
         let elements = self.rt.elements();
         let Some(focused) = elements.iter().find(|element| element.focused) else {

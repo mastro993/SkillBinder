@@ -1,5 +1,3 @@
-//! The library skills a workspace holds, which its page lists.
-
 use super::name_order;
 use skillbinder_proto::{AppSnapshot, Skill, Workspace};
 
@@ -11,7 +9,6 @@ pub(crate) fn workspace_skills<'a>(
     sorted(snapshot, |skill| workspace.skills.contains_key(&skill.id))
 }
 
-/// The library skills `keep` keeps, by name.
 fn sorted(snapshot: &AppSnapshot, keep: impl Fn(&Skill) -> bool) -> Vec<&Skill> {
     let mut skills: Vec<&Skill> = snapshot
         .library

@@ -1,11 +1,6 @@
-//! What a search finds, derived from the snapshot alone: the catalog's skills, then your
-//! repositories' by name, a skill both curated and in one of your repositories shown once, as
-//! curated.
-
 use super::creator_of;
 use skillbinder_proto::{Catalog, CatalogSkill, Repository, owner_repo, same_source};
 
-/// Where search looks: the catalog and your repositories.
 #[derive(Clone, Copy)]
 pub(crate) struct Local<'a> {
     pub catalog: &'a Catalog,
@@ -13,8 +8,6 @@ pub(crate) struct Local<'a> {
 }
 
 impl<'a> Local<'a> {
-    /// Whether `skill` matches `search`, already lowercased, by its name, description, creator,
-    /// or repository's `owner/repo`, so a search for its host or scheme matches nothing.
     fn matches(self, skill: &CatalogSkill, search: &str) -> bool {
         let creator = creator_of(self.catalog, skill);
         let repository = owner_repo(&skill.source.url);
@@ -29,7 +22,6 @@ impl<'a> Local<'a> {
         .any(|text| text.to_lowercase().contains(search))
     }
 
-    /// The catalog's skills matching `search`, most installs this week first.
     fn curated(self, search: &'a str) -> impl Iterator<Item = &'a CatalogSkill> {
         self.catalog
             .skills
@@ -37,7 +29,6 @@ impl<'a> Local<'a> {
             .filter(move |skill| self.matches(skill, search))
     }
 
-    /// Repository `repository`'s skills matching `search`, by name.
     fn listed(self, repository: &'a Repository, search: &str) -> Vec<&'a CatalogSkill> {
         let mut skills: Vec<_> = repository
             .skills

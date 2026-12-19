@@ -31,8 +31,6 @@ fn skill(slug: &str, creator: &str, description: &str, installs: u64) -> Catalog
     }
 }
 
-/// Northwind publishes two PDF skills; Lumen one popular design skill and one whose description
-/// mentions PDF; Quill one quiet skill.
 fn catalog() -> Catalog {
     Catalog {
         creators: vec![
@@ -54,7 +52,6 @@ fn slugs(skills: &[&CatalogSkill]) -> Vec<String> {
     skills.iter().map(|skill| skill.slug.clone()).collect()
 }
 
-/// Your repository `id` at `url`, listing each of `slugs` under `skills/`.
 fn repository(id: &str, url: &str, slugs: &[&str]) -> Repository {
     let id = RepositoryId(id.to_owned());
     Repository {
@@ -92,14 +89,12 @@ fn search_matches_name_description_creator_and_repository() {
     assert_eq!(slugs(&local.results("quill & co")), ["essay-coach"]);
     assert_eq!(slugs(&local.results("lumen/skills")).len(), 2);
     assert!(local.results("nothing like this").is_empty());
-    // The repository matches by `owner/repo`, never by its host or scheme.
     assert!(local.results("example.invalid").is_empty());
     assert!(local.results("https").is_empty());
 }
 
 #[test]
 fn your_repositories_follow_the_catalog_by_name_and_a_curated_skill_shows_once() {
-    // Northwind's own repository also lists pdf-tools, which the catalog has.
     let northwind = repository(
         "northwind",
         "https://git.example.invalid/northwind/skills.git",
@@ -136,7 +131,6 @@ fn install_all_counts_the_slugs_the_library_lacks_and_its_toast_sums_up() {
         "https://git.example.invalid/acme/skills.git",
         &["pdf-tools", "docx", "blocked"],
     );
-    // The library holds pdf-tools from elsewhere, so Install all leaves it.
     let snapshot = Fixture::new().skill("pdf-tools", "", None).build();
     assert_eq!(installable(&snapshot, &repository), 2);
 
@@ -230,7 +224,6 @@ fn installs_read_as_a_short_gain_or_all_time_on_skills_sh_and_none_from_a_reposi
     let mut found = skill("pdf", "northwind", "", 0);
     found.origin = CatalogOrigin::SkillsSh { installs: 233_102 };
     assert_eq!(installs_label(&found).as_deref(), Some("233.1k installs"));
-    // Your repositories have no install counts.
     found.origin = CatalogOrigin::Repository {
         id: RepositoryId("acme".to_owned()),
     };

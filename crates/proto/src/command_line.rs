@@ -64,8 +64,6 @@ impl Endpoint {
         }
     }
 
-    /// `<data>/<file>`, or `<private>/<prefix>-<digest>.sock` when that is too long for a socket,
-    /// or on Windows the pipe `<prefix>-<digest>`.
     fn named(data: &Path, private: &Path, file: &str, prefix: &str) -> Self {
         let name = format!("{prefix}-{:016x}", digest(data));
         if cfg!(windows) {

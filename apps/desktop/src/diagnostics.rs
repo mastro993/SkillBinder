@@ -3,8 +3,8 @@
 
 use rune::{Diagnostic, DiagnosticSeverity};
 
-/// Sends every Rune diagnostic to the log from now on. The hook only formats one record for the
-/// bridge, whose writer runs on its own thread, so it neither blocks nor calls back into Rune.
+/// The hook only formats one record for the bridge, whose writer runs on its own thread, so it
+/// neither blocks nor calls back into Rune.
 pub(crate) fn forward() {
     rune::on_diagnostic(|diagnostic| {
         let record = Record::of(diagnostic);
@@ -12,13 +12,10 @@ pub(crate) fn forward() {
     });
 }
 
-/// One diagnostic as a `log` record.
 #[derive(Debug, PartialEq, Eq)]
 struct Record {
-    /// `rune::<subsystem>`.
     target: String,
     level: log::Level,
-    /// `<code>: <message>`, and the window's key when the diagnostic names one.
     text: String,
 }
 

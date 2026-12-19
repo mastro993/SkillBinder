@@ -174,8 +174,6 @@ fn numeric_constant(code: &str) -> bool {
     declares && number_then_paren(&format!("{value})")).is_some()
 }
 
-/// The color calls and float literals in `code`. A float other than `0.0` and `1.0` counts, as a
-/// value on no scale; a color call always counts.
 fn literals(code: &str) -> Vec<Kind> {
     let code = blank_strings(code);
     let mut kinds = Vec::new();
@@ -205,7 +203,6 @@ fn literals(code: &str) -> Vec<Kind> {
             continue;
         }
         let start = at;
-        // A number belongs to the word or field access it follows: `x1.0`, `pair.0`, `0x1F`.
         let inside_word = start > 0 && word_byte(start - 1);
         let field =
             start > 0 && bytes[start - 1] == b'.' && !(start > 1 && bytes[start - 2] == b'.');
@@ -241,7 +238,6 @@ fn literals(code: &str) -> Vec<Kind> {
     kinds
 }
 
-/// `code` with the inside of string literals replaced by spaces.
 fn blank_strings(code: &str) -> String {
     let mut in_string = false;
     let mut previous = ' ';

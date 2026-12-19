@@ -81,7 +81,6 @@ pub(super) fn view(s: &State, route: &Route, k: &Kit) -> El {
         .child(sidebar.grow(1.0).min_h(0.0))
 }
 
-/// A row that opens `target`, selected while it shows.
 fn nav_row(name: &str, key: String, target: Route, route: &Route, k: &Kit) -> El {
     SidebarRow::new(name)
         .selected(route == &target)

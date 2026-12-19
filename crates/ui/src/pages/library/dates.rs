@@ -1,8 +1,5 @@
-//! Times as the engine reports them: Unix seconds.
-
 use chrono::{DateTime, Utc};
 
-/// A Unix time in seconds, as the engine reports file changes.
 pub(crate) fn from_unix(seconds: u64) -> Option<DateTime<Utc>> {
     DateTime::from_timestamp(i64::try_from(seconds).ok()?, 0)
 }

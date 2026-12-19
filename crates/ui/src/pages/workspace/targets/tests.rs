@@ -1,7 +1,6 @@
 use super::*;
 use skillbinder_proto::{AgentDir, SameSlug, WorkspaceId};
 
-/// An agent reading `dir`, one of your agents when `yours`.
 fn agent(id: &str, name: &str, dir: &str, yours: bool) -> AgentOption {
     AgentOption {
         id: id.to_owned(),

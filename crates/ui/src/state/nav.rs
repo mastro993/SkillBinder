@@ -1,30 +1,20 @@
-//! Navigable routes, the window's place among them, and the in-memory back/forward history.
-
 use crate::pages::agents::skills::{split_universal, your_agents};
 use skillbinder_proto::{AgentOption, AppSnapshot, SkillId, WorkspaceId};
 
-/// A navigable page.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Route {
-    /// The catalog and search, the sidebar's first row; the app still opens on Library.
     Explore,
     #[default]
     Library,
-    /// A library skill's page, with its files: `skill/{id}`.
     Skill(SkillId),
-    /// A workspace's page: `workspace/{id}`.
     Workspace(WorkspaceId),
-    /// One of your agents' page, by registry id: `agent/{id}`.
+    /// One of your agents' page, by registry id.
     Agent(String),
-    /// The page of the universal agents together, which read `~/.agents/skills`:
-    /// `agents/universal`.
     Universal,
     Sync,
     Settings,
 }
 
-/// The page `snapshot` shows for `route`: a removed workspace's page opens Library; an agent's
-/// or Universal's page follows [`agent_fallback`].
 fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
     match route {
         Route::Workspace(id) if !snapshot.workspaces.iter().any(|w| w.id == id) => Route::Library,
@@ -32,9 +22,6 @@ fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
     }
 }
 
-/// Where an agent's or Universal's page goes once `agents` no longer lists it: a universal
-/// agent's page becomes Universal's, and the page of an agent that is no longer yours, or
-/// Universal's with no universal agent left, opens Library, as a removed workspace's does.
 fn agent_fallback(agents: &[AgentOption], home: &str, route: Route) -> Route {
     let (universal, others) = split_universal(your_agents(agents), home);
     match route {
@@ -45,7 +32,6 @@ fn agent_fallback(agents: &[AgentOption], home: &str, route: Route) -> Route {
     }
 }
 
-/// The window's page, and the pages behind and ahead of it.
 #[derive(Default)]
 pub(crate) struct Nav {
     route: Route,
@@ -89,7 +75,6 @@ impl Nav {
     }
 }
 
-/// Routes behind and ahead of the current one.
 #[derive(Default)]
 struct History {
     back: Vec<Route>,
@@ -97,7 +82,6 @@ struct History {
 }
 
 impl History {
-    /// Records leaving `from` for a new destination, which discards the forward routes.
     fn push(&mut self, from: Route) {
         self.back.push(from);
         self.forward.clear();
@@ -122,7 +106,6 @@ mod tests {
     use crate::snapshot_query::fixture::Fixture;
     use skillbinder_proto::{AgentOption, SameSlug, WorkspaceId};
 
-    /// An agent reading `global`, one of your agents when `yours`.
     fn agent(id: &str, global: &str, yours: bool) -> AgentOption {
         AgentOption {
             id: id.to_owned(),

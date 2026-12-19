@@ -7,31 +7,24 @@ use crate::state::State;
 use skillbinder_proto::{AppError, AppResult, AppSnapshot};
 use std::future::Future;
 
-/// The work that blocks a new change.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Gate {
-    /// The blocking change, until it returns.
     pub(crate) change: Option<Activity>,
     /// The window's short work: a dialog's operation.
     pub(crate) busy: bool,
-    /// The `skillbinder` command's own short changes that run now, which the window refuses
-    /// others during as it does during its own.
+    /// The `skillbinder` command's own short changes that run now.
     pub(crate) commands: usize,
 }
 
 impl Gate {
-    /// Whether a new change is refused, which an Update all in `snapshot` also does, however
-    /// it started.
     pub(crate) fn blocked(&self, snapshot: &AppSnapshot) -> bool {
         self.busy || self.commands > 0 || self.change.is_some() || snapshot.updating.is_some()
     }
 
-    /// Whether Update all is refused: as a change is, and while a Git operation runs.
     pub(crate) fn refuses_update_all(&self, snapshot: &AppSnapshot) -> bool {
         self.blocked(snapshot) || snapshot.syncing.is_some()
     }
 
-    /// Counts a command's short change as running, or as done.
     pub(crate) fn command_change(&mut self, running: bool) {
         self.commands = if running {
             self.commands + 1
@@ -40,8 +33,6 @@ impl Gate {
         };
     }
 
-    /// The window closed: its short work no longer blocks. A change still running stays until it
-    /// returns.
     pub(crate) fn window_closed(&mut self) {
         self.busy = false;
     }

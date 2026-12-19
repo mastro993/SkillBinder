@@ -15,7 +15,6 @@ use rune_kit::Kit;
 use skillbinder_design::kit::kit;
 use skillbinder_design::{HEADER_HEIGHT, page, tokens::text as style};
 
-/// The window's content; nothing while the app runs without a window.
 pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let Some(window) = &s.window else {
         return el();
@@ -50,7 +49,6 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     rune_kit::root(body, layer)
 }
 
-/// The page `route` shows.
 fn page(s: &State, window: &WindowState, route: &Route, k: &Kit, layer: &mut Vec<El>) -> El {
     match route {
         Route::Library => library::view(s, &window.pages.library, k, layer),
@@ -64,7 +62,6 @@ fn page(s: &State, window: &WindowState, route: &Route, k: &Kit, layer: &mut Vec
     }
 }
 
-/// A page not on Rune yet: it names the page.
 fn unported(name: &str, k: &Kit) -> El {
     text(format!("{name} is not on this build yet."))
         .key("unported")
@@ -72,7 +69,6 @@ fn unported(name: &str, k: &Kit) -> El {
         .color(k.c.text_muted)
 }
 
-/// The header over the page: its title, on a bar that moves the window.
 fn header(title: &str, k: &Kit) -> El {
     row()
         .key("header")
@@ -90,7 +86,6 @@ fn header(title: &str, k: &Kit) -> El {
         )
 }
 
-/// The name of the page `route` shows.
 pub(crate) fn title(s: &State, route: &Route) -> String {
     let snapshot = &s.snapshot;
     match route {

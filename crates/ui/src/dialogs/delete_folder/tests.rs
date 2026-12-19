@@ -6,7 +6,6 @@ use skillbinder_proto::command_line::{Change, Consent, Request};
 /// Kit's key for the dialog's panel.
 const DIALOG: &str = "delete-folder-dialog";
 
-/// A world whose library has the folder `name`, and that folder's tab key.
 fn with_folder(name: &str) -> (World, String) {
     let mut world = World::live();
     let client = world.rt.state.svc.client.clone();
@@ -27,7 +26,6 @@ fn with_folder(name: &str) -> (World, String) {
     (world, tab)
 }
 
-/// Opens the folder's menu on its tab, then Delete….
 fn ask(world: &mut World, tab: &str) {
     let Some((x, y)) = world.rt.find(tab) else {
         panic!("{tab} shows");
@@ -62,7 +60,6 @@ fn the_dialog_holds_while_its_delete_runs_and_closes_when_it_lands() {
     let (mut world, tab) = with_folder("Docs");
     ask(&mut world, &tab);
     world.rt.click("folder-delete-confirm");
-    // The delete waits on the world's runtime, which only `until` drives.
     world.frame();
     assert!(deleting(&world));
     assert!(world.disabled("folder-delete-cancel"));
@@ -73,7 +70,6 @@ fn the_dialog_holds_while_its_delete_runs_and_closes_when_it_lands() {
     assert!(world.shows(DIALOG), "nothing dismisses it while it runs");
     world.until("the delete lands", |rt| !rt.state.gate.busy);
     assert!(!world.shows(DIALOG));
-    // The folder's tab went with it, so focus goes to All skills.
     world.until("the tab is gone", move |rt| rt.find(&tab).is_none());
     assert_eq!(world.rt.presented_focus_key(), Some("folder-all"));
 }
@@ -88,7 +84,6 @@ fn a_command_s_change_refuses_the_window_s_and_shows_once_it_lands() {
     };
     let consent = Consent::default();
     let _session = connection.run(Request::Change { change, consent });
-    // The command's change waits for the world's runtime once it holds the gate.
     world.until("the command holds the gate", |rt| {
         rt.state.gate.commands > 0
     });

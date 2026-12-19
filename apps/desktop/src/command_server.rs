@@ -41,7 +41,6 @@ pub(crate) fn serve(
     Ok(())
 }
 
-/// The endpoint for `data`. The command picks the same.
 fn endpoint(data: &Path) -> Endpoint {
     Endpoint::of(data, &private_folder())
 }

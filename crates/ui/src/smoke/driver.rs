@@ -1,6 +1,3 @@
-//! How the smoke drives the window from its thread: each act runs on the UI thread, in order, and
-//! each expectation reads the last presented frame until it holds or the step times out.
-
 use crate::state::State;
 use rune::{AppHandle, DiagnosticGuard, DiagnosticSeverity, ElementInfo, Tx};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
@@ -8,15 +5,12 @@ use std::time::{Duration, Instant};
 
 /// How long one step waits for what it expects: a cold GPU start on CI is slow.
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long a step waits before it reads the next frame.
-const RETRY: Duration = Duration::from_millis(50);
+const RETRY_DELAY: Duration = Duration::from_millis(50);
 
-/// `Ok` when `holds`, otherwise `why`.
 pub(super) fn ensure(holds: bool, why: &str) -> Result<(), String> {
     if holds { Ok(()) } else { Err(why.to_owned()) }
 }
 
-/// The app the smoke drives, and the Rune diagnostics that fail it.
 pub(super) struct Driver {
     app: AppHandle<State>,
     failures: Failures,
@@ -35,7 +29,6 @@ impl Driver {
         self.app.update(act);
     }
 
-    /// What `read` finds in the state.
     pub(super) fn read<T: Send + 'static>(
         &self,
         read: impl FnOnce(&State) -> T + Send + 'static,
@@ -76,18 +69,16 @@ impl Driver {
             match found {
                 Ok(()) => return Ok(()),
                 Err(why) if Instant::now() >= deadline => return Err(format!("{what}: {why}")),
-                Err(_) => std::thread::sleep(RETRY),
+                Err(_) => std::thread::sleep(RETRY_DELAY),
             }
         }
     }
 
-    /// Quits the app, once Rune has reported nothing that fails the run.
     pub(super) fn quit(&self) {
         self.app.quit();
     }
 }
 
-/// The elements of the last presented frame.
 pub(super) struct Frame<'a>(&'a [ElementInfo]);
 
 impl Frame<'_> {
@@ -96,12 +87,10 @@ impl Frame<'_> {
         self.keyed(key).next().is_some()
     }
 
-    /// The text the element keyed `key` shows.
     pub(super) fn text_of(&self, key: &str) -> Option<&str> {
         self.keyed(key).find_map(|element| element.text.as_deref())
     }
 
-    /// Whether an element inside the one keyed `key` shows `text`.
     pub(super) fn shows_text_in(&self, key: &str, text: &str) -> bool {
         let shown =
             |element: &&ElementInfo| element.text.as_deref().is_some_and(|t| t.contains(text));
@@ -111,7 +100,6 @@ impl Frame<'_> {
             .any(|element| self.inside(element, key))
     }
 
-    /// Whether focus is on the element keyed `key` or inside it.
     pub(super) fn focus_within(&self, key: &str) -> bool {
         let focused = self.0.iter().find(|element| element.focused);
         focused.is_some_and(|element| self.inside(element, key))
@@ -125,7 +113,6 @@ impl Frame<'_> {
             .filter(|element| !element.exiting)
     }
 
-    /// Whether `element` is the one keyed `key` or inside it: their paths come from one tree.
     fn inside(&self, element: &ElementInfo, key: &str) -> bool {
         let path = element.path.as_str();
         self.keyed(key).any(|outer| {

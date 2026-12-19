@@ -17,17 +17,14 @@ use rune_kit::{ButtonVariant, Kit, ListRow, MenuItem, TextInput, context_menu};
 use skillbinder_design::{library, page, tokens::text as style};
 use skillbinder_proto::{FolderId, LibrarySnapshot};
 
-/// What Library keeps while the window shows.
 #[derive(Default)]
 pub(crate) struct LibraryPage {
     pub(crate) search: TextEdit,
     /// The folder tab, or none for All skills.
     pub(crate) tab: Option<FolderId>,
-    /// The folder tab whose menu is open, and where it opened.
     menu: Option<(FolderId, PointerPress)>,
 }
 
-/// Library's page, when the window shows.
 fn page(s: &mut State) -> Option<&mut LibraryPage> {
     s.window.as_mut().map(|window| &mut window.pages.library)
 }
@@ -40,7 +37,7 @@ pub(crate) fn ask_delete(s: &mut State, id: FolderId, revision: String) {
     }
 }
 
-/// The key of a folder tab, or of All skills: the dialog returns focus to it.
+/// The key of a folder tab, or of All skills.
 pub(crate) fn tab_key(tab: Option<&FolderId>) -> String {
     tab.map_or_else(|| "folder-all".to_owned(), |id| format!("folder-{id}"))
 }
@@ -51,7 +48,6 @@ pub(crate) fn view(s: &State, shown: &LibraryPage, k: &Kit, layer: &mut Vec<El>)
             .font(style::BODY_MD)
             .color(k.c.text_muted);
     };
-    // A tab whose folder is gone shows All skills.
     let tab = shown.tab.as_ref().filter(|id| {
         library
             .library
@@ -106,8 +102,6 @@ pub(crate) fn view(s: &State, shown: &LibraryPage, k: &Kit, layer: &mut Vec<El>)
         .child(list)
 }
 
-/// All skills, then each folder: pressing one shows its skills, and a folder's secondary press
-/// opens its menu.
 fn tabs(
     library: &LibrarySnapshot,
     tab: Option<&FolderId>,

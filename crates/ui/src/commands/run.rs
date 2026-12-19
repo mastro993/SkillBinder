@@ -261,7 +261,6 @@ pub(super) async fn free(client: &Client, ui: &Ui) -> Result<(), CommandError> {
 /// Runs `work`, a short change of the command's own, refusing other changes meanwhile as the
 /// window does during its saves.
 pub(super) async fn held<T>(ui: &Ui, work: impl Future<Output = T>) -> T {
-    // An app that quits refuses nothing any more, so its count no longer matters.
     let _ = ui.update(|s| s.gate.command_change(true)).await;
     let result = work.await;
     ui.send(|s| s.gate.command_change(false));
@@ -283,7 +282,6 @@ pub(super) async fn blocking(
     .await?;
     match reported.await {
         Ok(result) => result.map_err(CommandError::from),
-        // The gate refused to start it, dropping it.
         Err(_) => Err(CommandError::new(ErrorCode::Busy, "SkillBinder is busy.")
             .hint("Try again when it finishes.")),
     }
@@ -396,7 +394,6 @@ fn forward_progress(plan: &Plan, peer: &Peer, client: &Client) -> Forwarding {
     }))
 }
 
-/// The task forwarding a change's progress, stopped once dropped.
 struct Forwarding(JoinHandle<()>);
 
 impl Drop for Forwarding {

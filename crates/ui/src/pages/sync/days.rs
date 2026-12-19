@@ -9,7 +9,6 @@ use std::fmt::Display;
 /// How many changes a page holds (A3).
 pub(crate) const PAGE: usize = 50;
 
-/// "Today", "Yesterday", "Wed, Nov 12", or, in another year, "Tue, Nov 12, 2024".
 fn heading(date: chrono::NaiveDate, today: chrono::NaiveDate) -> String {
     if date == today {
         "Today".to_owned()
@@ -22,7 +21,6 @@ fn heading(date: chrono::NaiveDate, today: chrono::NaiveDate) -> String {
     }
 }
 
-/// The day `change` was made, as its heading reads it.
 pub(crate) fn day<Tz: TimeZone>(change: &SyncChange, now: &DateTime<Tz>) -> String
 where
     Tz::Offset: Display,

@@ -8,7 +8,6 @@ pub(crate) mod library;
 pub(crate) mod sync;
 pub(crate) mod workspace;
 
-/// Each page's own state in the window.
 #[derive(Default)]
 pub(crate) struct Pages {
     pub(crate) library: library::LibraryPage,

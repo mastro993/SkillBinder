@@ -1,7 +1,3 @@
-//! The skill directories a workspace offers: those it uses, then your agents' it does not use
-//! yet, as Library's places and the Add skill picker list them. Each directory is one row, naming
-//! the agents that read it, since every one of them loads what it holds.
-
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -15,8 +11,7 @@ use skillbinder_proto::{AgentOption, DirRole, Workspace};
 /// The workspace skill directory the universal agents, and many others, read.
 const UNIVERSAL_DIR: &str = ".agents/skills";
 
-/// What joins agents' names into a workspace directory's row name.
-const NAMES: &str = ", ";
+const NAME_SEPARATOR: &str = ", ";
 
 /// One workspace skill directory as the agents menu, Library's popover, and the picker show it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +61,10 @@ pub(crate) fn dir_rows<'a>(
             let (reader, name) = if dir == UNIVERSAL_DIR && universal {
                 (Reader::Universal(names.clone()), UNIVERSAL.to_owned())
             } else {
-                (Reader::Agent(shown.first()?.id.clone()), names.join(NAMES))
+                (
+                    Reader::Agent(shown.first()?.id.clone()),
+                    names.join(NAME_SEPARATOR),
+                )
             };
             // Copies name a directory the workspace uses by its resolved path.
             let path = workspace

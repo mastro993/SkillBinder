@@ -87,7 +87,6 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
             "winsafe",
             "yaml-rust2",
         ],
-        // rune-kit reads back the patches update reviews build, as the window does.
         &["minisign", "rune-kit"],
     ),
     (
@@ -390,7 +389,6 @@ mod tests {
                 .any(|dep| dep.starts_with("skillbinder") || dep.starts_with("rune"))
         );
         assert!(!normal("skillbinder-ui").contains(&"skillbinder-engine"));
-        // The design system builds on Rune and its kit alone, so a component cannot import the app.
         assert_eq!(normal("skillbinder-design"), ["rune", "rune-kit"]);
         assert!(!OWNS_IO.contains(&"skillbinder-ui"));
     }

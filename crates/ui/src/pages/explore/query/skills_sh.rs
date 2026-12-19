@@ -1,6 +1,3 @@
-//! What Explore shows of a skills.sh result whose folder is not resolved yet: "In library", and
-//! whether its install is refused.
-
 use super::held_from;
 use skillbinder_proto::{AppSnapshot, SkillsShResult, normalized_url};
 

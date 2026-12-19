@@ -13,7 +13,6 @@ use rune::App;
 use skillbinder_proto::AppSnapshot;
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// A page's smoke steps.
 type Steps = fn(&Driver) -> Result<(), String>;
 
 /// A smoke run, before the app starts it.
@@ -37,7 +36,6 @@ impl Outcome {
         ended.unwrap_or_else(|| Err("the app quit before the run finished".to_owned()))
     }
 
-    /// Records how the run ended, once.
     fn end(&self, result: Result<String, String>) {
         let mut ended = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         ended.get_or_insert(result);
@@ -82,7 +80,6 @@ impl Smoke {
     }
 }
 
-/// Visits every route [`routes`] lists, running the steps [`steps`] gives each.
 fn walk(driver: &Driver, allow_unported: bool) -> Result<String, String> {
     driver.expect("the window opens on Library", |_, frame| {
         ensure(frame.shows("library"), "Library is not on screen")
@@ -120,8 +117,7 @@ fn walk(driver: &Driver, allow_unported: bool) -> Result<String, String> {
     Ok(summary)
 }
 
-/// The steps that check the page `route` shows, or none for a page not on Rune yet. Naming every
-/// route here makes a new one fail to compile until it has its steps, and a place in [`routes`].
+/// The steps that check the page `route` shows, or none for a page not on Rune yet.
 fn steps(route: &Route) -> Option<Steps> {
     match route {
         Route::Library => Some(library::steps),
@@ -135,7 +131,6 @@ fn steps(route: &Route) -> Option<Steps> {
     }
 }
 
-/// One route of each kind `snapshot` has a subject for, Library first.
 fn routes(snapshot: &AppSnapshot) -> Vec<Route> {
     let (universal, others) = split_universal(your_agents(&snapshot.agents), &snapshot.home);
     let skills = snapshot.library.iter().flat_map(|l| &l.library.skills);
@@ -154,7 +149,6 @@ fn routes(snapshot: &AppSnapshot) -> Vec<Route> {
     .collect()
 }
 
-/// `routes`, each with the title its page shows.
 fn named(s: &State, routes: Vec<Route>) -> Vec<(Route, String)> {
     let named = |route: Route| {
         let title = crate::shell::title(s, &route);

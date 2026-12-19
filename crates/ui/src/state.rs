@@ -48,20 +48,15 @@ pub enum Launch {
 /// Everything the app shows and runs.
 pub struct State {
     pub(crate) svc: Services,
-    /// The client's newest snapshot, replaced only in [`poll`].
     pub(crate) snapshot: Arc<AppSnapshot>,
     pub(crate) gate: Gate,
-    /// Issues each operation a window starts its own attempt, so a landing from an earlier window
-    /// or dialog never matches a later one.
     pub(crate) attempts: Seq,
     /// Commands connected now, and requests still running (ADR 0022).
     pub(crate) connected: usize,
-    /// Why the window could not open, once it failed to.
     open_failed: Option<String>,
     pub(crate) window: Option<WindowState>,
 }
 
-/// One showing of the window: it starts on Library with no dialog open.
 #[derive(Default)]
 pub(crate) struct WindowState {
     pub(crate) nav: Nav,
@@ -75,7 +70,6 @@ pub fn app(client: Client, launch: Launch, on_quit: OnQuit) -> App<State> {
     app_on(client, snapshots, launch, on_quit)
 }
 
-/// [`app`], showing the snapshots `snapshots` receives: the client's, or a test's fixture.
 pub(crate) fn app_on(
     client: Client,
     snapshots: watch::Receiver<Arc<AppSnapshot>>,
@@ -91,8 +85,6 @@ pub(crate) fn app_on(
     };
     let (x, y) = TRAFFIC_LIGHTS_ORIGIN;
     let mut app = App::new(spec)
-        // Closing the window leaves the app running for the commands it serves; `on_close` quits
-        // once nothing needs it.
         .keep_running()
         .titlebar(Titlebar::new(space::HEADER).traffic_lights(x, y))
         .on_close(on_close)
@@ -123,7 +115,6 @@ pub(crate) fn app_on(
     app.with_state(state)
 }
 
-/// The Go menu: Back and Forward through the visited pages.
 fn menu() -> [MenuItem<State>; 2] {
     let item = |title: &str, shortcut: &str, action: fn(&mut State, &mut Tx)| {
         let item = MenuItem::new(title, action).menu("Go");
@@ -138,7 +129,6 @@ fn menu() -> [MenuItem<State>; 2] {
     ]
 }
 
-/// Wakes the app whenever the client publishes a snapshot, window or not.
 fn setup(s: &mut State, waker: Waker) {
     let mut snapshots = s.svc.snapshots.clone();
     s.svc.client.runtime().spawn(async move {
@@ -148,8 +138,6 @@ fn setup(s: &mut State, waker: Waker) {
     });
 }
 
-/// Takes the newest snapshot, if it is new, and what follows from it: a page whose subject is
-/// gone falls back.
 fn poll(s: &mut State, _: f64, _: &mut Tx) -> bool {
     let latest = s.svc.snapshots.borrow().clone();
     if Arc::ptr_eq(&latest, &s.snapshot) {

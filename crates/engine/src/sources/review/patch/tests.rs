@@ -1,5 +1,5 @@
-//! Every shape the review's patch takes reads back through rune-kit's diff parser, which the
-//! window reads it with, with the same files, statuses, and figures.
+//! Every shape the review's patch takes reads back through rune-kit's diff parser, with the same
+//! files, statuses, and figures.
 
 use super::{Files, PATCH_CAP, build};
 use rune_kit::diff::{FileDiff, FileStatus, parse};
