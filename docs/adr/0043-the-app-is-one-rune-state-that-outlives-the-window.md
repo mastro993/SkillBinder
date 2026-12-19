@@ -4,18 +4,23 @@ Partly supersedes ADR 0021: what the window refuses is a field of the app's one 
 
 The desktop app moves from GPUI, GPUI Kit, and the `gpui-mcp` fork to Rune (`github.com/anomalyco/rune`). Rune paths below are in that repository at revision `9e87603527d5`. On GPUI the app's state is spread over a window-owned `NativeView` entity (`crates/ui/src/native_view.rs`), nine `Entity<InputState>`, and a `Gate` global that exists because the menu bar menu must read running work while no window is open (ADR 0021). Rune has no entities and no globals: an app is one state type `S`, a `fn view(&S, &mut Cx<S>) -> El`, and handlers `|s: &mut S, tx: &mut Tx|`. The client keeps publishing `watch::Sender<Arc<AppSnapshot>>` on the tokio runtime that `apps/desktop` owns, and that does not change.
 
-**One state.** `crates/ui` owns `State`, built once by `apps/desktop` and alive from launch to quit, whether or not a window shows:
+**One state, with the window's part inside it.** `crates/ui` owns `State`, built once by `apps/desktop` and alive from launch to quit, whether or not a window shows. What belongs to one showing of the window lives in `window`, created when the window opens and dropped when it closes, so a window opened again starts on Library with no dialog, strip, or toast (menu bar spec A6), as it does today because `NativeView` dies with its window:
 
 ```rust
 pub struct State {
     svc: Services,              // AppHandle<State>, tokio Handle, Client, watch::Receiver
     snapshot: Arc<AppSnapshot>, // replaced only in `poll`
-    nav: Nav,                   // Route and history
+    gate: Gate,                 // change, busy, commands: today's fields
+    tray: TrayState,            // the last drawn TrayMenu and the handle (ADR 0047)
+    window: Option<WindowState>,
+}
+
+pub struct WindowState {
+    nav: Nav,                   // Route and history, starting on Library
     pages: Pages,               // per page: filter, selection, text
     dialog: DialogState,        // at most one open flow
+    strip: Option<Strip>,       // the progress strip this window shows
     toasts: Toasts,
-    gate: Gate,                 // change, busy, commands: today's fields
-    tray: TrayState,            // the last drawn TrayMenu and the handle
 }
 ```
 
@@ -41,11 +46,11 @@ Rune's hooks are `fn` pointers (`AppSpec` at `crates/rune-host/src/app/spec.rs:9
 - `dialogs.rs`, `dialogs/`: `DialogState` and one file per flow.
 - `commands/`, `tray/`, `snapshot_query/`: kept; they hold no GPUI today or lose only their edges.
 
-A page touches `State` through its own struct in `Pages`, the snapshot, and the gate, so pages port one at a time (ADR 0044).
+A page touches `State` through its own struct in `Pages`, the snapshot, and the gate, so pages port one at a time (ADR 0044). A landing for a window that has since closed finds `window` empty and changes only what outlives it, which is how a blocking change whose window closed ends with no Done pill (menu bar spec).
 
 **Observed** in a prototype on macOS arm64 (Rust 1.100.0, Rune by path): both ways in delivered snapshots with the window open, closed, and never opened; state survived closing and reopening the window. Steady latency from publish to state was under 1 ms to about 4 ms (worst 4.43 ms over 340 snapshots). With no window, `poll` ran after each `update` drain. A dialog built with `close_disabled(true)` (`crates/rune-kit-core/src/overlays/dialog/builder.rs:450`) refused Escape while a tokio operation ran and closed when it landed. `App::run` did not return on macOS after quit. A synchronous `block_on(drain)` in `on_quit` completed for `AppHandle::quit`, `request_quit`, the tray's Quit, the inspector's quit, and an AppKit terminate. `on_quit_cleanup` (`crates/rune-host/src/app/quit_request.rs:202`) was skipped when quit arrived before the first frame, twice out of two tries, and Rune documents it as skipped at session end.
 
-SkillBinder needs no hidden-window launch. `--background` (ADR 0022) is `App::windowless` (`run.rs:229`) with `keep_running` (`run.rs:251`): no window is created, and hooks, the tray, updates, and quit all ran that way. The inspector's own background mode is ADR 0046.
+SkillBinder needs no hidden-window launch. `--background` (ADR 0022) is `App::windowless` (`run.rs:229`) with `keep_running` (`run.rs:251`): no window is created, and hooks, the tray, updates, and quit all ran that way. On macOS it also runs as an accessory, `App::accessory` (`crates/rune-host/src/app/options/window_policy.rs:177`), so no Dock icon shows, as `ActivationPolicy::Accessory` does today (`apps/desktop/src/main.rs:270-271`); showing the window later sets the Dock icon (ADR 0047). The unit that ports the command socket checks that a command starting the app shows no window and no Dock icon. The inspector's own background mode is ADR 0046.
 
 ## Considered Options
 
@@ -59,8 +64,8 @@ SkillBinder needs no hidden-window launch. `--background` (ADR 0022) is `App::wi
 
 ## Consequences
 
-- `crates/ui` depends on `rune` and `rune-kit` in place of GPUI and GPUI Kit, and `xtask/src/graph.rs` records it.
-- Everything in `State` lives without a window, and nothing in it is created by opening one.
+- `crates/ui` depends on `rune` and `rune-kit` in place of GPUI and GPUI Kit, and on `tokio` for the runtime handle and the snapshot receiver; `xtask/src/graph.rs` records both, and `clippy.toml` still denies tokio's I/O APIs there.
+- Only `State::window` is created by opening the window and dropped by closing it; everything else lives without a window.
 - A debug build prints Rune's "an `update` closure blocked … on the main thread" warning during the quit drain. It is expected there and nowhere else.
 - A text field's value is a `TextEdit` in `Pages` (`TextInput::new(&s.name)`, `crates/rune-kit-core/src/controls/text_input/input.rs:12,47`), not an entity, so the nine `Entity<InputState>` go and a page test reads the text from state.
 - Not run: Windows, Linux, quit at OS session end, and `SIGTERM`.

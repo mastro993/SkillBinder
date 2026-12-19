@@ -46,7 +46,7 @@ The window key is appended to the text when the diagnostic names one. The engine
 
 ## Consequences
 
-- `crates/engine/src/logging/filter.rs` and `bridge.rs` change only their comments: `ui` is Rune's diagnostics and any other crate's `log` records.
+- `crates/engine/src/logging/filter.rs` and `bridge.rs` keep their code. Their comments change, saying `ui` is Rune's diagnostics and any other crate's `log` records, and their tests' `gpui` targets become `rune::` ones (`bridge.rs:104,107,121,142`) in unit 1.
 - `docs/specs/diagnostic-logs.md` rule 21 changes its example target from `gpui::text_system` to a `rune::` one, in the first unit (ADR 0044).
 - The smoke test (ADR 0046) observes the same diagnostics with a scoped tap (`tap_diagnostics`, `diagnostic.rs:598`) and fails on error or fatal, so a run that printed `NATIVE_SMOKE_OK` rendered without one.
 - A `ui` line from Rune always means a failure or a degraded path; detail GPUI logged at `DEBUG` has no counterpart in the file.
