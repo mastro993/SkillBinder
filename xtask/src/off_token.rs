@@ -238,20 +238,56 @@ fn literals(code: &str) -> Vec<Kind> {
     kinds
 }
 
+/// `code` with the inside of its string literals blanked. Inside a string a backslash escapes
+/// exactly the next char; outside one a char literal such as `'"'` is skipped whole, while a
+/// lifetime such as `'a` stays code. Raw strings are not handled.
 fn blank_strings(code: &str) -> String {
+    let chars: Vec<char> = code.chars().collect();
+    let mut blanked = String::with_capacity(code.len());
     let mut in_string = false;
-    let mut previous = ' ';
-    code.chars()
-        .map(|char| {
-            let quote = char == '"' && previous != '\\';
-            let blank = in_string && !quote;
-            if quote {
-                in_string = !in_string;
+    let mut at = 0;
+    while at < chars.len() {
+        let char = chars[at];
+        if in_string {
+            match char {
+                '\\' => {
+                    blanked.push(' ');
+                    if at + 1 < chars.len() {
+                        blanked.push(' ');
+                    }
+                    at += 2;
+                    continue;
+                }
+                '"' => {
+                    in_string = false;
+                    blanked.push(char);
+                }
+                _ => blanked.push(' '),
             }
-            previous = char;
-            if blank { ' ' } else { char }
-        })
-        .collect()
+        } else if char == '"' {
+            in_string = true;
+            blanked.push(char);
+        } else if let Some(end) = (char == '\'')
+            .then(|| char_literal_end(&chars, at))
+            .flatten()
+        {
+            blanked.extend(&chars[at..=end]);
+            at = end;
+        } else {
+            blanked.push(char);
+        }
+        at += 1;
+    }
+    blanked
+}
+
+/// Where the char literal opening at `chars[at]` (a `'`) ends, or `None` for a lifetime.
+fn char_literal_end(chars: &[char], at: usize) -> Option<usize> {
+    match chars.get(at + 1)? {
+        '\\' => (at + 3..chars.len()).find(|&end| chars[end] == '\''),
+        '\'' => None,
+        _ => (chars.get(at + 2) == Some(&'\'')).then_some(at + 2),
+    }
 }
 
 /// The numeric literal, such as `-3.`, `0.5`, or `12f32`, that `rest` starts with, when a `)`
@@ -310,6 +346,16 @@ mod tests {
             literals("x(12f32) y(0x1F) z(2.5)"),
             [Kind::Float, Kind::Float]
         );
+    }
+
+    #[test]
+    fn an_escaped_backslash_closes_its_string_and_a_quote_char_opens_none() {
+        let floats = |code: &str| literals(code).len();
+        assert_eq!(floats("x(\"\\\\\", 2.5)"), 1);
+        assert_eq!(floats("x('\"', 2.5)"), 1);
+        assert_eq!(floats("x('\\'', 2.5)"), 1);
+        assert_eq!(floats("x(\"a\\\"b 3.5\", 2.5)"), 1);
+        assert_eq!(floats("fn f<'a>(x: &'a str) { y(2.5) }"), 1);
     }
 
     #[test]
