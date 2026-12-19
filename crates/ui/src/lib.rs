@@ -1,5 +1,6 @@
 //! The desktop app's interface on Rune: one state that outlives the window (ADR 0043), the shell
-//! with its pages and dialogs, and the `skillbinder` command's app side (ADR 0022).
+//! with its pages and dialogs, the menu bar menu (ADR 0047), and the `skillbinder` command's app
+//! side (ADR 0022).
 
 mod activity;
 mod commands;
@@ -16,6 +17,7 @@ mod state;
 mod test_controls;
 #[cfg(test)]
 mod testing;
+mod tray;
 
 pub use commands::{Commands, Connection, Session};
 pub use state::{Launch, OnQuit, Services, State, app};

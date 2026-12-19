@@ -1,11 +1,13 @@
 //! The world headless runtime tests run in (ADR 0046): the real app over an engine in a temporary
-//! folder, onboarded with no agents and an empty library, with no window or GPU. Updates the app
+//! folder, onboarded with no agents and an empty library, with no window, GPU, or tray host: a
+//! fake stands in for the menu bar icon. Updates the app
 //! sends itself land at the next frame, as they do on the UI thread. The app's tasks run on a
 //! single-threaded runtime that only [`World::until`] drives, so a test sees an operation pending
 //! for as long as it likes.
 
 use crate::commands::Commands;
 use crate::state::{Launch, State, app_on};
+use crate::tray::fake::FakeTray;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use skillbinder_client::Client;
 use skillbinder_engine::{Engine, EngineConfig, Logger};
@@ -24,6 +26,7 @@ pub(crate) struct World {
     pub(crate) rt: Runtime<State>,
     _engine: Engine,
     pub(crate) commands: Commands,
+    pub(crate) tray: FakeTray,
     /// How many times the app's quit hook ran.
     quits: Arc<AtomicUsize>,
     runtime: tokio::runtime::Runtime,
@@ -79,7 +82,8 @@ impl World {
         let on_quit = Box::new(move |_: &State| {
             quit.fetch_add(1, Ordering::SeqCst);
         });
-        let app = app_on(client, snapshots, launch, on_quit);
+        let tray = FakeTray::default();
+        let app = app_on(client, snapshots, launch, on_quit, tray.show_icon());
         let commands = Commands::new(app.handle());
         let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));
         rt.frame(FRAME);
@@ -87,6 +91,7 @@ impl World {
             rt,
             _engine: engine,
             commands,
+            tray,
             quits,
             runtime,
             _shown: shown,
