@@ -37,20 +37,25 @@ pub(crate) struct World {
 impl World {
     /// The app showing what its engine publishes.
     pub(crate) fn live() -> Self {
-        Self::new(None, Launch::Window)
+        Self::new(None, Launch::Window, FakeTray::default())
     }
 
     /// The app started for the `skillbinder` command, with no window.
     pub(crate) fn background() -> Self {
-        Self::new(None, Launch::Background)
+        Self::background_with(FakeTray::default())
+    }
+
+    /// The app started with no window, its icon shown by `tray`.
+    pub(crate) fn background_with(tray: FakeTray) -> Self {
+        Self::new(None, Launch::Background, tray)
     }
 
     /// The app showing only `snapshot`, whatever its engine publishes.
     pub(crate) fn showing(snapshot: AppSnapshot) -> Self {
-        Self::new(Some(snapshot), Launch::Window)
+        Self::new(Some(snapshot), Launch::Window, FakeTray::default())
     }
 
-    fn new(fixture: Option<AppSnapshot>, launch: Launch) -> Self {
+    fn new(fixture: Option<AppSnapshot>, launch: Launch, tray: FakeTray) -> Self {
         let failed = |error: &dyn std::fmt::Display| -> ! { panic!("the world: {error}") };
         let folder = tempfile::tempdir().unwrap_or_else(|error| failed(&error));
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -82,7 +87,6 @@ impl World {
         let on_quit = Box::new(move |_: &State| {
             quit.fetch_add(1, Ordering::SeqCst);
         });
-        let tray = FakeTray::default();
         let app = app_on(client, snapshots, launch, on_quit, tray.show_icon());
         let commands = Commands::new(app.handle());
         let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));

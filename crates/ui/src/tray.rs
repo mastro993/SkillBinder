@@ -41,6 +41,8 @@ enum Shown {
     On {
         icon: Box<dyn Icon>,
         drawn: Drawn,
+        /// Whether a tray host shows it, as Rune last said.
+        hosted: bool,
     },
     /// Rune could not show it; turning the switch off and on tries again.
     Unavailable,
@@ -50,6 +52,10 @@ enum Shown {
 struct Drawn {
     menu: TrayMenu,
     dark: bool,
+    /// Send the menu at the next draw even unchanged: a Qt host such as KDE's ticks a check
+    /// item when it is clicked, and a click the app refuses, such as on the active preset,
+    /// leaves the model as it was.
+    resend: bool,
 }
 
 impl TrayState {
@@ -89,8 +95,13 @@ fn show(s: &State) -> Shown {
     });
     match shown {
         Ok(icon) => Shown::On {
+            hosted: icon.host_shown() == Some(true),
             icon,
-            drawn: Drawn { menu, dark },
+            drawn: Drawn {
+                menu,
+                dark,
+                resend: false,
+            },
         },
         Err(_) => Shown::Unavailable,
     }
@@ -99,19 +110,23 @@ fn show(s: &State) -> Shown {
 /// Sets the menu when it differs from the drawn one, and the glyph when its dot or the desktop's
 /// appearance changed. A menu open on macOS shows the change at its next open (rune#10215).
 fn draw(s: &mut State) {
-    let Shown::On { icon, drawn } = &mut s.tray.shown else {
+    let Shown::On { icon, drawn, .. } = &mut s.tray.shown else {
         return;
     };
     let menu = TrayMenu::new(&s.snapshot, &s.gate);
     let dark = s.tray.dark;
-    if menu.items != drawn.menu.items {
+    if drawn.resend || menu.items != drawn.menu.items {
         icon.set_menu(menu.drawn());
     }
     if (menu.dot, dark) != (drawn.menu.dot, drawn.dark) {
         // The artwork's tests check it decodes; a platform that refuses it keeps the glyph shown.
         let _ = icon::icon(dark, menu.dot).and_then(|glyph| icon.set_icon(glyph));
     }
-    *drawn = Drawn { menu, dark };
+    *drawn = Drawn {
+        menu,
+        dark,
+        resend: false,
+    };
 }
 
 fn receive(s: &mut State, event: TrayEvent, tx: &mut Tx) {
@@ -120,13 +135,29 @@ fn receive(s: &mut State, event: TrayEvent, tx: &mut Tx) {
             if let Some(action) = TrayAction::from_id(&id) {
                 dispatch::dispatch(s, action, tx);
             }
+            if let Shown::On { drawn, .. } = &mut s.tray.shown {
+                drawn.resend = true;
+            }
+            draw(s);
         }
         // Windows' left click (D8).
         TrayEvent::Activate { .. } => s.open_window(),
-        // A Linux tray host went away: the app shows its window rather than run unseen.
-        TrayEvent::HostChanged(false) if s.window.is_none() => s.open_window(),
+        TrayEvent::HostChanged(shown) => host_changed(s, shown),
         TrayEvent::ThemeChanged(dark) => s.tray.dark = dark,
         _ => {}
+    }
+}
+
+/// A tray host started or stopped showing the icon. When one that showed it goes away with no
+/// window open, the window opens, so the app never runs unseen; Linux's first word that no host
+/// shows it opens nothing, so a background launch stays in the background.
+fn host_changed(s: &mut State, shown: bool) {
+    let Shown::On { hosted, .. } = &mut s.tray.shown else {
+        return;
+    };
+    let gone = std::mem::replace(hosted, shown) && !shown;
+    if gone && s.window.is_none() {
+        s.open_window();
     }
 }
 

@@ -1,8 +1,10 @@
+use super::fake::FakeTray;
 use crate::activity::Activity;
+use crate::presets::resolved_active;
 use crate::state::Route;
 use crate::testing::World;
 use rune::{CloseResponse, TrayEvent};
-use skillbinder_proto::{OrganizationChange, PresetId};
+use skillbinder_proto::{AppSnapshot, AppUpdateState, AppVersion, OrganizationChange, PresetId};
 
 /// Turns the Show in menu bar switch `on` or off, as Settings saves it.
 fn switch(world: &mut World, on: bool) {
@@ -67,6 +69,14 @@ fn a_tray_host_that_goes_away_with_no_window_open_opens_it() {
     world.tray.host(false);
     world.frame();
     assert!(world.rt.state.window.is_some());
+}
+
+#[test]
+fn a_background_launch_that_learns_no_tray_host_shows_no_window() {
+    let mut world = World::background_with(FakeTray::unhosted());
+    world.tray.host(false);
+    world.frame();
+    assert!(world.rt.state.window.is_none());
 }
 
 #[test]
@@ -151,11 +161,44 @@ fn a_preset_picked_in_the_menu_switches_through_the_gate_and_the_menu_shows_it()
 }
 
 #[test]
-fn the_glyph_shows_the_dot_and_on_linux_follows_the_desktop() -> Result<(), rune::TrayError> {
+fn a_click_on_the_active_preset_sends_the_menu_again_as_the_model_has_it() {
     let mut world = World::live();
-    assert_eq!(world.tray.icon(), Some(super::icon::icon(false, false)?));
+    let library = world.rt.state.snapshot.library.as_ref();
+    let active = library
+        .and_then(|library| {
+            resolved_active(&library.library.presets, &library.library.active_preset)
+        })
+        .map(|preset| preset.id.clone());
+    let Some(active) = active else {
+        panic!("the library has no active preset");
+    };
+    let (rows, sent) = (world.tray.rows(), world.tray.sent());
+    world.tray.pick(&format!("preset:{}", active.0));
+    world.frame();
+    assert!(world.rt.state.gate.change.is_none());
+    assert_eq!(world.tray.sent(), sent + 1);
+    assert_eq!(world.tray.rows(), rows);
+}
+
+#[test]
+fn the_glyph_shows_the_dot_and_on_linux_follows_the_desktop() -> Result<(), rune::TrayError> {
+    let live = World::live();
+    assert_eq!(live.tray.icon(), Some(super::icon::icon(false, false)?));
+    let mut snapshot = AppSnapshot::clone(&live.rt.state.snapshot);
+    drop(live);
+    snapshot.app_update.state = AppUpdateState::Ready {
+        version: AppVersion {
+            major: 0,
+            minor: 2,
+            patch: 0,
+            beta: None,
+        },
+        notes_url: "https://example.invalid/notes".into(),
+    };
+    let mut world = World::showing(snapshot);
+    assert_eq!(world.tray.icon(), Some(super::icon::icon(false, true)?));
     world.tray.send(TrayEvent::ThemeChanged(true));
     world.frame();
-    assert_eq!(world.tray.icon(), Some(super::icon::icon(true, false)?));
+    assert_eq!(world.tray.icon(), Some(super::icon::icon(true, true)?));
     Ok(())
 }

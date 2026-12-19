@@ -58,6 +58,9 @@ pub struct State {
     /// Commands connected now, and requests still running (ADR 0022).
     pub(crate) connected: usize,
     open_failed: Option<String>,
+    /// The window opened at launch has yet to show; should Rune fail to create it, the app quits
+    /// as failed.
+    opening: bool,
     pub(crate) window: Option<WindowState>,
     /// What a native check holds on screen (ADR 0046).
     #[cfg(feature = "native-test")]
@@ -107,8 +110,9 @@ pub(crate) fn app_on(
         .on_close_request(on_close_request)
         .on_close(on_close)
         .on_reopen(on_reopen)
-        .on_open_failed(on_open_failed)
         .on_quit(quit);
+    let ready = app.handle();
+    app = app.on_ready(move |_| ready.update(|s, _| s.opening = false));
     for item in menu() {
         app = app.menu_item(item);
     }
@@ -130,6 +134,7 @@ pub(crate) fn app_on(
         attempts: Seq::new(),
         connected: 0,
         open_failed: None,
+        opening: launch == Launch::Window,
         window: (launch == Launch::Window).then(WindowState::default),
         #[cfg(feature = "native-test")]
         holds: crate::test_controls::Holds::default(),
@@ -162,7 +167,15 @@ fn setup(s: &mut State, waker: Waker) {
 }
 
 /// Takes the newest snapshot, and follows it and the gate in the menu bar menu (ADR 0047).
-fn poll(s: &mut State, _: f64, _: &mut Tx) -> bool {
+fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
+    // `keep_running` keeps Rune from finishing the app when it cannot create the launch window.
+    if s.opening
+        && let Some(reason) = s.svc.app.window_error()
+    {
+        s.opening = false;
+        fail_launch(s, &reason, tx);
+        return false;
+    }
     let latest = s.svc.snapshots.borrow().clone();
     let changed = !Arc::ptr_eq(&latest, &s.snapshot);
     if changed {
@@ -204,7 +217,7 @@ fn on_reopen(s: &mut State, visible: bool, _: &mut Tx) -> bool {
 }
 
 /// The window opened at launch could not open: the app quits as failed, once drained.
-fn on_open_failed(s: &mut State, reason: &str, tx: &mut Tx) {
+fn fail_launch(s: &mut State, reason: &str, tx: &mut Tx) {
     s.open_failed = Some(reason.to_owned());
     quit(s, tx);
 }
