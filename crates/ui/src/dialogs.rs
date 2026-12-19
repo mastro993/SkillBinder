@@ -13,6 +13,16 @@ pub(crate) enum DialogState {
     DeleteFolder(DeleteFolder),
 }
 
+impl DialogState {
+    /// Whether the dialog's operation runs, which only its landing ends.
+    pub(crate) fn holds(&self) -> bool {
+        match self {
+            DialogState::None => false,
+            DialogState::DeleteFolder(dialog) => dialog.pending(),
+        }
+    }
+}
+
 pub(crate) fn view(s: &State, dialog: &DialogState, k: &Kit, layer: &mut Vec<El>) {
     match dialog {
         DialogState::None => {}

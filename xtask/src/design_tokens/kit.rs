@@ -175,7 +175,7 @@ pub fn render(spec: &Spec) -> anyhow::Result<String> {
     out.push_str("            ..base.c\n        },\n        elevation: elevation(dark, base.elevation.clone()),\n");
     radii(&mut out, spec)?;
     types(&mut out, spec)?;
-    out.push_str("        ..base\n    };\n    kit.set_ext(Extra::new(dark));\n    kit\n}\n");
+    out.push_str("        glyph: crate::glyphs::glyphs(base.glyph),\n        ..base\n    };\n    kit.set_ext(Extra::new(dark));\n    kit\n}\n");
     elevation(&mut out, spec)?;
     extra(&mut out, spec)?;
     Ok(out)

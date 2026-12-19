@@ -2464,7 +2464,6 @@ dependencies = [
  "skillbinder-proto",
  "skillbinder-ui",
  "tokio",
- "winsafe",
 ]
 
 [[package]]

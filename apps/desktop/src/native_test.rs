@@ -10,11 +10,9 @@ use skillbinder_engine::{Bridge, Engine};
 use skillbinder_proto::OrganizationChange;
 use skillbinder_proto::command_line::Endpoint;
 use skillbinder_ui::State;
-use skillbinder_ui::smoke::Smoke;
+use skillbinder_ui::smoke::{self, Smoke};
 use std::collections::BTreeSet;
 use std::path::Path;
-
-const SMOKE_FOLDER: &str = "Smoke";
 
 struct SmokeLogger(Bridge);
 
@@ -74,9 +72,9 @@ pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result
     let folders = snapshot.library.iter().flat_map(|l| &l.library.folders);
     if !folders
         .into_iter()
-        .any(|folder| folder.name == SMOKE_FOLDER)
+        .any(|folder| folder.name == smoke::FOLDER)
     {
-        let name = SMOKE_FOLDER.to_owned();
+        let name = smoke::FOLDER.to_owned();
         engine
             .change_organization(OrganizationChange::CreateFolder { name })
             .await?;

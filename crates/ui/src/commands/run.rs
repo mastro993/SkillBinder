@@ -71,7 +71,6 @@ async fn replace_copies(
     if pending.is_empty() {
         return Ok(());
     }
-    free(client, ui).await?;
     let replaced = async {
         while let Some(copy) = pending.first().cloned() {
             on_runtime(client, move |client| async move {
@@ -84,7 +83,7 @@ async fn replace_copies(
         }
         AppResult::Ok(())
     };
-    held(ui, replaced).await.map_err(CommandError::from)
+    held(client, ui, replaced).await
 }
 
 async fn apply(
@@ -97,14 +96,13 @@ async fn apply(
     match plan {
         Plan::Save { saves, done } => {
             if !saves.is_empty() {
-                free(client, ui).await?;
                 let saved = async {
                     for change in saves {
                         save(client, change).await?;
                     }
                     AppResult::Ok(())
                 };
-                held(ui, saved).await?;
+                held(client, ui, saved).await?;
             }
             Ok(Changed::said(done))
         }
@@ -113,7 +111,6 @@ async fn apply(
             work,
             done,
         } => {
-            free(client, ui).await?;
             let worker = client.clone();
             let work = async move {
                 match work {
@@ -121,16 +118,15 @@ async fn apply(
                     Work::TurnOn(dirs) => worker.set_agents_chosen(dirs, true).await,
                 }
             };
-            blocking(ui, activity, work).await?;
+            blocking(client, ui, activity, work).await?;
             Ok(Changed::said(done))
         }
         Plan::Switch { id, name, switch } => {
-            free(client, ui).await?;
             let activity = Activity::Switching {
                 preset: name.clone(),
             };
             let change = OrganizationChange::ActivatePreset { id: id.clone() };
-            blocking(ui, activity, organizing(client, change)).await?;
+            blocking(client, ui, activity, organizing(client, change)).await?;
             Ok(switched(format!("{name} is active"), name, switch))
         }
         Plan::DeletePreset { id, name } => {
@@ -147,19 +143,18 @@ async fn apply(
                 prompt = format!("{prompt} {}", switch_note(switch));
             }
             confirm(prompt, consent.confirm, peer).await?;
-            free(client, ui).await?;
             let change = OrganizationChange::DeletePreset {
                 id: preview.preset.id.clone(),
                 revision: preview.revision.clone(),
             };
             let Some(switch) = preview.switch else {
-                held(ui, save(client, Save::Organize(change))).await?;
+                held(client, ui, save(client, Save::Organize(change))).await?;
                 return Ok(Changed::said(format!("Deleted {name}.")));
             };
             let activity = Activity::DeletingActive {
                 preset: name.clone(),
             };
-            blocking(ui, activity, organizing(client, change)).await?;
+            blocking(client, ui, activity, organizing(client, change)).await?;
             let default = resolve::library(&client.snapshot())
                 .and_then(resolve::active)
                 .map_or_else(|_| "Default".to_owned(), |preset| preset.name.clone());
@@ -168,31 +163,27 @@ async fn apply(
         }
         Plan::Confirm { prompt, save, done } => {
             confirm(prompt, consent.confirm, peer).await?;
-            free(client, ui).await?;
-            held(ui, self::save(client, save)).await?;
+            held(client, ui, self::save(client, save)).await?;
             Ok(Changed::said(done))
         }
         Plan::AddWorkspace { folder } => {
-            free(client, ui).await?;
             let added = on_runtime(client, move |client| async move {
                 let grant = client.grant_directory(PathBuf::from(folder)).await?;
                 client.add_workspaces(grant.id).await
             });
-            let added = held(ui, added).await?;
+            let added = held(client, ui, added).await?;
             Ok(Changed::said(added_message(&added)))
         }
         Plan::Copy { copy, choice, done } => {
-            free(client, ui).await?;
             let resolved = on_runtime(client, move |client| async move {
                 client.resolve_copy(&copy, choice).await
             });
-            held(ui, resolved).await?;
+            held(client, ui, resolved).await?;
             Ok(Changed::said(done))
         }
         Plan::RetryCopies => {
-            free(client, ui).await?;
             let retried = on_runtime(client, |client| async move { client.retry_copies().await });
-            held(ui, retried).await?;
+            held(client, ui, retried).await?;
             Ok(Changed::said("Tried every unwritten copy again."))
         }
         Plan::Import { skills, all } => {
@@ -249,37 +240,50 @@ pub(super) fn busy(gate: &Gate, snapshot: &AppSnapshot) -> CommandError {
     CommandError::new(ErrorCode::Busy, message).hint("Try again when it finishes.")
 }
 
-/// Checks again right before changing anything, since a question may have waited on the user.
-pub(super) async fn free(client: &Client, ui: &Ui) -> Result<(), CommandError> {
+/// Runs `work`, a short change of the command's own, unless the gate refuses a change; the
+/// check and the claim are one step on the UI thread, so nothing starts between them.
+pub(super) async fn held<T, E>(
+    client: &Client,
+    ui: &Ui,
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<T, CommandError>
+where
+    CommandError: From<E>,
+{
     let snapshot = client.snapshot();
-    match ui.update(move |s| refusal(&s.gate, &snapshot)).await? {
-        Some(refusal) => Err(refusal),
-        None => Ok(()),
-    }
-}
-
-/// Runs `work`, a short change of the command's own, refusing other changes meanwhile as the
-/// window does during its saves.
-pub(super) async fn held<T>(ui: &Ui, work: impl Future<Output = T>) -> T {
-    let _ = ui.update(|s| s.gate.command_change(true)).await;
+    ui.update(move |s| match refusal(&s.gate, &snapshot) {
+        Some(refused) => Err(refused),
+        None => {
+            s.gate.command_change(true);
+            Ok(())
+        }
+    })
+    .await??;
     let result = work.await;
     ui.send(|s| s.gate.command_change(false));
-    result
+    Ok(result?)
 }
 
-/// Runs `work`, a blocking change, as the window or the menu does, until it returns.
+/// Runs `work`, a blocking change, as the window or the menu does, until it returns; refused
+/// as [`held`] is.
 pub(super) async fn blocking(
+    client: &Client,
     ui: &Ui,
     activity: Activity,
     work: impl Future<Output = AppResult<()>> + Send + 'static,
 ) -> Result<(), CommandError> {
+    let snapshot = client.snapshot();
     let (report, reported) = oneshot::channel();
-    ui.update(move |s| {
-        block(s, activity, work, move |_, result| {
-            let _ = report.send(result);
-        });
+    ui.update(move |s| match refusal(&s.gate, &snapshot) {
+        Some(refused) => Err(refused),
+        None => {
+            block(s, activity, work, move |_, result| {
+                let _ = report.send(result);
+            });
+            Ok(())
+        }
     })
-    .await?;
+    .await??;
     match reported.await {
         Ok(result) => result.map_err(CommandError::from),
         Err(_) => Err(CommandError::new(ErrorCode::Busy, "SkillBinder is busy.")

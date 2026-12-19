@@ -23,6 +23,10 @@ impl DeleteFolder {
             error: None,
         }
     }
+
+    pub(super) fn pending(&self) -> bool {
+        self.pending.is_some()
+    }
 }
 
 pub(super) fn view(s: &State, dialog: &DeleteFolder, k: &Kit, layer: &mut Vec<El>) {

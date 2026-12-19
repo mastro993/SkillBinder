@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 /// How long one step waits for what it expects: a cold GPU start on CI is slow.
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
 const RETRY_DELAY: Duration = Duration::from_millis(50);
+/// How long a refusal must hold: many frames, so the input it refuses has been handled.
+const HOLD: Duration = Duration::from_millis(500);
 
 pub(super) fn ensure(holds: bool, why: &str) -> Result<(), String> {
     if holds { Ok(()) } else { Err(why.to_owned()) }
@@ -45,33 +47,57 @@ impl Driver {
 
     /// Waits until the state and the presented frame show what `holds` asks, failing as `what`
     /// with the last reason it gave once the step times out, or as soon as Rune reports a failure.
-    pub(super) fn expect(
-        &self,
-        what: &str,
-        holds: impl Fn(&State, &Frame<'_>) -> Result<(), String> + Send + Sync + 'static,
-    ) -> Result<(), String> {
+    pub(super) fn expect<H>(&self, what: &str, holds: H) -> Result<(), String>
+    where
+        H: Fn(&State, &Frame<'_>) -> Result<(), String> + Send + Sync + 'static,
+    {
         let holds = Arc::new(holds);
         let deadline = Instant::now() + STEP_TIMEOUT;
         loop {
-            let (sent, answer) = mpsc::channel();
-            let check = Arc::clone(&holds);
-            self.app.update(move |_, tx| {
-                tx.read_elements(move |s: &mut State, elements, _| {
-                    let _ = sent.send(check(s, &Frame(elements)));
-                });
-            });
-            let found = answer
-                .recv_timeout(STEP_TIMEOUT)
-                .map_err(|_| format!("{what}: the window stopped answering"))?;
-            self.failures
-                .check()
-                .map_err(|why| format!("{what}: {why}"))?;
-            match found {
+            match self.check(what, &holds)? {
                 Ok(()) => return Ok(()),
                 Err(why) if Instant::now() >= deadline => return Err(format!("{what}: {why}")),
                 Err(_) => std::thread::sleep(RETRY_DELAY),
             }
         }
+    }
+
+    /// Checks that the state and the presented frame keep showing what `holds` asks for
+    /// [`HOLD`], failing as `what` the first time they don't.
+    pub(super) fn keep<H>(&self, what: &str, holds: H) -> Result<(), String>
+    where
+        H: Fn(&State, &Frame<'_>) -> Result<(), String> + Send + Sync + 'static,
+    {
+        let holds = Arc::new(holds);
+        let end = Instant::now() + HOLD;
+        while Instant::now() < end {
+            self.check(what, &holds)?
+                .map_err(|why| format!("{what}: {why}"))?;
+            std::thread::sleep(RETRY_DELAY);
+        }
+        Ok(())
+    }
+
+    /// `holds` read once against the state and the last presented frame; the outer error fails
+    /// the step at once.
+    fn check<H>(&self, what: &str, holds: &Arc<H>) -> Result<Result<(), String>, String>
+    where
+        H: Fn(&State, &Frame<'_>) -> Result<(), String> + Send + Sync + 'static,
+    {
+        let (sent, answer) = mpsc::channel();
+        let holds = Arc::clone(holds);
+        self.app.update(move |_, tx| {
+            tx.read_elements(move |s: &mut State, elements, _| {
+                let _ = sent.send(holds(s, &Frame(elements)));
+            });
+        });
+        let found = answer
+            .recv_timeout(STEP_TIMEOUT)
+            .map_err(|_| format!("{what}: the window stopped answering"))?;
+        self.failures
+            .check()
+            .map_err(|why| format!("{what}: {why}"))?;
+        Ok(found)
     }
 
     pub(super) fn quit(&self) {
@@ -101,8 +127,12 @@ impl Frame<'_> {
     }
 
     pub(super) fn focus_within(&self, key: &str) -> bool {
-        let focused = self.0.iter().find(|element| element.focused);
-        focused.is_some_and(|element| self.inside(element, key))
+        self.focused()
+            .is_some_and(|element| self.inside(element, key))
+    }
+
+    fn focused(&self) -> Option<&ElementInfo> {
+        self.0.iter().find(|element| element.focused)
     }
 
     fn keyed<'k>(&self, key: &'k str) -> impl Iterator<Item = &ElementInfo> + use<'_, 'k> {

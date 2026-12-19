@@ -20,6 +20,7 @@ SkillBinder's design system: the tokens, the app's Rune kit, and feature metrics
 | `tokens::icon` | Icon sizes 12, 14, 16, 20. | Layout prose |
 | `tokens::opacity` | `INACTIVE` 0.5, `DISABLED` 0.4, `WASH` 0.7. | Components prose |
 | `page`, `sidebar`, `library`, `explore`, `sync` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype. `page` is the page column's gutter and block gap, shared by every page. | the scales |
+| `glyphs::glyphs(base)` | The glyphs rune-kit's components draw, which `kit(dark)` sets: retained Hugeicons artwork, apart from the eye glyphs only a password field draws. | `assets/hugeicons` |
 | `FONT_FAMILIES` | `("system-ui", "ui-monospace")`, for Rune's `AppSpec::families`. | Typography prose |
 
 Where the kit has no field for a `DESIGN.md` role, the palette takes it under a kit name: the sidebar canvas is `c.bg_deep`, a selected sidebar row `c.pressed`, a popover and dialog fill `c.layer_01`, the hover fill `c.hover`, a divider `c.border_muted`, a status `-text` tone `c.<status>.fg`, and its fill `c.<status>.icon`. A type level is a `TextStyle`, applied with `El::font`: `text(s).font(tokens::text::BODY_SM)`.

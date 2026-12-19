@@ -3,7 +3,7 @@
 //! Reinstall run them. All but listing what the last check found need Git (spec rule 5).
 
 use super::plan::Plan;
-use super::run::{busy, free, held, on_runtime};
+use super::run::{busy, held, on_runtime};
 use super::{reads, resolve};
 use crate::skill_updates::{GIT_NEEDED, available, fetch_failed};
 use crate::snapshot_query::has_update;
@@ -208,11 +208,10 @@ pub(super) async fn update(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, Failure> {
-    free(client, ui).await?;
     let updating = on_runtime(client, move |client| async move {
         client.update_skills(skills).await
     });
-    let outcome = held(ui, updating).await?;
+    let outcome = held(client, ui, updating).await?;
     updated(&outcome, &current, &client.snapshot())
 }
 
@@ -240,12 +239,11 @@ pub(super) async fn reinstall(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let done = format!("Reinstalled {skill}.");
     let reinstalled = on_runtime(client, move |client| async move {
         client.reinstall_skill(skill).await
     });
-    held(ui, reinstalled).await?;
+    held(client, ui, reinstalled).await?;
     Ok(Changed::said(done))
 }
 

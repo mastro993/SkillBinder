@@ -15,6 +15,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 type Steps = fn(&Driver) -> Result<(), String>;
 
+/// The library folder the run deletes through its dialog, which the world must have.
+pub const FOLDER: &str = "Smoke";
+
 /// A smoke run, before the app starts it.
 pub struct Smoke {
     allow_unported: bool,

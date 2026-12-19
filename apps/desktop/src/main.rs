@@ -183,19 +183,13 @@ fn quitting(
     })
 }
 
-#[cfg(windows)]
+/// Rune tells a quit for a Windows logoff or shutdown, or a macOS logout, restart, or shutdown.
 fn quit_cause() -> QuitCause {
-    use winsafe::{GetSystemMetrics, co::SM};
-    if GetSystemMetrics(SM::SHUTTINGDOWN) == 0 {
-        QuitCause::User
-    } else {
+    if rune::quit_reason().is_some_and(rune::QuitReason::is_session_end) {
         QuitCause::SessionEnd
+    } else {
+        QuitCause::User
     }
-}
-
-#[cfg(not(windows))]
-fn quit_cause() -> QuitCause {
-    QuitCause::User
 }
 
 #[cfg(not(feature = "native-test"))]

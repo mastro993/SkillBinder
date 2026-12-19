@@ -4,7 +4,7 @@
 
 use super::super::plan::Plan;
 use super::super::resolve;
-use super::super::run::{free, held, on_runtime};
+use super::super::run::{held, on_runtime};
 use super::super::updates::needs_git;
 use super::{connected, done};
 use crate::state::Ui;
@@ -96,12 +96,11 @@ pub(in crate::commands) async fn restore(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let done = format!("Restored {skill}. Push to share it.");
     let restored = on_runtime(client, move |client| async move {
         client.restore_skill(skill, commit).await
     });
-    held(ui, restored).await?;
+    held(client, ui, restored).await?;
     Ok(Changed::said(done))
 }
 
@@ -111,12 +110,11 @@ pub(in crate::commands) async fn discard(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let done = format!("Discarded the change to {skill}.");
     let discarded = on_runtime(client, move |client| async move {
         client.discard_change(skill).await
     });
-    held(ui, discarded).await?;
+    held(client, ui, discarded).await?;
     Ok(Changed::said(done))
 }
 
@@ -127,12 +125,11 @@ pub(in crate::commands) async fn resolve_sync(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let remote = client.snapshot().sync.remote.clone();
     let resolved = on_runtime(client, move |client| async move {
         client.resolve_sync(chosen).await
     });
-    held(ui, resolved).await?;
+    held(client, ui, resolved).await?;
     let url = remote.map_or_else(|| "the remote".to_owned(), |remote| remote.url);
     Ok(Changed::said(done(SyncAction::Sync, &url)))
 }
@@ -143,11 +140,10 @@ pub(in crate::commands) async fn rename_device(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let renamed = on_runtime(client, move |client| async move {
         client.rename_device(name).await
     });
-    held(ui, renamed).await?;
+    held(client, ui, renamed).await?;
     let device = client.snapshot().sync.device.clone();
     Ok(Changed::said(format!("This device is now named {device}.")))
 }

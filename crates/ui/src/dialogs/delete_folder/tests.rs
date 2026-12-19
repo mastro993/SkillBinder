@@ -1,3 +1,4 @@
+use crate::state::Route;
 use crate::testing::World;
 use rune::Key;
 use skillbinder_proto::OrganizationChange;
@@ -101,4 +102,17 @@ fn a_command_s_change_refuses_the_window_s_and_shows_once_it_lands() {
     world.until("the gate opens", |rt| rt.state.gate.commands == 0);
     world.frame();
     assert!(!world.disabled("folder-delete-confirm"));
+}
+
+#[test]
+fn leaving_the_page_while_the_delete_runs_waits_for_its_landing() {
+    let (mut world, tab) = with_folder("Docs");
+    ask(&mut world, &tab);
+    world.rt.click("folder-delete-confirm");
+    world.frame();
+    world.rt.state.navigate(|nav| nav.go(Route::Sync));
+    world.frame();
+    assert!(world.shows(DIALOG), "the page holds while the delete runs");
+    world.until("the delete lands", |rt| !rt.state.gate.busy);
+    assert!(!world.shows(DIALOG));
 }

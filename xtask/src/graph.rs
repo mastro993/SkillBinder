@@ -28,7 +28,6 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
             "skillbinder-proto",
             "skillbinder-ui",
             "tokio",
-            "winsafe",
         ],
         &[],
     ),

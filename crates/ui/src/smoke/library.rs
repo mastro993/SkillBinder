@@ -1,4 +1,6 @@
+use super::FOLDER;
 use super::driver::{Driver, ensure};
+use crate::dialogs::DialogState;
 use crate::pages::library::{ask_delete, tab_key};
 use crate::state::State;
 use rune::{Key, KeyEvent, Mods};
@@ -8,7 +10,6 @@ use skillbinder_proto::FolderId;
 const TYPED: &str = "Smoke café 日本語";
 /// Kit's key for the dialog's panel.
 const DIALOG: &str = "delete-folder-dialog";
-const FOLDER: &str = "Smoke";
 
 pub(super) fn steps(driver: &Driver) -> Result<(), String> {
     driver.act(|_, tx| tx.focus("library-search", false));
@@ -44,9 +45,10 @@ pub(super) fn steps(driver: &Driver) -> Result<(), String> {
         ensure(frame.focus_within(DIALOG), "focus stayed outside it")
     })?;
     driver.act(|_, tx| tx.send_key(press(Key::Enter)));
-    driver.expect("the dialog refuses Return", |s, frame| {
-        ensure(frame.shows(DIALOG), "Return closed the dialog")?;
-        ensure(!deleting(s), "Return started the delete")
+    driver.keep("the dialog refuses Return", |s, frame| {
+        ensure(!deleting(s), "Return started the delete")?;
+        ensure(asking(s), "Return closed the dialog")?;
+        ensure(frame.focus_within(DIALOG), "focus left the dialog")
     })?;
     driver.act(|_, tx| tx.send_key(press(Key::Escape)));
     driver.expect(
@@ -79,6 +81,11 @@ fn folder(s: &State) -> Option<(FolderId, String)> {
     let folders = &library.library.folders;
     let folder = folders.iter().find(|folder| folder.name == FOLDER)?;
     Some((folder.id.clone(), library.revision.clone()))
+}
+
+fn asking(s: &State) -> bool {
+    let dialog = s.window.as_ref().map(|window| &window.dialog);
+    matches!(dialog, Some(DialogState::DeleteFolder(_)))
 }
 
 fn deleting(s: &State) -> bool {

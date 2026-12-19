@@ -133,6 +133,7 @@ pub fn kit(dark: bool) -> Kit {
             text_xsmall_medium: text::LABEL_SM,
             mono: text::MONO_SM,
         },
+        glyph: crate::glyphs::glyphs(base.glyph),
         ..base
     };
     kit.set_ext(Extra::new(dark));

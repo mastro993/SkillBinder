@@ -12,7 +12,7 @@ use changes::{plan_discard, plan_resolve, plan_restore};
 pub(super) use reads::{history, status};
 
 use super::plan::Plan;
-use super::run::{free, held, on_runtime};
+use super::run::{held, on_runtime};
 use super::updates::needs_git;
 use crate::pages::sync::copy;
 use crate::state::Ui;
@@ -116,13 +116,15 @@ pub(super) async fn synchronize(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let remote = client.snapshot().sync.remote.clone();
     let synchronized = on_runtime(client, move |client| async move {
         client.synchronize(action).await
     });
-    let synchronized = held(ui, synchronized).await;
-    synchronized.map_err(|error| refused(action, &client.snapshot().sync, error))?;
+    let synchronized = async {
+        let synchronized = synchronized.await;
+        synchronized.map_err(|error| refused(action, &client.snapshot().sync, error))
+    };
+    held(client, ui, synchronized).await?;
     let url = remote.map_or_else(|| "the remote".to_owned(), |remote| remote.url);
     Ok(Changed::said(done(action, &url)))
 }
@@ -154,7 +156,6 @@ pub(super) async fn connect(
     client: &Client,
     ui: &Ui,
 ) -> Result<Changed, CommandError> {
-    free(client, ui).await?;
     let done = format!(
         "Connected the library to {} ({}).",
         remote.url, remote.branch
@@ -162,7 +163,7 @@ pub(super) async fn connect(
     let connected = on_runtime(client, move |client| async move {
         client.connect_remote(remote).await
     });
-    held(ui, connected).await?;
+    held(client, ui, connected).await?;
     Ok(Changed::said(done))
 }
 

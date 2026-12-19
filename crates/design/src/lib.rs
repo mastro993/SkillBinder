@@ -2,6 +2,7 @@
 //! built from them, and feature metrics on the token scales. See the crate README.
 
 pub mod explore;
+pub mod glyphs;
 pub mod kit;
 pub mod library;
 pub mod page;

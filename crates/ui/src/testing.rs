@@ -12,6 +12,7 @@ use skillbinder_engine::{Engine, EngineConfig, Logger};
 use skillbinder_proto::AppSnapshot;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
@@ -23,6 +24,8 @@ pub(crate) struct World {
     pub(crate) rt: Runtime<State>,
     _engine: Engine,
     pub(crate) commands: Commands,
+    /// How many times the app's quit hook ran.
+    quits: Arc<AtomicUsize>,
     runtime: tokio::runtime::Runtime,
     _shown: Option<watch::Sender<Arc<AppSnapshot>>>,
     _folder: tempfile::TempDir,
@@ -31,15 +34,20 @@ pub(crate) struct World {
 impl World {
     /// The app showing what its engine publishes.
     pub(crate) fn live() -> Self {
-        Self::new(None)
+        Self::new(None, Launch::Window)
+    }
+
+    /// The app started for the `skillbinder` command, with no window.
+    pub(crate) fn background() -> Self {
+        Self::new(None, Launch::Background)
     }
 
     /// The app showing only `snapshot`, whatever its engine publishes.
     pub(crate) fn showing(snapshot: AppSnapshot) -> Self {
-        Self::new(Some(snapshot))
+        Self::new(Some(snapshot), Launch::Window)
     }
 
-    fn new(fixture: Option<AppSnapshot>) -> Self {
+    fn new(fixture: Option<AppSnapshot>, launch: Launch) -> Self {
         let failed = |error: &dyn std::fmt::Display| -> ! { panic!("the world: {error}") };
         let folder = tempfile::tempdir().unwrap_or_else(|error| failed(&error));
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -66,7 +74,12 @@ impl World {
             }
             None => (None, client.subscribe()),
         };
-        let app = app_on(client, snapshots, Launch::Window, Box::new(|_| {}));
+        let quits = Arc::new(AtomicUsize::new(0));
+        let quit = Arc::clone(&quits);
+        let on_quit = Box::new(move |_: &State| {
+            quit.fetch_add(1, Ordering::SeqCst);
+        });
+        let app = app_on(client, snapshots, launch, on_quit);
         let commands = Commands::new(app.handle());
         let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));
         rt.frame(FRAME);
@@ -74,10 +87,16 @@ impl World {
             rt,
             _engine: engine,
             commands,
+            quits,
             runtime,
             _shown: shown,
             _folder: folder,
         }
+    }
+
+    /// How many times the app's quit hook ran.
+    pub(crate) fn quits(&self) -> usize {
+        self.quits.load(Ordering::SeqCst)
     }
 
     pub(crate) fn frame(&mut self) {

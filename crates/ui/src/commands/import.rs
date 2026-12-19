@@ -4,7 +4,7 @@
 //! ignored or not, or with `--all` the ones the dialog ticks, and states the copies it replaces
 //! before anything changes (spec rule 7).
 
-use super::run::{blocking, free, on_runtime};
+use super::run::{blocking, on_runtime};
 use super::{Peer, resolve};
 use crate::activity::Activity;
 use crate::pages::import::found::location_label;
@@ -396,7 +396,6 @@ pub(super) async fn import(
         return Ok(Changed::said("Found no skills to import."));
     }
     agree(&chosen, replace, peer).await?;
-    free(client, ui).await?;
     let (report, reported) = async_channel::bounded(1);
     let (worker, plan, skills) = (client.clone(), found.plan.id, chosen.ids.len());
     let work = async move {
@@ -406,7 +405,7 @@ pub(super) async fn import(
         let _ = report.try_send(outcome);
         Ok(())
     };
-    blocking(ui, Activity::Importing { skills }, work).await?;
+    blocking(client, ui, Activity::Importing { skills }, work).await?;
     let installed: Vec<String> = reported
         .recv()
         .await

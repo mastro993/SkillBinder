@@ -22,6 +22,19 @@ fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
     }
 }
 
+/// Where arriving at `route` lands: a deleted skill's page opens Library, and other pages follow
+/// [`fallback`].
+fn arrival(snapshot: &AppSnapshot, route: Route) -> Route {
+    let has_skill = |id: &SkillId| {
+        let library = snapshot.library.as_ref();
+        library.is_some_and(|library| library.library.skills.iter().any(|skill| &skill.id == id))
+    };
+    match route {
+        Route::Skill(id) if !has_skill(&id) => Route::Library,
+        route => fallback(snapshot, route),
+    }
+}
+
 fn agent_fallback(agents: &[AgentOption], home: &str, route: Route) -> Route {
     let (universal, others) = split_universal(your_agents(agents), home);
     match route {
@@ -56,13 +69,13 @@ impl Nav {
     /// Goes back a page, returning whether there was one.
     pub(crate) fn back(&mut self) -> bool {
         let back = self.history.back(self.route.clone());
-        self.arrive(back)
+        self.step(back)
     }
 
     /// Goes forward a page, returning whether there was one.
     pub(crate) fn forward(&mut self) -> bool {
         let forward = self.history.forward(self.route.clone());
-        self.arrive(forward)
+        self.step(forward)
     }
 
     /// Leaves a page whose subject `snapshot` no longer has, as [`fallback`] says.
@@ -70,7 +83,12 @@ impl Nav {
         self.route = fallback(snapshot, self.route.clone());
     }
 
-    fn arrive(&mut self, route: Option<Route>) -> bool {
+    /// Lands on the page just stepped to, as [`arrival`] says.
+    pub(crate) fn arrive(&mut self, snapshot: &AppSnapshot) {
+        self.route = arrival(snapshot, self.route.clone());
+    }
+
+    fn step(&mut self, route: Option<Route>) -> bool {
         route.map(|route| self.route = route).is_some()
     }
 }

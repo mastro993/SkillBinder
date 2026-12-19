@@ -12,7 +12,7 @@ pub(crate) use ui::Ui;
 use crate::dialogs::DialogState;
 use crate::pages::Pages;
 use rune::machine::Seq;
-use rune::{App, AppHandle, AppSpec, MenuItem, Titlebar, Tx, Waker};
+use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
 use skillbinder_client::Client;
 use skillbinder_design::{FONT_FAMILIES, TRAFFIC_LIGHTS_ORIGIN, tokens::space};
 use skillbinder_proto::AppSnapshot;
@@ -85,8 +85,8 @@ pub(crate) fn app_on(
     };
     let (x, y) = TRAFFIC_LIGHTS_ORIGIN;
     let mut app = App::new(spec)
-        .keep_running()
         .titlebar(Titlebar::new(space::HEADER).traffic_lights(x, y))
+        .on_close_request(on_close_request)
         .on_close(on_close)
         .on_reopen(on_reopen)
         .on_open_failed(on_open_failed)
@@ -150,25 +150,38 @@ fn poll(s: &mut State, _: f64, _: &mut Tx) -> bool {
     true
 }
 
+/// Closing the window while a command needs the app hides it instead, so the app runs on for
+/// the command and quits once nothing needs it (ADR 0022).
+fn on_close_request(s: &mut State, _: &mut Tx) -> CloseResponse {
+    if s.connected == 0 {
+        return CloseResponse::Close;
+    }
+    s.svc.app.hide();
+    s.leave_window();
+    CloseResponse::Defer
+}
+
 fn on_close(s: &mut State, _: &mut Tx) {
-    s.window = None;
-    s.gate.window_closed();
+    s.leave_window();
     if !rune::quitting() {
         s.quit_if_unseen();
     }
 }
 
-/// The Dock icon clicked, or the app opened again, with no window showing: Rune shows it, and it
-/// starts on Library.
+/// The Dock icon clicked, or the app opened again, with no window showing: the window opens on
+/// Library. Rune's own reopen never shows a window of an app started in the background.
 fn on_reopen(s: &mut State, visible: bool, _: &mut Tx) -> bool {
-    if !visible {
-        s.window.get_or_insert_with(WindowState::default);
+    if visible {
+        return false;
     }
-    false
+    s.open_window();
+    true
 }
 
-fn on_open_failed(s: &mut State, reason: &str, _: &mut Tx) {
+/// The window opened at launch could not open: the app quits as failed, once drained.
+fn on_open_failed(s: &mut State, reason: &str, tx: &mut Tx) {
     s.open_failed = Some(reason.to_owned());
+    quit(s, tx);
 }
 
 fn quit(s: &mut State, _: &mut Tx) {
@@ -194,15 +207,27 @@ impl State {
     /// Shows the window, on Library unless it shows already.
     pub(crate) fn open_window(&mut self) {
         self.window.get_or_insert_with(WindowState::default);
+        self.svc.app.set_dock_icon(true);
         self.svc.app.open();
     }
 
-    /// Moves the window's page as `step` says, closing what belongs to the page left.
+    fn leave_window(&mut self) {
+        self.window = None;
+        self.gate.window_closed();
+    }
+
+    /// Moves the window's page as `step` says, closing what belongs to the page left; a page
+    /// whose subject is gone falls back. A dialog whose operation runs holds the window's page.
     pub(crate) fn navigate(&mut self, step: impl FnOnce(&mut Nav) -> bool) {
         if let Some(window) = &mut self.window
+            && !window.dialog.holds()
             && step(&mut window.nav)
         {
+            window.nav.arrive(&self.snapshot);
             window.dialog = DialogState::None;
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
