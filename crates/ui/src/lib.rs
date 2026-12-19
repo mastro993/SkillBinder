@@ -19,3 +19,12 @@ mod testing;
 
 pub use commands::{Commands, Connection, Session};
 pub use state::{Launch, OnQuit, Services, State, app};
+
+/// The playground a `native-test` build mounts (ADR 0045): the design system's stories. It has no
+/// bar, so the app's layout stays as it is, and it is on in release builds too.
+#[cfg(feature = "native-test")]
+pub fn playground() -> rune::Playground<State> {
+    skillbinder_design::stories::stories()
+        .bar(false)
+        .enabled(true)
+}

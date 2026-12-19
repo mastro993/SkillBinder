@@ -7,6 +7,8 @@ pub mod kit;
 pub mod library;
 pub mod page;
 pub mod sidebar;
+#[cfg(feature = "native-test")]
+pub mod stories;
 pub mod sync;
 pub mod tokens;
 
