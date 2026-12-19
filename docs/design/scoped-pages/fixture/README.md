@@ -23,7 +23,7 @@ The seed stores absolute paths, so it works only at the `$FX/root` it was built 
 3. Onboarding: Continue ×3, Create library, Import. This imports 12 skills into Default for the agents that held them.
 4. Library: untick a11y-audit, copy-editor, data-viz, k8s-debug and prompt-tuning. Set the code-review agents menu to "All agents".
 5. Presets: add "Frontend" and "Backend". For each, open the right-click menu › Color › Custom, set the hex field (`set_text`) to `#3B82F6` or `#F59E0B`, and press Enter.
-6. Add the workspaces acme-web, api-server and docs-site, in that order, with the MCP command `add_workspace {"path": "$FX/root/home/code/<name>"}` for each.
+6. Add the workspaces acme-web, api-server and docs-site, in that order, with `skillbinder workspace add "$FX/root/home/code/<name>"` for each, on the launched data folder's command line (`cargo run -p skillbinder-cli -- --data-dir <data folder>`).
 7. Library: Scan for skills › Import 6 skills.
 8. On the acme-web page, set code-review and e2e-playwright to "All agents". On api-server, set sql-helper and docker-compose to "All agents".
 9. Preset holdings:
