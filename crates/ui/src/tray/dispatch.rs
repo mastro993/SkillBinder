@@ -3,17 +3,22 @@
 
 use super::TrayAction;
 use super::menu::restart_waits;
-use crate::activity::Activity;
+use crate::activity::{Activity, Landing};
 use crate::presets::resolved_active;
-use crate::state::{Route, State, block};
+use crate::state::{Route, State};
+use crate::strip::{block, review_copies};
 use rune::Tx;
 use skillbinder_proto::{AppUpdateState, OrganizationChange, PresetId};
 
 pub(super) fn dispatch(s: &mut State, action: TrayAction, tx: &mut Tx) {
     match action {
         TrayAction::OpenWindow => s.open_window(),
-        // The review list and Library's Updates filter open there once they are on Rune.
-        TrayAction::ReviewCopies | TrayAction::LibraryUpdates => {
+        TrayAction::ReviewCopies => {
+            s.open_window();
+            review_copies(s);
+        }
+        // Library's Updates filter opens there once it is on Rune.
+        TrayAction::LibraryUpdates => {
             s.open_window();
             s.navigate(|nav| nav.go(Route::Library));
         }
@@ -32,7 +37,7 @@ pub(super) fn dispatch(s: &mut State, action: TrayAction, tx: &mut Tx) {
 
 /// Switches to preset `id` as a blocking change, refused while anything blocks one and for the
 /// active preset.
-fn activate_preset(s: &mut State, id: PresetId) {
+pub(crate) fn activate_preset(s: &mut State, id: PresetId) {
     let Some(library) = &s.snapshot.library else {
         return;
     };
@@ -49,8 +54,10 @@ fn activate_preset(s: &mut State, id: PresetId) {
     };
     let client = s.svc.client.clone();
     let change = OrganizationChange::ActivatePreset { id };
-    let switch = async move { client.change_organization(change).await.map(drop) };
-    // Its outcome shows in the snapshot; the strip that reports it comes with its port.
+    let switch = async move {
+        let changed = client.change_organization(change).await;
+        changed.map(|_| Landing::default())
+    };
     block(s, activity, switch, |_, _| {});
 }
 

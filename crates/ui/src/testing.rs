@@ -30,7 +30,7 @@ pub(crate) struct World {
     /// How many times the app's quit hook ran.
     quits: Arc<AtomicUsize>,
     runtime: tokio::runtime::Runtime,
-    _shown: Option<watch::Sender<Arc<AppSnapshot>>>,
+    shown: Option<watch::Sender<Arc<AppSnapshot>>>,
     _folder: tempfile::TempDir,
 }
 
@@ -98,7 +98,7 @@ impl World {
             tray,
             quits,
             runtime,
-            _shown: shown,
+            shown,
             _folder: folder,
         }
     }
@@ -110,6 +110,22 @@ impl World {
 
     pub(crate) fn frame(&mut self) {
         self.rt.frame(FRAME);
+    }
+
+    /// Frames until `seconds` have passed on the window's clock.
+    pub(crate) fn pass(&mut self, seconds: f64) {
+        for _ in 0..(seconds / FRAME).ceil() as usize {
+            self.frame();
+        }
+    }
+
+    /// Shows `snapshot` in place of the one a [`World::showing`] app shows, from the next frame.
+    pub(crate) fn publish(&mut self, snapshot: AppSnapshot) {
+        let Some(shown) = &self.shown else {
+            panic!("only a world showing a snapshot takes another");
+        };
+        shown.send_replace(Arc::new(snapshot));
+        self.frame();
     }
 
     /// Runs the app's tasks and frames until `done` holds; fails naming `what`.

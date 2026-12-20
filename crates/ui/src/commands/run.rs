@@ -8,9 +8,10 @@ use super::consent::{confirm, copies_wait, decide, left_waiting};
 use super::plan::{Plan, Save, Work};
 use super::reads::{copy_row, running};
 use super::{Peer, explore, import, repositories, resolve, sync, updates};
-use crate::activity::Activity;
+use crate::activity::{Activity, Landing};
 use crate::presets::switch_note;
-use crate::state::{Gate, Ui, block};
+use crate::state::{Gate, Ui};
+use crate::strip::block;
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
     Changed, CommandError, Consent, ErrorCode, Failure, Output, Progress,
@@ -117,6 +118,7 @@ async fn apply(
                     Work::Add(change) => worker.add_skills(change).await,
                     Work::TurnOn(dirs) => worker.set_agents_chosen(dirs, true).await,
                 }
+                .map(|()| Landing::default())
             };
             blocking(client, ui, activity, work).await?;
             Ok(Changed::said(done))
@@ -270,7 +272,7 @@ pub(super) async fn blocking(
     client: &Client,
     ui: &Ui,
     activity: Activity,
-    work: impl Future<Output = AppResult<()>> + Send + 'static,
+    work: impl Future<Output = AppResult<Landing>> + Send + 'static,
 ) -> Result<(), CommandError> {
     let snapshot = client.snapshot();
     let (report, reported) = oneshot::channel();
@@ -285,7 +287,7 @@ pub(super) async fn blocking(
     })
     .await??;
     match reported.await {
-        Ok(result) => result.map_err(CommandError::from),
+        Ok(result) => result.map(drop).map_err(CommandError::from),
         Err(_) => Err(CommandError::new(ErrorCode::Busy, "SkillBinder is busy.")
             .hint("Try again when it finishes.")),
     }
@@ -295,9 +297,12 @@ pub(super) async fn blocking(
 fn organizing(
     client: &Client,
     change: OrganizationChange,
-) -> impl Future<Output = AppResult<()>> + Send + 'static {
+) -> impl Future<Output = AppResult<Landing>> + Send + 'static {
     let client = client.clone();
-    async move { client.change_organization(change).await.map(drop) }
+    async move {
+        let changed = client.change_organization(change).await;
+        changed.map(|_| Landing::default())
+    }
 }
 
 async fn save(client: &Client, save: Save) -> AppResult<()> {

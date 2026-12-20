@@ -5,7 +5,7 @@ mod app_update;
 
 pub(super) use app_update::restart_waits;
 
-use crate::pages::library::review::waiting_copies;
+use crate::dialogs::copies_review::waiting_copies;
 use crate::presets::resolved_active;
 use crate::skill_updates::{available, summary};
 use crate::state::Gate;
@@ -258,7 +258,7 @@ fn attention(waiting: usize) -> String {
 /// `Presets`, or while a blocking change runs, the strip's title and its percent, such as
 /// `Switching to Review… 40%`.
 fn presets_header(snapshot: &AppSnapshot, gate: &Gate) -> String {
-    let Some(activity) = &gate.change else {
+    let Some(activity) = gate.running() else {
         return "Presets".into();
     };
     let title = activity.title();

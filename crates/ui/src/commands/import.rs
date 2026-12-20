@@ -6,7 +6,7 @@
 
 use super::run::{blocking, on_runtime};
 use super::{Peer, resolve};
-use crate::activity::Activity;
+use crate::activity::{Activity, Landing};
 use crate::pages::import::found::location_label;
 use crate::pages::import::list::{Row, default_ticks, groups, rows, selection};
 use crate::pages::import::review::replaced_in;
@@ -402,8 +402,9 @@ pub(super) async fn import(
         let outcome = worker
             .apply_import(plan, chosen.ids, chosen.invalid)
             .await?;
+        let imported = outcome.imported.len();
         let _ = report.try_send(outcome);
-        Ok(())
+        Ok(Landing { imported })
     };
     blocking(client, ui, Activity::Importing { skills }, work).await?;
     let installed: Vec<String> = reported

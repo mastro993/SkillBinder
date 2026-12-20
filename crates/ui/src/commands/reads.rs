@@ -3,8 +3,8 @@
 
 use super::{repositories, resolve, sync, updates};
 use crate::activity::Activity;
+use crate::dialogs::copies_review::waiting_copies;
 use crate::pages::library::copies::{found_rows, shown_dir};
-use crate::pages::library::review::waiting_copies;
 use crate::snapshot_query::{
     ActiveFilter, LibraryFilter, Places, Query as LibraryQuery, has_update, library_counts,
     library_skills, workspace_skills,
@@ -107,8 +107,7 @@ pub(super) fn status(snapshot: &AppSnapshot, gate: &Gate) -> StatusOutput {
 /// The work that refuses a change while it runs: the blocking change, an Update all, or a Git
 /// operation.
 pub(super) fn running(gate: &Gate, snapshot: &AppSnapshot) -> Option<String> {
-    gate.change
-        .as_ref()
+    gate.running()
         .map(Activity::title)
         .or_else(|| {
             snapshot
