@@ -31,9 +31,15 @@ pub(crate) struct Gate {
 
 impl Gate {
     pub(crate) fn blocked(&self, snapshot: &AppSnapshot) -> bool {
+        self.change.is_some() || self.blocked_besides_strip(snapshot)
+    }
+
+    /// Whether anything blocks but a strip that shows a returned change: a command's answers to
+    /// the copies its own change left wait only on work started since.
+    pub(crate) fn blocked_besides_strip(&self, snapshot: &AppSnapshot) -> bool {
         self.attempt.is_some()
             || self.commands > 0
-            || self.change.is_some()
+            || self.running().is_some()
             || snapshot.updating.is_some()
     }
 

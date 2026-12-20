@@ -63,7 +63,8 @@ pub(super) async fn run(
 }
 
 /// Replaces each of `pending`, removing it once replaced. A question may have waited on the user
-/// meanwhile, so it is refused when something else started since, as the window would refuse it.
+/// meanwhile, so it is refused when something else started since, as the window would refuse it;
+/// the strip that shows the change's end, such as its Done pill, is not something else.
 async fn replace_copies(
     pending: &mut Vec<ManagedCopy>,
     client: &Client,
@@ -84,7 +85,7 @@ async fn replace_copies(
         }
         AppResult::Ok(())
     };
-    held(client, ui, replaced).await
+    claimed(client, ui, Gate::blocked_besides_strip, replaced).await
 }
 
 async fn apply(
@@ -252,13 +253,26 @@ pub(super) async fn held<T, E>(
 where
     CommandError: From<E>,
 {
+    claimed(client, ui, Gate::blocked, work).await
+}
+
+/// Runs `work` as [`held`] does, refused when `refuses` finds the gate busy.
+async fn claimed<T, E>(
+    client: &Client,
+    ui: &Ui,
+    refuses: fn(&Gate, &AppSnapshot) -> bool,
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<T, CommandError>
+where
+    CommandError: From<E>,
+{
     let snapshot = client.snapshot();
-    ui.update(move |s| match refusal(&s.gate, &snapshot) {
-        Some(refused) => Err(refused),
-        None => {
-            s.gate.command_change(true);
-            Ok(())
+    ui.update(move |s| {
+        if refuses(&s.gate, &snapshot) {
+            return Err(busy(&s.gate, &snapshot));
         }
+        s.gate.command_change(true);
+        Ok(())
     })
     .await??;
     let result = work.await;
@@ -462,3 +476,6 @@ fn copies(snapshot: &AppSnapshot) -> &[ManagedCopy] {
         .as_ref()
         .map_or(&[], |library| library.copies.as_slice())
 }
+
+#[cfg(test)]
+mod tests;
