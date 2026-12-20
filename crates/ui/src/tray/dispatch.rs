@@ -5,15 +5,17 @@ use super::TrayAction;
 use super::menu::restart_waits;
 use crate::activity::Activity;
 use crate::presets::resolved_active;
-use crate::state::{State, block};
+use crate::state::{Route, State, block};
 use rune::Tx;
 use skillbinder_proto::{AppUpdateState, OrganizationChange, PresetId};
 
 pub(super) fn dispatch(s: &mut State, action: TrayAction, tx: &mut Tx) {
     match action {
+        TrayAction::OpenWindow => s.open_window(),
         // The review list and Library's Updates filter open there once they are on Rune.
-        TrayAction::OpenWindow | TrayAction::ReviewCopies | TrayAction::LibraryUpdates => {
+        TrayAction::ReviewCopies | TrayAction::LibraryUpdates => {
             s.open_window();
+            s.navigate(|nav| nav.go(Route::Library));
         }
         TrayAction::UpdateAll => update_all(s),
         TrayAction::ActivatePreset(id) => activate_preset(s, id),

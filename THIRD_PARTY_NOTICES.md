@@ -23,7 +23,7 @@ The historical font license records under `fixtures/contracts/font-licenses` doc
 
 ## Menu bar and system tray
 
-The menu bar or system tray icon and its menu are drawn by Rune's tray (ADR 0047). The app decodes the icon's artwork with `png` 0.18.1 and carries its clicks over `async-channel` 2.5.0 (both MIT OR Apache-2.0), which GPUI already depends on. The artwork under `assets/tray/` is SkillBinder's own rune, the template glyph in `docs/design/brand/source/icons.js`.
+The menu bar or system tray icon and its menu are drawn by Rune's tray (ADR 0047), which also decodes the icon's artwork. The artwork under `assets/tray/` is SkillBinder's own rune, the template glyph in `docs/design/brand/source/icons.js`.
 
 ## Command line
 

@@ -94,6 +94,22 @@ fn open_skillbinder_brings_the_window_back_on_library() {
 }
 
 #[test]
+fn the_attention_and_failed_update_items_open_library_from_any_page() {
+    let mut world = World::live();
+    for id in ["review-copies", "library-updates"] {
+        world.rt.state.navigate(|nav| nav.go(Route::Sync));
+        world.tray.pick(id);
+        world.frame();
+        let window = world.rt.state.window.as_ref();
+        assert_eq!(
+            window.map(|window| window.nav.route()),
+            Some(&Route::Library),
+            "{id}"
+        );
+    }
+}
+
+#[test]
 fn every_click_shows_the_menu_except_a_left_click_on_windows_which_opens_the_window() {
     let mut world = World::live();
     assert_eq!(world.tray.menu_on_primary_click(), !cfg!(windows));
