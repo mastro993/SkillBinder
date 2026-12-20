@@ -47,17 +47,17 @@ pub(crate) fn initialize_logging(bridge: Bridge, mode: NativeMode) -> anyhow::Re
 
 pub(crate) fn smoke(mode: NativeMode) -> Option<Smoke> {
     match mode {
-        NativeMode::Smoke { allow_unported } => Some(Smoke::new(allow_unported)),
+        NativeMode::Smoke { allow_unported, .. } => Some(Smoke::new(allow_unported)),
         NativeMode::Interactive | NativeMode::Mcp => None,
     }
 }
 
 pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result<()> {
-    if !matches!(mode, NativeMode::Smoke { .. }) {
+    let NativeMode::Smoke { seed, .. } = mode else {
         return Ok(());
-    }
+    };
     if !engine.bootstrap().await?.onboarding.finished {
-        seed::world(engine).await?;
+        seed::world(engine, seed).await?;
     }
     let snapshot = engine.snapshot().await?;
     let folders = snapshot.library.iter().flat_map(|l| &l.library.folders);

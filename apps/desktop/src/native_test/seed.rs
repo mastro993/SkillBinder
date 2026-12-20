@@ -1,8 +1,8 @@
-//! The smoke run's first launch finishes onboarding with the agents the home has. A bare home,
-//! as on CI, is seeded first: skills in Claude Code's and the universal agents' global folders
-//! and in a project, every found skill imported, and the project added as a workspace, so every
-//! runner reaches the same routes. A home with agents of its own, such as a development world's,
-//! keeps what it has, and nothing is imported.
+//! The smoke run's first launch finishes onboarding with the agents the home has. The home the
+//! smoke owns, beside its data directory, is seeded first, whatever an earlier run left there:
+//! skills in Claude Code's and the universal agents' global folders and in a project, every found
+//! skill imported, and the project added as a workspace, so every runner reaches the same routes.
+//! A given home, such as a development world's, keeps what it has, and nothing is imported.
 
 use skillbinder_engine::Engine;
 use std::collections::BTreeSet;
@@ -17,12 +17,11 @@ const GLOBAL: [(&str, &str); 2] = [
 const PROJECT: &str = "projects/smoke-app";
 const PROJECT_SKILL: (&str, &str) = (".agents/skills", "smoke-docs");
 
-/// Onboards the world, seeding a bare home first.
-pub(super) async fn world(engine: &Engine) -> anyhow::Result<()> {
-    let bare = found(engine).await?.is_empty();
+/// Onboards the world, after seeding the home when the smoke owns it.
+pub(super) async fn world(engine: &Engine, seed: bool) -> anyhow::Result<()> {
     let home = engine.snapshot().await?.home;
     let project = Path::new(&home).join(PROJECT);
-    if bare {
+    if seed {
         for (folder, slug) in GLOBAL {
             skill(&Path::new(&home).join(folder), slug)?;
         }
@@ -32,7 +31,7 @@ pub(super) async fn world(engine: &Engine) -> anyhow::Result<()> {
     anyhow::ensure!(!found.is_empty(), "the smoke world found no agent");
     engine.choose_agents(found.clone(), found).await?;
     engine.finish_onboarding(None).await?;
-    if !bare {
+    if !seed {
         return Ok(());
     }
     let grant = engine.grant_directory(project).await?;

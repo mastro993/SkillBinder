@@ -10,7 +10,11 @@ use skillbinder_engine::{CatalogSource, EngineConfig, GitSearch, UpdatePayload, 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum NativeMode {
     Interactive,
-    Smoke { allow_unported: bool },
+    /// The smoke run; it `seed`s the home it owns, the one beside the data directory.
+    Smoke {
+        allow_unported: bool,
+        seed: bool,
+    },
     Mcp,
 }
 
@@ -63,6 +67,7 @@ pub(crate) fn parse_launch(
             Some("--smoke-test") if mode == NativeMode::Interactive => {
                 mode = NativeMode::Smoke {
                     allow_unported: false,
+                    seed: false,
                 }
             }
             Some("--mcp") if mode == NativeMode::Interactive => mode = NativeMode::Mcp,
@@ -82,11 +87,16 @@ pub(crate) fn parse_launch(
             ),
         }
     }
-    if allow_unported {
-        let NativeMode::Smoke { .. } = mode else {
-            bail!("--allow-unported needs --smoke-test");
-        };
-        mode = NativeMode::Smoke { allow_unported };
+    if allow_unported && !matches!(mode, NativeMode::Smoke { .. }) {
+        bail!("--allow-unported needs --smoke-test");
+    }
+    if let NativeMode::Smoke {
+        allow_unported: unported,
+        seed,
+    } = &mut mode
+    {
+        *unported = allow_unported;
+        *seed = home.is_none();
     }
     let mut rune = Vec::new();
     if let Some(story) = playground {
@@ -225,8 +235,17 @@ mod tests {
         assert_eq!(
             parse(&["--data-dir", fixture, "--smoke-test", "--allow-unported"])?.1,
             NativeMode::Smoke {
-                allow_unported: true
+                allow_unported: true,
+                seed: true
             }
+        );
+        assert_eq!(
+            parse(&["--data-dir", fixture, "--home", fixture, "--smoke-test"])?.1,
+            NativeMode::Smoke {
+                allow_unported: false,
+                seed: false
+            },
+            "a given home, such as a development world's, is not seeded"
         );
         assert_eq!(
             parse(&["--data-dir", fixture, "--git-dir", fixture])?
