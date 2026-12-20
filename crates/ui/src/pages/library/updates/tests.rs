@@ -130,9 +130,15 @@ fn a_new_check_or_update_clears_what_the_last_refused_one_showed() {
         });
         world.frame();
     };
+    // The started work may fail at once and show its own error; only the refused one must go.
     let cleared = |world: &World| {
         let window = world.rt.state.window.as_ref();
-        window.is_some_and(|window| window.error.is_none())
+        window.is_some_and(|window| {
+            window
+                .error
+                .as_ref()
+                .is_none_or(|error| error.message != "Git could not read it.")
+        })
     };
     let quiet = with_git(Fixture::new().skill("pdf", "Read PDFs.", None).build());
     let mut world = World::showing(quiet);
