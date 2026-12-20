@@ -39,7 +39,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .children(
             shown
                 .toolbar
-                .map(|toolbar| centered(row().key("page-toolbar").pt(page::GUTTER), toolbar)),
+                .map(|toolbar| centered(col().key("page-toolbar").pt(page::GUTTER), toolbar)),
         )
         .child(centered(
             col()
@@ -100,8 +100,8 @@ fn page(
     }
 }
 
-/// `content` in `frame`, which spans the column and pads it by the gutter at each side, at most
-/// [`page::COLUMN`] wide in its middle.
+/// `content` in `frame`, a column that spans the page's and pads it by the gutter at each side,
+/// at most [`page::COLUMN`] wide in its middle.
 fn centered(frame: El, content: El) -> El {
     frame
         .w_full()

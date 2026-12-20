@@ -231,3 +231,17 @@ fn each_segment_shows_its_whole_label_beside_its_count() {
         assert!(shown.rect[2] + 0.5 >= whole, "{label} is cut short");
     }
 }
+
+#[test]
+fn on_a_wide_window_the_toolbar_lines_up_with_the_list() {
+    let mut world = World::showing(library());
+    world.rt.set_viewport((2400.0, 900.0), 1.0);
+    world.frame();
+    let left = |key: &str| {
+        let elements = world.rt.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.map(|element| element.rect[0])
+    };
+    assert!(left("skill-list").is_some_and(|x| x > 0.0));
+    assert_eq!(left("skill-list-toolbar"), left("skill-list"));
+}
