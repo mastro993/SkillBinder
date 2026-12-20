@@ -247,9 +247,9 @@ fn the_strip_and_the_toast_leave_with_motion_though_no_input_ends_them() {
 }
 
 #[test]
-fn a_new_percent_moves_the_line_with_motion() {
+fn a_new_percent_and_the_landing_move_the_line_with_motion() {
     let mut world = World::showing(Fixture::new().build());
-    let _sent = start(&mut world);
+    let sent = start(&mut world);
     world.pass(0.3);
     let mut snapshot = (*world.rt.state.snapshot).clone();
     snapshot.activation = Some(ActivationProgress {
@@ -258,17 +258,23 @@ fn a_new_percent_moves_the_line_with_motion() {
         step: None,
     });
     world.publish(snapshot);
-    let elements = world.rt.elements();
-    let fill = elements
-        .iter()
-        .find(|e| e.key.as_deref() == Some("fill") && e.path.contains("activation-strip-progress"));
-    let Some(fill) = fill else {
-        panic!("the line has no fill");
+    let grows = |world: &World, toward: &str| {
+        let elements = world.rt.elements();
+        let fill = elements.iter().find(|e| {
+            e.key.as_deref() == Some("fill") && e.path.contains("activation-strip-progress")
+        });
+        let Some(fill) = fill else {
+            panic!("the line has no fill");
+        };
+        assert!(
+            fill.rect[2] < fill.target[2],
+            "it grows toward {toward}: {fill:?}"
+        );
     };
-    assert!(
-        fill.rect[2] < fill.target[2],
-        "it grows toward 50%: {fill:?}"
-    );
+    grows(&world, "50%");
+    world.pass(0.3);
+    returns(&mut world, sent, Ok(Landing::default()));
+    grows(&world, "100%");
 }
 
 #[test]
