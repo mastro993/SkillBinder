@@ -130,6 +130,33 @@ fn a_row_opens_its_skill() {
 }
 
 #[test]
+fn switching_back_before_the_first_save_lands_keeps_the_last_layout() {
+    use skillbinder_proto::LibraryView::List;
+    let saved =
+        |rt: &rune::Runtime<crate::state::State>| rt.state.snapshot.preferences.library_view;
+    let mut world = World::live();
+    world.until("the library loads", |rt| {
+        rt.state.snapshot.library.is_some()
+    });
+    world.rt.click("skill-list-view-grid");
+    world.frame();
+    world.rt.click("skill-list-view-list");
+    world.frame();
+    world.until("the last pick stands in for nothing", |rt| {
+        rt.state
+            .window
+            .as_ref()
+            .is_some_and(|window| window.pages.library.layout.is_none())
+    });
+    assert_eq!(saved(&world.rt), List);
+    let mut world = world.relaunch();
+    world.until("the library loads", |rt| {
+        rt.state.snapshot.library.is_some()
+    });
+    assert_eq!(saved(&world.rt), List, "the last pick survives a relaunch");
+}
+
+#[test]
 fn an_empty_library_or_folder_says_so() {
     let world = World::showing(Fixture::new().build());
     assert_eq!(

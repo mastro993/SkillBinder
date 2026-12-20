@@ -195,16 +195,19 @@ fn toggle_updates(s: &mut State) {
     }
 }
 
-/// Shows `layout` at once and saves it to preferences in the background; a refused save shows
-/// in the error notice, and the layout saved before shows again.
+/// Shows `layout` at once and saves it to preferences in the background when it differs from the
+/// layout shown, so switching back before an earlier save lands still stores the last pick. A
+/// refused save shows in the error notice, and the layout saved before shows again.
 fn pick_layout(s: &mut State, layout: LibraryView) {
     let mut preferences = s.snapshot.preferences.clone();
-    if let Some(page) = page(s) {
-        page.layout = Some(layout);
-        page.popover = None;
-        page.menu = None;
-    }
-    if preferences.library_view == layout {
+    let Some(page) = page(s) else {
+        return;
+    };
+    let shown = page.layout.unwrap_or(preferences.library_view);
+    page.layout = Some(layout);
+    page.popover = None;
+    page.menu = None;
+    if shown == layout {
         return;
     }
     preferences.library_view = layout;
