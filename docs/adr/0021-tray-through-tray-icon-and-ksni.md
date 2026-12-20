@@ -1,6 +1,6 @@
 # The menu bar menu is one typed model drawn by tray-icon, or by ksni on Linux
 
-Partly superseded by ADR 0047: Rune's `Tray` draws the menu on all three systems in place of `tray-icon`, `muda`, and `ksni`, and a menu that is open is no longer updated in place.
+Partly superseded by ADR 0047: Rune's `Tray` draws the menu on all three systems in place of `tray-icon`, `muda`, and `ksni`, and a menu that is open is no longer updated in place. The lifecycle stays, through Rune's `App::keep_running` and `AppHandle::set_dock_icon` in place of `QuitMode::Explicit` and the activation policies.
 
 Partly superseded by ADR 0043: what the window refuses is a field of the app's one state, not a GPUI global, and a menu action runs against that state whether or not a window is open.
 

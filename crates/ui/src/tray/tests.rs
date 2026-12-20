@@ -1,0 +1,220 @@
+use super::fake::FakeTray;
+use crate::activity::Activity;
+use crate::presets::resolved_active;
+use crate::state::Route;
+use crate::testing::World;
+use rune::{CloseResponse, TrayEvent};
+use skillbinder_proto::{AppSnapshot, AppUpdateState, AppVersion, OrganizationChange, PresetId};
+
+/// Turns the Show in menu bar switch `on` or off, as Settings saves it.
+fn switch(world: &mut World, on: bool) {
+    let client = world.rt.state.svc.client.clone();
+    let mut preferences = client.snapshot().preferences.clone();
+    preferences.show_in_tray = on;
+    let saved = world.block_on(client.save_preferences(preferences));
+    assert!(saved.is_ok(), "{saved:?}");
+}
+
+fn close_window(world: &mut World) {
+    assert_eq!(world.rt.request_close(), CloseResponse::Close);
+    world.frame();
+    assert!(world.rt.state.window.is_none());
+}
+
+#[test]
+fn the_icon_shows_at_launch_and_follows_the_switch() {
+    let mut world = World::live();
+    assert!(world.tray.up());
+    let rows = world.tray.rows();
+    assert_eq!(
+        rows[rows.len() - 3..],
+        ["Open SkillBinder", "---", "Quit SkillBinder ⌘Q"]
+    );
+    switch(&mut world, false);
+    let tray = world.tray.clone();
+    world.until("the icon comes down", |_| !tray.up());
+    // The window is open, so the app runs on.
+    assert!(!world.rt.state.unseen());
+    switch(&mut world, true);
+    world.until("the icon goes up again", |_| tray.up());
+}
+
+// Rune's headless runtime takes no quit from `AppHandle::quit`, so these read the state that
+// decides it; the real app's quit is a native check.
+
+#[test]
+fn with_the_icon_shown_closing_the_last_window_keeps_the_app_and_turning_it_off_quits() {
+    let mut world = World::live();
+    close_window(&mut world);
+    assert!(!world.rt.state.unseen());
+    switch(&mut world, false);
+    let tray = world.tray.clone();
+    world.until("the icon comes down", |_| !tray.up());
+    assert!(world.rt.state.unseen());
+}
+
+#[test]
+fn with_no_tray_host_closing_the_last_window_quits() {
+    let mut world = World::live();
+    world.tray.host(false);
+    world.frame();
+    close_window(&mut world);
+    assert!(world.rt.state.unseen());
+}
+
+#[test]
+fn a_tray_host_that_goes_away_with_no_window_open_opens_it() {
+    let mut world = World::live();
+    close_window(&mut world);
+    world.tray.host(false);
+    world.frame();
+    assert!(world.rt.state.window.is_some());
+}
+
+#[test]
+fn a_background_launch_that_learns_no_tray_host_shows_no_window() {
+    let mut world = World::background_with(FakeTray::unhosted());
+    world.tray.host(false);
+    world.frame();
+    assert!(world.rt.state.window.is_none());
+}
+
+#[test]
+fn open_skillbinder_brings_the_window_back_on_library() {
+    let mut world = World::live();
+    world.rt.state.navigate(|nav| nav.go(Route::Sync));
+    close_window(&mut world);
+    world.tray.pick("open-window");
+    world.frame();
+    let window = world.rt.state.window.as_ref();
+    assert_eq!(
+        window.map(|window| window.nav.route()),
+        Some(&Route::Library)
+    );
+}
+
+#[test]
+fn the_attention_and_failed_update_items_open_library_from_any_page() {
+    let mut world = World::live();
+    for id in ["review-copies", "library-updates"] {
+        world.rt.state.navigate(|nav| nav.go(Route::Sync));
+        world.tray.pick(id);
+        world.frame();
+        let window = world.rt.state.window.as_ref();
+        assert_eq!(
+            window.map(|window| window.nav.route()),
+            Some(&Route::Library),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn every_click_shows_the_menu_except_a_left_click_on_windows_which_opens_the_window() {
+    let mut world = World::live();
+    assert_eq!(world.tray.menu_on_primary_click(), !cfg!(windows));
+    close_window(&mut world);
+    world.tray.send(TrayEvent::Activate { token: None });
+    world.frame();
+    assert!(world.rt.state.window.is_some());
+}
+
+/// Creates presets `names` in the library and returns their ids.
+fn presets(world: &mut World, names: &[&str]) -> Vec<PresetId> {
+    let client = world.rt.state.svc.client.clone();
+    for name in names {
+        let change = OrganizationChange::CreatePreset {
+            name: (*name).to_owned(),
+        };
+        let created = world.block_on(client.change_organization(change));
+        assert!(created.is_ok(), "{created:?}");
+    }
+    let snapshot = client.snapshot();
+    let library = snapshot.library.as_ref().map(|library| &library.library);
+    let presets = library
+        .map(|library| library.presets.as_slice())
+        .unwrap_or_default();
+    names
+        .iter()
+        .filter_map(|name| presets.iter().find(|preset| preset.name == *name))
+        .map(|preset| preset.id.clone())
+        .collect()
+}
+
+#[test]
+fn a_preset_picked_in_the_menu_switches_through_the_gate_and_the_menu_shows_it() {
+    let mut world = World::live();
+    let ids = presets(&mut world, &["Review", "Writing"]);
+    let [review, writing] = &ids[..] else {
+        panic!("the presets were not created");
+    };
+    let tray = world.tray.clone();
+    world.until("the menu lists the presets", |_| {
+        tray.rows().contains(&"[ ] Review".to_owned())
+    });
+    world.tray.pick(&format!("preset:{}", review.0));
+    world.frame();
+    let switching = Some(Activity::Switching {
+        preset: "Review".into(),
+    });
+    assert_eq!(world.rt.state.gate.change, switching);
+    let rows = world.tray.rows();
+    assert!(
+        rows.iter()
+            .any(|row| row.starts_with("Switching to Review…")),
+        "{rows:?}"
+    );
+    assert!(rows.contains(&"[ ] Writing (off)".to_owned()), "{rows:?}");
+    // The gate refuses a second switch while the first runs.
+    world.tray.pick(&format!("preset:{}", writing.0));
+    world.frame();
+    assert_eq!(world.rt.state.gate.change, switching);
+    world.until("the switch lands", |rt| rt.state.gate.change.is_none());
+    world.until("the menu checks Review", |_| {
+        tray.rows().contains(&"[x] Review".to_owned())
+    });
+    assert!(world.tray.rows().contains(&"[ ] Writing".to_owned()));
+}
+
+#[test]
+fn a_click_on_the_active_preset_sends_the_menu_again_as_the_model_has_it() {
+    let mut world = World::live();
+    let library = world.rt.state.snapshot.library.as_ref();
+    let active = library
+        .and_then(|library| {
+            resolved_active(&library.library.presets, &library.library.active_preset)
+        })
+        .map(|preset| preset.id.clone());
+    let Some(active) = active else {
+        panic!("the library has no active preset");
+    };
+    let (rows, sent) = (world.tray.rows(), world.tray.sent());
+    world.tray.pick(&format!("preset:{}", active.0));
+    world.frame();
+    assert!(world.rt.state.gate.change.is_none());
+    assert_eq!(world.tray.sent(), sent + 1);
+    assert_eq!(world.tray.rows(), rows);
+}
+
+#[test]
+fn the_glyph_shows_the_dot_and_on_linux_follows_the_desktop() -> Result<(), rune::TrayError> {
+    let live = World::live();
+    assert_eq!(live.tray.icon(), Some(super::icon::icon(false, false)?));
+    let mut snapshot = AppSnapshot::clone(&live.rt.state.snapshot);
+    drop(live);
+    snapshot.app_update.state = AppUpdateState::Ready {
+        version: AppVersion {
+            major: 0,
+            minor: 2,
+            patch: 0,
+            beta: None,
+        },
+        notes_url: "https://example.invalid/notes".into(),
+    };
+    let mut world = World::showing(snapshot);
+    assert_eq!(world.tray.icon(), Some(super::icon::icon(false, true)?));
+    world.tray.send(TrayEvent::ThemeChanged(true));
+    world.frame();
+    assert_eq!(world.tray.icon(), Some(super::icon::icon(true, true)?));
+    Ok(())
+}

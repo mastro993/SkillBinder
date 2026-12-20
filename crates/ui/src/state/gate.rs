@@ -1,6 +1,6 @@
 //! What the app refuses while work runs (spec rule 12, A7): a blocking change until it returns,
 //! the window's short work, and the command's own short changes. It lives outside the window, so
-//! a command, and the menu bar menu once it lands (#323), refuse the same.
+//! a command and the menu bar menu refuse the same.
 
 use crate::activity::Activity;
 use crate::state::State;

@@ -2,6 +2,8 @@
 
 Behavior: [menu-bar.md](../menu-bar.md). Decisions: [ADR 0020](../../adr/0020-stay-running-in-the-menu-bar.md), [ADR 0021](../../adr/0021-tray-through-tray-icon-and-ksni.md).
 
+Partly superseded by ADR 0043 and ADR 0047: the app is one Rune state that outlives the window, and Rune's `Tray` draws the menu on all three systems. The model below stands; the parts, events, running work, lifecycle, and dependencies are the GPUI design of ADR 0021, and [Native menu bar](../../architecture/native-menu-bar.md) describes how the app does it now.
+
 ## Parts
 
 ```mermaid

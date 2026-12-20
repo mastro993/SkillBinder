@@ -11,6 +11,7 @@ pub(crate) use ui::Ui;
 
 use crate::dialogs::DialogState;
 use crate::pages::Pages;
+use crate::tray::{self, ShowIcon, TrayState};
 use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
 use skillbinder_client::Client;
@@ -28,12 +29,14 @@ const MIN_WINDOW_SIZE: (f32, f32) = (860.0, 588.0);
 /// process after it. It runs once, on the UI thread, before any window closes for the quit.
 pub type OnQuit = Box<dyn FnOnce(&State)>;
 
-/// What the state reaches the world through: the app, the client, and the client's snapshots.
+/// What the state reaches the world through: the app, the client, the client's snapshots, and
+/// the system tray.
 pub struct Services {
     pub(crate) app: AppHandle<State>,
     pub(crate) client: Client,
     snapshots: watch::Receiver<Arc<AppSnapshot>>,
     on_quit: Option<OnQuit>,
+    pub(crate) show_icon: ShowIcon,
 }
 
 /// How the app starts.
@@ -50,10 +53,14 @@ pub struct State {
     pub(crate) svc: Services,
     pub(crate) snapshot: Arc<AppSnapshot>,
     pub(crate) gate: Gate,
+    pub(crate) tray: TrayState,
     pub(crate) attempts: Seq,
     /// Commands connected now, and requests still running (ADR 0022).
     pub(crate) connected: usize,
     open_failed: Option<String>,
+    /// The window opened at launch has yet to show; should Rune fail to create it, the app quits
+    /// as failed.
+    opening: bool,
     pub(crate) window: Option<WindowState>,
     /// What a native check holds on screen (ADR 0046).
     #[cfg(feature = "native-test")]
@@ -68,9 +75,18 @@ pub(crate) struct WindowState {
 }
 
 /// The app on `client`, starting as `launch` says; `on_quit` runs as it quits.
+///
+/// It runs on with no window while the menu bar icon shows (ADR 0020), which it puts up before it
+/// runs, so this is called on the main thread.
 pub fn app(client: Client, launch: Launch, on_quit: OnQuit) -> App<State> {
     let snapshots = client.subscribe();
-    app_on(client, snapshots, launch, on_quit)
+    app_on(
+        client,
+        snapshots,
+        launch,
+        on_quit,
+        Box::new(tray::system_tray),
+    )
 }
 
 pub(crate) fn app_on(
@@ -78,6 +94,7 @@ pub(crate) fn app_on(
     snapshots: watch::Receiver<Arc<AppSnapshot>>,
     launch: Launch,
     on_quit: OnQuit,
+    show_icon: ShowIcon,
 ) -> App<State> {
     let spec = AppSpec::<State> {
         setup: Some(setup),
@@ -88,12 +105,14 @@ pub(crate) fn app_on(
     };
     let (x, y) = TRAFFIC_LIGHTS_ORIGIN;
     let mut app = App::new(spec)
+        .keep_running()
         .titlebar(Titlebar::new(space::HEADER).traffic_lights(x, y))
         .on_close_request(on_close_request)
         .on_close(on_close)
         .on_reopen(on_reopen)
-        .on_open_failed(on_open_failed)
         .on_quit(quit);
+    let ready = app.handle();
+    app = app.on_ready(move |_| ready.update(|s, _| s.opening = false));
     for item in menu() {
         app = app.menu_item(item);
     }
@@ -101,22 +120,26 @@ pub(crate) fn app_on(
         app = app.windowless().accessory();
     }
     let snapshot = snapshots.borrow().clone();
-    let state = State {
+    let mut state = State {
         snapshot,
         svc: Services {
             app: app.handle(),
             client,
             snapshots,
             on_quit: Some(on_quit),
+            show_icon,
         },
         gate: Gate::default(),
+        tray: TrayState::default(),
         attempts: Seq::new(),
         connected: 0,
         open_failed: None,
+        opening: launch == Launch::Window,
         window: (launch == Launch::Window).then(WindowState::default),
         #[cfg(feature = "native-test")]
         holds: crate::test_controls::Holds::default(),
     };
+    tray::follow(&mut state);
     app.with_state(state)
 }
 
@@ -143,16 +166,26 @@ fn setup(s: &mut State, waker: Waker) {
     });
 }
 
-fn poll(s: &mut State, _: f64, _: &mut Tx) -> bool {
-    let latest = s.svc.snapshots.borrow().clone();
-    if Arc::ptr_eq(&latest, &s.snapshot) {
+/// Takes the newest snapshot, and follows it and the gate in the menu bar menu (ADR 0047).
+fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
+    // `keep_running` keeps Rune from finishing the app when it cannot create the launch window.
+    if s.opening
+        && let Some(reason) = s.svc.app.window_error()
+    {
+        s.opening = false;
+        fail_launch(s, &reason, tx);
         return false;
     }
-    s.snapshot = latest;
-    if let Some(window) = &mut s.window {
-        window.nav.follow(&s.snapshot);
+    let latest = s.svc.snapshots.borrow().clone();
+    let changed = !Arc::ptr_eq(&latest, &s.snapshot);
+    if changed {
+        s.snapshot = latest;
+        if let Some(window) = &mut s.window {
+            window.nav.follow(&s.snapshot);
+        }
     }
-    true
+    tray::follow(s);
+    changed
 }
 
 /// Closing the window while a command needs the app hides it instead, so the app runs on for
@@ -184,7 +217,7 @@ fn on_reopen(s: &mut State, visible: bool, _: &mut Tx) -> bool {
 }
 
 /// The window opened at launch could not open: the app quits as failed, once drained.
-fn on_open_failed(s: &mut State, reason: &str, tx: &mut Tx) {
+fn fail_launch(s: &mut State, reason: &str, tx: &mut Tx) {
     s.open_failed = Some(reason.to_owned());
     quit(s, tx);
 }
@@ -201,12 +234,17 @@ impl State {
         self.open_failed.as_deref()
     }
 
-    /// Quits when nothing shows the app and nothing needs it: no window, and no command connected
-    /// or running (ADR 0022). The menu bar icon, once it lands (#323), keeps it running too.
+    /// Quits when nothing shows the app and nothing needs it.
     pub fn quit_if_unseen(&self) {
-        if self.window.is_none() && self.connected == 0 {
+        if self.unseen() {
             self.svc.app.quit();
         }
+    }
+
+    /// No window, no menu bar icon that a tray host shows (ADR 0020), and no command connected or
+    /// running (ADR 0022).
+    pub(crate) fn unseen(&self) -> bool {
+        self.window.is_none() && !self.tray.shows() && self.connected == 0
     }
 
     /// Shows the window, on Library unless it shows already.
@@ -216,8 +254,12 @@ impl State {
         self.svc.app.open();
     }
 
+    /// Forgets the window's part. While the icon shows, the Dock icon goes with the window.
     fn leave_window(&mut self) {
         self.window = None;
+        if self.tray.shows() {
+            self.svc.app.set_dock_icon(false);
+        }
     }
 
     /// Moves the window's page as `step` says, closing what belongs to the page left; a page
