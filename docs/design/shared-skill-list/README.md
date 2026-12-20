@@ -1,6 +1,6 @@
 # Shared skill list design reference
 
-The owner approved variant C, "Add menu", of `prototypes/place-pages.html` on 2026-11-30, for [ADR 0042](../../adr/0042-library-and-place-pages-share-one-skill-list.md). It is the design reference for the place pages on the shared skill list. Build its layout, hierarchy, copy, icons, states, and behavior with GPUI Kit components first. Its sizes and colors are guidance (see [scoped-pages](../scoped-pages/README.md#build-with-kit)). The settled points are in [decisions.md](decisions.md).
+The owner approved variant C, "Add menu", of `prototypes/place-pages.html` on 2026-11-30, for [ADR 0042](../../adr/0042-library-and-place-pages-share-one-skill-list.md). It is the design reference for the place pages on the shared skill list. Build its layout, hierarchy, copy, icons, states, and behavior with rune-kit components first; Library is the first page on the shared list in the Rune build ([spec](../../specs/shared-skill-list.md#the-rune-build)). Its sizes and colors are guidance (see [scoped-pages](../scoped-pages/README.md#build-with-kit)). The settled points are in [decisions.md](decisions.md).
 
 ![Variant C on acme-web](screenshots/workspace-page-C.png)
 

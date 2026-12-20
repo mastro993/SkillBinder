@@ -34,7 +34,7 @@ Run the commands below from the checkout's root. [Launch on the synthetic world]
    cargo run -p xtask --locked -- dev <name> -- --mcp
    ```
 
-   It stays attached until the app quits. Once cargo has built xtask, xtask prints the world's absolute path (`<world>` below), its projects folder, its Sync remote's `file://` URL, the command line, and `Inspector: rune inspect --socket <path>`; `<socket>` below is that path. Only then does cargo build and start the app, which prints its own `Inspector:` line on stderr once it runs. The socket line arrives before the app is built, so retry `rune inspect --socket <socket> wait --key library-search --timeout 30` while it can't connect. If it times out, read `tree`: "Loading the library…" there means the world was never onboarded, so quit, do step 2, and launch again. The window opens without taking focus; leave it in the background. Launching a world that already runs only brings its window forward.
+   It stays attached until the app quits. Once cargo has built xtask, xtask prints the world's absolute path (`<world>` below), its projects folder, its Sync remote's `file://` URL, the command line, and `Inspector: rune inspect --socket <path>`; `<socket>` below is that path. Only then does cargo build and start the app, which prints its own `Inspector:` line on stderr once it runs. The socket line arrives before the app is built, so retry `rune inspect --socket <socket> wait --key skill-list-search --timeout 30` while it can't connect. If it times out, read `tree`: "Loading the library…" there means the world was never onboarded, so quit, do step 2, and launch again. The window opens without taking focus; leave it in the background. Launching a world that already runs only brings its window forward.
 
 4. **Fill the library and add the workspaces once**, while the app runs, on the world's command line:
 
@@ -57,13 +57,13 @@ Run the commands below from the checkout's root. [Launch on the synthetic world]
 ```sh
 rune inspect --socket <socket> tree
 rune inspect --socket <socket> input '[{"type":"click","key":"nav-library"}]'
-rune inspect --socket <socket> wait --key library-search --timeout 10
+rune inspect --socket <socket> wait --key skill-list-search --timeout 10
 rune inspect --socket <socket> snap <new path>.png
 ```
 
 - `tree` answers `{frame, idle, revision, window, tree: {elements, accessibility}}`, each element with `key`, `path`, `role`, `label`, `description`, `text`, `focused`, and `rect`.
 - `tree` reads the last drawn frame. In the background (replies say `"offscreen": true`) it can lag behind a change made outside the window, such as on the command line: `wait` for the text or key you expect first, which draws a new frame.
-- Keys to know: `nav-library`, `nav-explore`, `nav-sync`, `nav-settings`, `nav-universal`, `nav-agent-<id>`, `nav-workspace-<id>`, `library-search`, `test-controls`.
+- Keys to know: `nav-library`, `nav-explore`, `nav-sync`, `nav-settings`, `nav-universal`, `nav-agent-<id>`, `nav-workspace-<id>`, `skill-list-search`, `test-controls`.
 - `input` takes a JSON array of events: `{"type":"click","key":"…"}`, `{"type":"type","text":"…"}`, `{"type":"key","name":"Escape"}` (a key's `name` is case-sensitive).
 - `wait` takes `--text` (visible text) or `--key`, never an accessible description; `--timeout` is in seconds.
 

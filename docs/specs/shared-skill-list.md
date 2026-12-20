@@ -78,6 +78,8 @@ Decisions:
 
 ## Design
 
+This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says how the Rune port realizes it.
+
 ```mermaid
 flowchart LR
   R[Route] --> P[ListProfile]
@@ -111,17 +113,29 @@ flowchart LR
   - The list is one card of `row_frame` rows that dispatch on `ListEntry`: `skill_row` for library skills, and `found_row` for found ones.
   - The grid is `skill_card` for library skills, plus a found tile built from the same design-system `SkillCard` with the found row's chip, footer, and buttons (A4).
   - `page_list`'s merge by slug and its nothing-on line (A5) move into the list. `found_tools` goes.
-- **The fold** (A1): `SegmentedFilter` in `crates/design` gains a collapsed form. It is a small `Button` with the chosen segment, its count, and a chevron, opening the design system's `Menu`. The toolbar chooses it below a breakpoint constant beside `NARROW_LIST` in `skillbinder_design::library`, measured with `content_width`.
+- **The fold** (A1): `SegmentedFilter` in `crates/design` gains a collapsed form. It is a small `Button` with the chosen segment, its count, and a chevron, opening the design system's `Menu`. The toolbar chooses it below a breakpoint constant beside `NARROW_LIST` in `skillbinder_design::library`, measured from the page column's laid-out width.
 - **One empty state** (D2): narrowing to nothing shows "No skills match" with Clear filters, which resets the profile's filter and the search. A page with nothing to list keeps its own empty state: Library's `library_empty` or folder note, a workspace's with Add skill, an agent's with Add skill.
 - **Add skill's menu** (D7):
-  - A new design-system molecule, `SplitButton`, is built from GPUI Kit's `DropdownButton` through its public API, with its menu drawn by the design system's `Menu`.
-  - Following the new-component rule in AGENTS.md, it gets one flat file, its tier in the doc comment, a test-window test of its states and accessible names ("Add skill", "More ways to add"), a gallery entry, and a README catalog row.
+  - A new design-system molecule, `SplitButton`, is built from the kit's button and menu through their public API.
+  - Following the new-component rule in AGENTS.md, it gets one flat file, its tier in the doc comment, a headless test of its states and accessible names ("Add skill", "More ways to add"), a story, and a README catalog row.
   - `add_skill_button` in `skill_picker.rs` uses it on the place pages. Its items call `open_skill_picker`, `open_import_dialog_for`, and `ignore_found`.
 - **Workspace row trigger** (D3): `workspace_agents_button` in `workspace_page/agents.rs` drops its text label ("All agents", a name, or a count) and keeps the logo stack and chevron. Its accessible name keeps naming the agents. The menu is unchanged.
 - **Cleanup:**
   - These go: `scoped_page`, `scoped_list`, `page_list`, `found_tools`, `library_results`, `empty_results`, and the per-page `workspace_list` and `agent_list` builders.
   - `render_library`, `render_workspace`, and `render_agent_page` shrink to building their profile and their empty state.
 - **Rollout:** UI only, with no stored data and no feature flag. The view preference keeps its key.
+
+## The Rune build
+
+Library is the first page on the shared list in the Rune build; the place pages, Explore, and Plugins reuse its parts as they are ported.
+
+- **Derivation.** `crates/ui/src/snapshot_query.rs` stays pure: a `Query` (folder tab, search, filter, and the skill whose popover is open, which stays listed) gives `library_skills` and `filter_counts`, and `Places` gives each skill's `SkillPlaces`, its agents and workspaces for the placement area and the popover. Unit tests cover the segments, Updates, the search, and the counts.
+- **Page state.** The window keeps `LibraryPage`: the search, the folder tab, the filter, the layout shown, the folders' edit and drag, the open menu, and the skill whose popover is open. It lasts the session; the layout is saved to preferences, shown at once and restored if the save is refused.
+- **Toolbar** (`pages/library/toolbar.rs`): rune-kit's text input, its segmented control with a count after each label, the design system's toggle chip for Updates, and an icon segmented control for List and Grid. Below `FOLD_SEGMENTS` of the page column's laid-out width the segments fold into an outline button, "Show: <segment>", whose rune-kit menu picks a segment; Updates and the layout stay.
+- **List and grid** (`pages/library/list.rs`): List is one card of rune-kit list rows divided by inset hairlines; Grid is the design system's skill cards in auto-filled columns. Each row or tile ends in its warning glyph and place trigger, and its context menu holds "Active in <preset>" and Move to folder. Empty states use the design system's empty state.
+- **Placement** (`place_popover.rs`): the trigger and the popover, drawn on rune-kit's raised popover and anchored to the trigger, with pills from the design system's toggle chip. A pill's change runs through the progress strip as a blocking change.
+- **Not yet on Rune:** the place pages' profile and `PlaceFilter`, found rows, and Add skill's split button come with the place pages; plugin skills with Plugins; a row's Update with the update review.
+- **Tests.** Headless runtime tests in `crates/ui` cover each acceptance item Library owns ([ADR 0046](../adr/0046-native-checks-run-on-runes-headless-runtime-and-inspector.md)), and the native smoke opens a row's popover and a folder tab on its seeded world.
 
 ## Acceptance
 
@@ -176,7 +190,7 @@ Checks 2–8 run on a development world (`xtask dev`), with its projects added a
    - Checks: 2 (without the Add menu), 3, 4, 6, 9.
    - Tests:
      - derivation tests of the segments and counts;
-     - a design test-window test of the folded `SegmentedFilter`;
+     - a design-crate headless test of the folded `SegmentedFilter`;
      - a native check of the carry-over and of Grid.
    - Docs: `docs/features/native/workspaces-and-scanning.md`, `docs/features/native/ignored-skills.md`, and the design system's README.
    - Depends on: 1.
@@ -187,7 +201,7 @@ Checks 2–8 run on a development world (`xtask dev`), with its projects added a
      - `workspace_agents_button` without its label.
    - Checks: 2, 7, 8.
    - Tests:
-     - a design test-window test of `SplitButton`;
+     - a design-crate headless test of `SplitButton`;
      - UI tests that the menu's items call the picker, the narrowed import, and ignore;
      - a native check of the menu and the row.
    - Docs:
