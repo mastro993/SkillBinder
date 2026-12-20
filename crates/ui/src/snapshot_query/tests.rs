@@ -448,6 +448,11 @@ fn a_pill_reads_the_agent_whose_logo_it_shows_and_counts_the_others() {
     let api = &places.workspaces[1].entries;
     assert_eq!(labels(api), ["Claude Code +1"]);
     assert_eq!(api[0].names(), ["Claude Code", "Cline"]);
+    assert_eq!(
+        api[0].detail().as_deref(),
+        Some("Claude Code, Cline"),
+        "a shared workspace pill's tooltip names who else gets the skill"
+    );
     assert_eq!(places.agents[0].names(), ["Amp", "Codex"]);
 }
 
@@ -460,7 +465,11 @@ fn a_name_holding_a_comma_stays_one_agent() {
     let api = &places.workspaces[1].entries[0];
     assert_eq!(api.names(), ["Claude Code", "Acme, Inc."]);
     assert_eq!(api.label(), "Claude Code +1");
-    assert_eq!(api.detail(), None, "the row's name already lists them");
+    assert_eq!(
+        api.detail().as_deref(),
+        Some("Claude Code, Acme, Inc."),
+        "the tooltip names the agent the label counts"
+    );
 }
 
 #[test]

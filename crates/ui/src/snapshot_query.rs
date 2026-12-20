@@ -68,12 +68,12 @@ impl Entry {
         }
     }
 
-    /// The tooltip's second line: the agents that read the directory, when the name does not
-    /// already say it.
+    /// The tooltip's second line: the agents that read the directory, when the pill's label does
+    /// not already say it, as Universal's and a counted one's do not.
     pub(crate) fn detail(&self) -> Option<String> {
         let universal = matches!(self.row.reader, Reader::Universal(_));
         let listed = self.readers.join(NAME_SEPARATOR);
-        ((universal || self.readers.len() > 1) && listed != self.row.name).then_some(listed)
+        ((universal || self.readers.len() > 1) && listed != self.label()).then_some(listed)
     }
 }
 
