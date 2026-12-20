@@ -235,3 +235,33 @@ fn the_glyph_shows_the_dot_and_on_linux_follows_the_desktop() -> Result<(), rune
     assert_eq!(world.tray.icon(), Some(super::icon::icon(true, true)?));
     Ok(())
 }
+
+#[test]
+fn a_switch_the_engine_refuses_shows_why_and_leaves_the_previous_preset_checked() {
+    let mut world = World::live();
+    let tray = world.tray.clone();
+    let checked = tray.rows().into_iter().find(|row| row.starts_with("[x] "));
+    assert!(checked.is_some(), "a preset is checked");
+    // The window knows a preset the engine doesn't, so the engine refuses the switch.
+    world.rt.update(|s, _| {
+        let gone = PresetId("gone".into());
+        if let Some(library) = &mut std::sync::Arc::make_mut(&mut s.snapshot).library {
+            let presets = &mut library.library.presets;
+            if let Some(mut preset) = presets.first().cloned() {
+                (preset.id, preset.name) = (gone.clone(), "Review".into());
+                presets.push(preset);
+            }
+        }
+        super::dispatch::activate_preset(s, gone);
+    });
+    world.frame();
+    let switching = Some(Change::Running(Activity::Switching {
+        preset: "Review".into(),
+    }));
+    assert_eq!(world.rt.state.gate.change, switching);
+    world.until("the switch ends", |rt| rt.state.gate.change.is_none());
+    assert!(world.shows("global-error"));
+    assert!(!world.shows("toast-message"));
+    let now = tray.rows().into_iter().find(|row| row.starts_with("[x] "));
+    assert_eq!(now, checked, "the previous preset stays checked");
+}
