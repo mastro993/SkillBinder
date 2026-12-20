@@ -7,7 +7,7 @@
 
 use crate::tokens::{radius, text};
 use rune::{Color, Shadow};
-use rune_kit::{Elevation, Kit, KitExt, Palette, Radius, StateColors, Type};
+use rune_kit::{CheckboxColors, Elevation, Kit, KitExt, Palette, Radius, StateColors, Type};
 
 /// `light` or `night` in the mode.
 fn rgb(dark: bool, light: u32, night: u32) -> Color {
@@ -62,7 +62,7 @@ pub fn kit(dark: bool) -> Kit {
             std_icon_strong: rgb(dark, 0x1B1E23, 0xE9EBEE),
             bg_contrast: rgb(dark, 0x1B1E23, 0xE9EBEE),
             bg_inverse: rgb(dark, 0x1B1E23, 0xE9EBEE),
-            bg_icon_button_contrast: rgb(dark, 0x1B1E23, 0xE9EBEE),
+            bg_icon_button_contrast: Color::srgb(0x0077B6),
             surface_float: rgb(dark, 0x1B1E23, 0xE9EBEE),
             text_muted: rgb(dark, 0x5F646B, 0xA0A5AB),
             text_weak: rgb(dark, 0x5F646B, 0xA0A5AB),
@@ -136,6 +136,9 @@ pub fn kit(dark: bool) -> Kit {
         glyph: crate::glyphs::glyphs(base.glyph),
         ..base
     };
+    // A selected checkbox is primary with its foreground mark (DESIGN.md § Colors).
+    let (fill, mark) = (kit.c.bg_accent, kit.c.submit_fg);
+    kit.metrics.checkbox = Some(CheckboxColors { fill, border: fill, mark, ..CheckboxColors::kit(&kit) });
     kit.set_ext(Extra::new(dark));
     kit
 }

@@ -58,6 +58,19 @@ mod tests {
     }
 
     #[test]
+    fn the_primary_button_and_a_ticked_checkbox_are_white_on_the_accent_in_both_modes() {
+        use rune_kit::{ButtonSkin, ButtonVariant};
+        let (accent, white) = (Color::srgb(0x0077B6), Color::srgb(0xFFFFFF));
+        for dark in [false, true] {
+            let k = kit(dark);
+            let skin = ButtonSkin::for_variant(&k, ButtonVariant::Submit);
+            assert_eq!((skin.fill, skin.ink), (accent, white), "dark: {dark}");
+            let checkbox = k.metrics.checkbox.map(|c| (c.fill, c.mark));
+            assert_eq!(checkbox, Some((accent, white)), "dark: {dark}");
+        }
+    }
+
+    #[test]
     fn extra_is_read_from_the_kit_in_its_mode() {
         assert_eq!(
             kit(false).ext::<Extra>().sidebar_foreground,
