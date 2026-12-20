@@ -9,6 +9,7 @@ mod listing;
 use super::{DialogState, ImportSkills, Phase, prepared};
 use crate::snapshot_query::fixture::{Fixture, HOME};
 use crate::testing::World;
+use rune::rune_json::Value;
 use skillbinder_proto::*;
 
 /// Kit's key for the dialog's panel.
@@ -148,4 +149,16 @@ fn name_of(world: &World, key: &str) -> Option<String> {
         .into_iter()
         .find(|element| element.key.as_deref() == Some(key));
     keyed.and_then(|element| element.accessible_name)
+}
+
+/// What assistive technology reads as the description of the element keyed `key`.
+fn description_of(world: &World, key: &str) -> Option<String> {
+    fn find(node: &Value, key: &str) -> Option<String> {
+        if node["key"] == key {
+            return node["description"].as_str().map(str::to_owned);
+        }
+        let children = node["children"].as_array()?;
+        children.iter().find_map(|child| find(child, key))
+    }
+    find(&world.rt.accessibility_json(), key)
 }

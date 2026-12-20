@@ -1,6 +1,7 @@
 //! A found skill's versions in its row (D4, D5, D9): one version's details and the copies it
 //! replaces, or the "N versions" disclosure that opens a radio per version, each with its
-//! details. Choosing a radio plans that version.
+//! details. Choosing a radio plans that version. The kit hides a radio's custom content from
+//! assistive technology, so each radio's description reads the same details.
 
 use super::{ImportSkills, choose_version, edit};
 use crate::pages::import::found::location_label;
@@ -48,7 +49,8 @@ fn version_label(version: &Candidate) -> String {
 pub(super) fn view(s: &State, dialog: &ImportSkills, found: &Row<'_>, k: &Kit) -> El {
     let key = found.key();
     let versions = &found.skill.versions;
-    let replaced = replacements(s, found, k);
+    let replacing = replacing(&s.snapshot, found);
+    let replaced = replacements(&replacing, key, k);
     let shown = found.shown();
     let column = col()
         .key(format!("import-versions-{key}"))
@@ -105,21 +107,18 @@ pub(super) fn view(s: &State, dialog: &ImportSkills, found: &Row<'_>, k: &Kit) -
                     .color(k.c.text_base),
             )
             .children(matches);
+        let replaces = if planned { replacing.as_slice() } else { &[] };
         let about = col()
             .min_w(0.0)
             .gap(space::XXS)
             .child(named)
             .child(details(&s.snapshot, version, k))
-            .children(
-                planned
-                    .then(|| replacements(s, found, k))
-                    .into_iter()
-                    .flatten(),
-            );
+            .children(replacements(replaces, key, k));
         let (key, id) = (key.to_owned(), version.id.clone());
         radios = radios.item(
             RadioItem::new(label, chosen == Some(&version.id))
                 .key(format!("import-version-{}", version.id))
+                .description(description(&s.snapshot, version, replaces))
                 .content(about)
                 .aria_disabled(!importable(version))
                 .on_select(move |s: &mut State| choose_version(s, &key, &id)),
@@ -146,25 +145,53 @@ fn details(snapshot: &AppSnapshot, version: &Candidate, k: &Kit) -> El {
             .truncate()
             .min_w(0.0)
     };
-    let places = version
-        .locations
-        .iter()
-        .map(|location| muted(location_label(location, snapshot)));
-    let size = format!(
-        "{} files · {} bytes",
-        version.file_count, version.total_bytes
-    );
     let facts = row()
         .min_w(0.0)
         .wrap()
         .gap(space::LG)
-        .children(places)
-        .child(muted(size));
+        .children(places(snapshot, version).into_iter().map(muted))
+        .child(muted(size(version)));
     col()
         .min_w(0.0)
         .gap(space::XXS)
         .child(facts)
         .children(messages(version, k))
+}
+
+/// A version's locations as "directory · readers".
+fn places(snapshot: &AppSnapshot, version: &Candidate) -> Vec<String> {
+    let locations = version.locations.iter();
+    locations
+        .map(|location| location_label(location, snapshot))
+        .collect()
+}
+
+/// A version's size as "N files · B bytes".
+fn size(version: &Candidate) -> String {
+    format!(
+        "{} files · {} bytes",
+        version.file_count, version.total_bytes
+    )
+}
+
+/// What a version's radio reads to assistive technology besides its label: whether it matches
+/// its source, its details, and the copies it replaces, each a sentence.
+fn description(snapshot: &AppSnapshot, version: &Candidate, replaces: &[String]) -> String {
+    let source = version.matches_source.then(|| "Matches source".to_owned());
+    let messages = version
+        .messages
+        .iter()
+        .map(|message| message.message.clone());
+    let sentences = source
+        .into_iter()
+        .chain(places(snapshot, version))
+        .chain([size(version)])
+        .chain(messages)
+        .chain(replaces.iter().cloned());
+    sentences
+        .map(|sentence| format!("{}.", sentence.trim_end_matches('.')))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A version's validation messages, a blocking one in the danger tone.
@@ -182,30 +209,36 @@ fn messages(version: &Candidate, k: &Kit) -> Vec<El> {
         .collect()
 }
 
-/// "Replaces the copy in <place>." for each copy the planned version replaces.
-fn replacements(s: &State, found: &Row<'_>, k: &Kit) -> Vec<El> {
-    let snapshot = &s.snapshot;
+/// "Replaces the copy in <place>." for each copy the planned version of `found` replaces.
+fn replacing(snapshot: &AppSnapshot, found: &Row<'_>) -> Vec<String> {
     let replaces = found.item.map_or(&[][..], |item| item.replaces.as_slice());
     replaces
         .iter()
-        .enumerate()
-        .map(|(index, directory)| {
+        .map(|directory| {
             let place = replaced_in(
                 directory,
                 &snapshot.agents,
                 &snapshot.workspaces,
                 &snapshot.home,
             );
-            let key = format!("import-replaces-{}-{index}", found.key());
-            warning_notice(key, format!("Replaces the copy in {place}."), k)
+            format!("Replaces the copy in {place}.")
         })
+        .collect()
+}
+
+/// `replaces` as warnings in the row keyed `key`.
+fn replacements(replaces: &[String], key: &str, k: &Kit) -> Vec<El> {
+    let lines = replaces.iter().enumerate();
+    lines
+        .map(|(index, line)| warning_notice(format!("import-replaces-{key}-{index}"), line, k))
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skillbinder_proto::CandidateId;
+    use crate::snapshot_query::fixture::Fixture;
+    use skillbinder_proto::{CandidateId, ValidationMessage};
 
     fn version(modified: Option<u64>, validation: ValidationStatus, files: u64) -> Candidate {
         Candidate {
@@ -244,5 +277,21 @@ mod tests {
         );
         assert!(!importable(&blocked));
         assert!(!importable(&version(None, ValidationStatus::Valid, 0)));
+    }
+
+    #[test]
+    fn a_version_describes_each_fact_as_one_sentence() {
+        let mut matching = version(None, ValidationStatus::Warning, 2);
+        matching.matches_source = true;
+        matching.messages = vec![ValidationMessage {
+            status: ValidationStatus::Warning,
+            message: "The description is long.".to_owned(),
+        }];
+        let replaces = ["Replaces the copy in Codex.".to_owned()];
+        assert_eq!(
+            description(&Fixture::new().build(), &matching, &replaces),
+            "Matches source. 2 files · 1 bytes. The description is long. \
+             Replaces the copy in Codex."
+        );
     }
 }

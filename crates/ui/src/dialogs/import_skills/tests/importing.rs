@@ -2,8 +2,10 @@
 //! between, and leaving without importing (criteria 6 and 7).
 
 use super::super::{Phase, version_planned};
-use super::{DIALOG, check, dialog, found, name_of, open, version, world};
+use super::{DIALOG, check, description_of, dialog, found, name_of, open, version, world};
 use crate::activity::Activity;
+use crate::pages::import::found::location_label;
+use crate::snapshot_query::fixture::HOME;
 use crate::state::Change;
 use rune::Key;
 use skillbinder_proto::{AppError, CandidateId};
@@ -108,6 +110,7 @@ fn a_row_with_versions_plans_the_one_chosen() {
         .plan
         .items
         .retain(|item| item.candidate_id == first.id);
+    planned.plan.items[0].replaces = vec![format!("{HOME}/code/web/.agents/skills")];
     open(&mut world, planned);
     assert_eq!(
         name_of(&world, "import-versions-toggle-review").as_deref(),
@@ -115,7 +118,37 @@ fn a_row_with_versions_plans_the_one_chosen() {
     );
     world.rt.click("import-versions-toggle-review");
     world.frame();
-    let second_radio = format!("import-version-{}", second.id);
+    let (first_radio, second_radio) = (
+        format!("import-version-{}", first.id),
+        format!("import-version-{}", second.id),
+    );
+
+    // Both read "Modified at an unknown time", so their descriptions tell them apart.
+    assert_eq!(
+        name_of(&world, &first_radio),
+        name_of(&world, &second_radio)
+    );
+    let snapshot = &world.rt.state.snapshot;
+    let (here, there) = (
+        location_label(&first.locations[0], snapshot),
+        location_label(&second.locations[0], snapshot),
+    );
+    let first_reads = description_of(&world, &first_radio).unwrap_or_default();
+    let second_reads = description_of(&world, &second_radio).unwrap_or_default();
+    assert!(
+        first_reads.starts_with(&format!("{here}.")),
+        "{first_reads}"
+    );
+    assert!(
+        second_reads.starts_with(&format!("{there}.")),
+        "{second_reads}"
+    );
+    assert!(
+        first_reads.contains("1 files · 10 bytes. Replaces the copy in "),
+        "the planned version reads what it replaces: {first_reads}"
+    );
+    assert!(!second_reads.contains("Replaces"), "{second_reads}");
+
     world.rt.click(&second_radio);
     world.frame();
     assert!(
