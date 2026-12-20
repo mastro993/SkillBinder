@@ -99,6 +99,8 @@ pub(crate) struct Strip {
     stage: Stage,
     /// When the change returned, from the first frame after it did.
     returned: Option<f64>,
+    /// What the last frame drew, so a frame that draws something else asks for its motion.
+    drawn: Shown,
 }
 
 impl Strip {
@@ -110,6 +112,7 @@ impl Strip {
             percent: 0,
             step: None,
             stage: Stage::Working,
+            drawn: Shown::Blocker,
             returned: None,
         }
     }

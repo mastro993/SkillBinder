@@ -8,7 +8,7 @@ mod tests;
 
 use crate::state::{State, WindowState};
 use rune::{El, Tx, WakeKey, text};
-use rune_kit::{Kit, Toast as KitToast, ToastRegion};
+use rune_kit::{Kit, Toast as KitToast};
 use skillbinder_design::icons::CHECK_CIRCLE;
 use skillbinder_design::tokens::text as style;
 use std::time::Duration;
@@ -102,7 +102,7 @@ fn close(s: &mut State) {
     }
 }
 
-/// The shown toast in Kit's toast region at the window's bottom-right corner, if one shows.
+/// The shown toast, for Kit's toast region at the window's bottom-right corner, if one shows.
 pub(crate) fn view(window: &WindowState, k: &Kit) -> Option<El> {
     let toast = window.toast.as_ref()?;
     let message = text(toast.message.as_str())
@@ -115,7 +115,7 @@ pub(crate) fn view(window: &WindowState, k: &Kit) -> Option<El> {
     if toast.hovered {
         shown = shown.on_close(close);
     }
-    Some(ToastRegion::new().toast(shown.build(k)).build(k))
+    Some(shown.build(k))
 }
 
 /// Whether a native check holds the toast.

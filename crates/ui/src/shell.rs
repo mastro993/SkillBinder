@@ -11,9 +11,9 @@ use crate::pages::library;
 use crate::state::{Route, State, WindowState};
 use crate::{dialogs, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
-use rune_kit::{Callout, Kit};
+use rune_kit::{Callout, Kit, ToastRegion};
 use skillbinder_design::kit::kit;
-use skillbinder_design::tokens::{space, text as style};
+use skillbinder_design::tokens::text as style;
 use skillbinder_design::{HEADER_HEIGHT, page};
 
 pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
@@ -25,8 +25,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let route = window.nav.route();
     let shown = page(s, window, route, &k, &mut layer);
     dialogs::view(s, &window.dialog, &k, &mut layer);
-    layer.extend(error_notice(s, window, &k));
-    layer.extend(toasts::view(window, &k));
+    layer.extend(notices(s, window, &k));
     layer.extend(top(s, window, &k));
     let column = col()
         .key("column")
@@ -86,6 +85,22 @@ fn top(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
 
 /// Why the window's last change, or the app's work in the background, did not take effect, at
 /// the window's bottom-right corner until a page or a change replaces it.
+/// Kit's toast region at the window's bottom-right corner: the error notice over the toast, one
+/// stack, so neither covers the other.
+fn notices(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
+    let notice = error_notice(s, window, k);
+    let shown: Vec<El> = notice.into_iter().chain(toasts::view(window, k)).collect();
+    if shown.is_empty() {
+        return None;
+    }
+    Some(
+        shown
+            .into_iter()
+            .fold(ToastRegion::new(), ToastRegion::toast)
+            .build(k),
+    )
+}
+
 fn error_notice(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
     let error = window
         .error
@@ -99,8 +114,7 @@ fn error_notice(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
         ))
         .build(k)
         .key("global-error")
-        .max_w(page::NOTICE_WIDTH)
-        .pin(None, None, Some(space::XL), Some(space::XL));
+        .max_w(page::NOTICE_WIDTH);
     Some(notice)
 }
 

@@ -251,11 +251,16 @@ fn an_answer_that_failed_shows_why_until_the_next_answer() {
     world.frame();
     world.until("the answer returns", |rt| rt.state.gate.attempt.is_none());
     assert!(world.shows("global-error"));
-    world.rt.click("copies-review-yes-1");
+    world.rt.click("copies-review-no-1");
     world.frame();
-    assert!(!world.shows("global-error"), "the next answer clears it");
-    world.until("the retry returns", |rt| rt.state.gate.attempt.is_none());
-    assert!(!world.shows("global-error"), "the retry worked");
+    assert!(!world.shows("global-error"), "Skip clears it");
+    world.rt.click("copies-review-yes-0");
+    world.frame();
+    world.until("the answer returns", |rt| rt.state.gate.attempt.is_none());
+    assert!(world.shows("global-error"));
+    world.rt.click("copies-review-no-0");
+    world.frame();
+    assert!(!world.shows("global-error"), "Keep clears it");
 }
 
 #[test]

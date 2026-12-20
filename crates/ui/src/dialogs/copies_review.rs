@@ -187,16 +187,16 @@ fn answer(s: &mut State, answer: Answer, copy: &ManagedCopy) {
     review
         .answers
         .insert((copy.directory.clone(), copy.skill.clone()), answer);
+    // A new answer, Skip included, replaces what the last one's failure showed.
+    if let Some(window) = &mut s.window {
+        window.error = None;
+    }
     let choice = match answer {
         Answer::Skip => return,
         Answer::Retry => None,
         Answer::Replace | Answer::Remove => Some(CopyChoice::Replace),
         Answer::Keep => Some(CopyChoice::Keep),
     };
-    // A new answer replaces what the last one's failure showed.
-    if let Some(window) = &mut s.window {
-        window.error = None;
-    }
     let attempt = s.attempts.next();
     s.gate.attempt = Some(attempt);
     let (app, client, copy) = (s.svc.app.clone(), s.svc.client.clone(), copy.clone());

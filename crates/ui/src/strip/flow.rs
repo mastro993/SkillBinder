@@ -91,7 +91,7 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
     };
     strip.follow(s.snapshot.activation.as_ref());
     strip.recount(copies);
-    let before = strip.shown();
+    let drawn = strip.drawn.clone();
     match strip.tick(now, held, copies) {
         Tick::Stays(Some(due)) => tx.wake_at_key(WAKE, due),
         Tick::Stays(None) | Tick::Ends(Finish::Done) => {}
@@ -106,8 +106,12 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
         }
     }
     // Rune applies a frame no input in the window caused at once, so the reveal, a new percent,
-    // the Done pill and the end ask for their motion.
-    if window.strip.as_ref().map(Strip::shown) != Some(before) {
+    // the landing's 100%, the Done pill and the end ask for their motion.
+    let shown = window.strip.as_mut().map(|strip| {
+        strip.drawn = strip.shown();
+        strip.drawn.clone()
+    });
+    if shown != Some(drawn) {
         tx.animated();
     }
 }

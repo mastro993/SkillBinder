@@ -7,7 +7,9 @@ use crate::state::{Change, Nav, Route};
 use crate::strip::block;
 use crate::testing::World;
 use rune::{CloseResponse, Key, QuitReason};
-use skillbinder_proto::{AppError, AppResult, AppSnapshot, CopyState, ManagedCopy, SkillId};
+use skillbinder_proto::{
+    ActivationProgress, AppError, AppResult, AppSnapshot, CopyState, ManagedCopy, SkillId,
+};
 use tokio::sync::oneshot;
 
 type Returns = oneshot::Sender<AppResult<Landing>>;
@@ -242,4 +244,53 @@ fn the_strip_and_the_toast_leave_with_motion_though_no_input_ends_them() {
     world.until("the toast shows", toasted);
     world.until("the toast closes", move |rt| !toasted(rt));
     assert!(world.leaving("toast"), "the toast leaves");
+}
+
+#[test]
+fn a_new_percent_moves_the_line_with_motion() {
+    let mut world = World::showing(Fixture::new().build());
+    let _sent = start(&mut world);
+    world.pass(0.3);
+    let mut snapshot = (*world.rt.state.snapshot).clone();
+    snapshot.activation = Some(ActivationProgress {
+        done: 1,
+        total: 2,
+        step: None,
+    });
+    world.publish(snapshot);
+    let elements = world.rt.elements();
+    let fill = elements
+        .iter()
+        .find(|e| e.key.as_deref() == Some("fill") && e.path.contains("activation-strip-progress"));
+    let Some(fill) = fill else {
+        panic!("the line has no fill");
+    };
+    assert!(
+        fill.rect[2] < fill.target[2],
+        "it grows toward 50%: {fill:?}"
+    );
+}
+
+#[test]
+fn a_refusal_while_the_last_toast_shows_stacks_above_it() {
+    let mut world = World::live();
+    let sent = start(&mut world);
+    returns(&mut world, sent, Ok(Landing::default()));
+    world.until("the strip ends", |rt| rt.state.gate.change.is_none());
+    let sent = start(&mut world);
+    world.pass(0.3);
+    returns(&mut world, sent, Err(AppError::storage()));
+    world.until("the strip ends", |rt| rt.state.gate.change.is_none());
+    world.pass(0.5);
+    let elements = world.rt.elements();
+    let rect = |key: &str| {
+        let shown = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key) && !e.exiting);
+        shown.map(|e| e.rect)
+    };
+    let (Some(error), Some(toast)) = (rect("global-error"), rect("toast")) else {
+        panic!("the error and the toast both show");
+    };
+    assert!(error[1] + error[3] <= toast[1], "{error:?} above {toast:?}");
 }
