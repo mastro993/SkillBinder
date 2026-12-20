@@ -79,3 +79,26 @@ fn the_controls_are_on_every_page() {
     run(&mut world, "Hold the end toast");
     assert!(world.rt.state.holds.toast);
 }
+
+#[test]
+fn the_controls_act_while_the_strip_blocks_input() {
+    use crate::activity::{Activity, Landing};
+    let mut world = World::live();
+    run(&mut world, "Hold the progress strip");
+    let work = async { Ok(Landing::default()) };
+    let activity = Activity::Switching {
+        preset: "Review".into(),
+    };
+    world
+        .rt
+        .update(move |s, _| crate::strip::block(s, activity, work, |_, _| {}));
+    world.frame();
+    world.until("the change returns", |rt| {
+        rt.state.gate.change == Some(crate::state::Change::Showing)
+    });
+    world.pass(1.0);
+    assert!(world.shows("activation-strip"), "held");
+    run(&mut world, "Release the progress strip");
+    assert!(!world.shows("activation-strip-layer"));
+    assert!(world.shows("toast-message"));
+}

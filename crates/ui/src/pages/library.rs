@@ -4,7 +4,6 @@
 
 pub(crate) mod copies;
 pub(crate) mod dates;
-pub(crate) mod review;
 pub(crate) mod targets;
 #[cfg(test)]
 mod tests;

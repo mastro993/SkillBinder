@@ -26,11 +26,11 @@ The prototypes also draw a mock sidebar and the Library header for context. The 
 
 Open a bundle in a browser. Its variant bar switches variants, and its demo controls set the speed and the problems a change meets. The progress prototype's "Quick 0.6s" speed is a demo control: the change ends inside the 500 ms minimum, so the strip shows its hold at 100%.
 
-## Build with GPUI Kit
+## Build with Kit
 
-Each control comes from GPUI Kit, styled through its public API; the app keeps no look-alike of a Kit control. The user settled these on 2026-11-11:
+Each control comes from Kit, styled through its public API; the app keeps no look-alike of a Kit control. The pages move from GPUI Kit to Rune's kit one at a time (ADR 0044). A row whose surfaces are all on Rune names Rune's kit alone; one that also covers surfaces still to port names both. The user settled these on 2026-11-11:
 
-1. **The end-of-change toast is a Kit Notification** at the bottom-right (bottom center until 2026-11-25, when every toast and notice joined one stack): a card in Kit's notification column, with a × on hover, sliding up, closing after 5 s and pausing while hovered. It replaces the prototype's inverted chip (Progress C4).
+1. **The end-of-change toast is Kit's toast** at the bottom-right (bottom center until 2026-11-25, when every toast and notice joined one stack): a Kit `Toast` in its `ToastRegion`, with a × on hover, closing after 5 s and pausing while hovered. It replaces the prototype's inverted chip (Progress C4).
 2. **Tooltips are Kit's defaults** everywhere. On an element that is not a Kit control, GPUI's tooltip with a Kit `Tooltip` shows below and right of the pointer after 500 ms. There is no custom delay.
 3. **The Library toolbar is 32 px**, Kit's standard height: the search field, the Updates chip and both segmented switches.
 4. **Agent avatars are Kit Avatars.** A logo clipped to the circle is fine. The ring that separates overlapping avatars keeps the row's color while the pointer is on the placement button, and takes the open highlight while the popover is open.
@@ -49,14 +49,15 @@ The Undo toasts on the workspace and agent pages follow from Kit first ([decisio
 | Skill-directory pills | `Toggle`, with GPUI's dashed border while off; the Library popover's are labeled `ToggleChip`s since 2026-11-26 ([place-popover](../place-popover/README.md)) |
 | Agent avatars and stacks | `Avatar`, plus a `+N` circle |
 | Placement popover | Kit's popover surface, placed with `gpui_kit::base::Positioner` so it opens above its trigger near the window's bottom |
-| Copies review, confirmations, picker | `Dialog` |
-| Toasts | `Notification` |
-| Spinner | `Spinner` with the `loading` glyph |
-| Progress line | Kit's progress parts, as a 2 px line with no track |
+| Copies review, confirmations, picker | `Dialog`; on Rune the review's rows are `ListRow`s in the design system's `card_list`, each reason a `warning_notice` |
+| Toasts | `Toast` in a `ToastRegion` |
+| Spinner | `Spinner` with the `loading` glyph; on Rune `Loader` |
+| Progress line | `Progress`, as a 2 px line with no track, clipped to the pill |
+| Strip's error notice | `Callout::danger`, in the toasts' `ToastRegion` above any toast |
 
 ## Frosted wash instead of blur
 
-The approved progress variant dimmed and blurred the window behind the strip. GPUI has no backdrop or element blur, and AGENTS.md forbids patching dependencies to add one. The prototype therefore uses a frosted wash: the page `background` at 70% opacity over the whole window, sidebar included. The pill sits above the wash, and a transparent blocker sits below it. No `blur()` or `backdrop-filter` is left in any bundle. Natively the wash is one window-sized quad of `background` at alpha 0.7; the traffic lights and the window frame, which AppKit draws, stay unwashed. Issue #98's text said 55%; the user settled it at 70% (Progress C1).
+The approved progress variant dimmed and blurred the window behind the strip. The first native build had no backdrop or element blur, and AGENTS.md forbids patching dependencies to add one, so the prototype uses a frosted wash, which the Rune build keeps: the page `background` at 70% opacity over the whole window, sidebar included. The pill sits above the wash, and a transparent blocker sits below it. No `blur()` or `backdrop-filter` is left in any bundle. Natively the wash is one window-sized element filled with `background` at `opacity::WASH` (0.7); the traffic lights and the window frame, which AppKit draws, stay unwashed. Issue #98's text said 55%; the user settled it at 70% (Progress C1).
 
 ## Approved additions
 

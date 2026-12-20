@@ -5,6 +5,7 @@
 
 mod driver;
 mod library;
+mod strip;
 
 use crate::pages::agents::skills::{split_universal, your_agents};
 use crate::state::{Route, State};
@@ -17,6 +18,8 @@ type Steps = fn(&Driver) -> Result<(), String>;
 
 /// The library folder the run deletes through its dialog, which the world must have.
 pub const FOLDER: &str = "Smoke";
+/// A preset besides Default, which the world must have, so the run can switch presets.
+pub const PRESET: &str = "Smoke";
 
 /// A smoke run, before the app starts it.
 pub struct Smoke {
@@ -87,7 +90,8 @@ fn walk(driver: &Driver, allow_unported: bool) -> Result<String, String> {
     driver.expect("the window opens on Library", |_, frame| {
         ensure(frame.shows("library"), "Library is not on screen")
     })?;
-    let (mut checked, mut skipped) = (Vec::new(), Vec::new());
+    strip::steps(driver)?;
+    let (mut checked, mut skipped) = (vec!["a preset switch".to_owned()], Vec::new());
     for (route, name) in driver.read(|s| named(s, routes(&s.snapshot)))? {
         let shown = route.clone();
         driver.act(move |s, _| s.navigate(|nav| nav.go(shown)));

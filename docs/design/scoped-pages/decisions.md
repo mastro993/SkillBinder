@@ -1,6 +1,6 @@
 # Scoped-pages design decisions
 
-The user settled each point below on 2026-11-09, where a prototype disagreed with its issue's text, the current app or the native fixture. Each follows the prototype unless it says otherwise. Revisions from 2026-11-11, when the user chose GPUI Kit components over pixel parity ([README](README.md#build-with-gpui-kit)), are marked. The issues cite these ids. Where an issue's text disagrees with a decision here, the decision holds; sizes and colors stay guidance.
+The user settled each point below on 2026-11-09, where a prototype disagreed with its issue's text, the current app or the native fixture. Each follows the prototype unless it says otherwise. Revisions from 2026-11-11, when the user chose GPUI Kit components over pixel parity ([README](README.md#build-with-kit)), are marked. The issues cite these ids. Where an issue's text disagrees with a decision here, the decision holds; sizes and colors stay guidance.
 
 ## General
 

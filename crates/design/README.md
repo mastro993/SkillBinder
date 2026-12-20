@@ -10,10 +10,12 @@ SkillBinder's design system: the tokens, the app's Rune kit, and feature metrics
 
 ## Catalog
 
-Components are rebuilt on Rune as pages are ported, so the catalog has none yet. Each rebuilt component adds its row: its story's path first, then its tier (atom, molecule, or organism), purpose, and main props. `cargo test -p skillbinder-design --features native-test` fails while a row names a story the playground lacks.
+Components are rebuilt on Rune as pages are ported. Each rebuilt component adds its row: its story's path first, then its tier (atom, molecule, or organism), purpose, and main props. `cargo test -p skillbinder-design --features native-test` fails while a row names a story the playground lacks.
 
 | Story | Tier | Purpose | Main props |
 | --- | --- | --- | --- |
+| `Molecules/CardList` | molecule | `card_list` (`src/card_list.rs`): a flat card of rows, `border` outline rounded `lg`, its rows inside the rounded corners and parted by Kit's `Divider` in `hairline`, inset by the rows' padding. | `rows`, the caller's `key` |
+| `Atoms/Notice` | atom | `warning_notice` (`src/notice.rs`): the `alert-circle` glyph at `sm` and a `caption` line in the warning tone, on no fill, saying why something needs the user. Its text carries the key. | `key`, `message` |
 
 ## Tokens
 

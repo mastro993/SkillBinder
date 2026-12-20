@@ -1,8 +1,8 @@
 use super::{TrayAction, TrayItem, TrayMenu};
 use crate::activity::Activity;
-use crate::pages::library::review::waiting_copies;
+use crate::dialogs::copies_review::waiting_copies;
 use crate::snapshot_query::fixture::{Fixture, id, preset_id};
-use crate::state::Gate;
+use crate::state::{Change, Gate};
 use rune::machine::Seq;
 use skillbinder_proto::{
     ActivationProgress, AppSnapshot, AppUpdateState, AppVersion, CannotInstall, CopyState,
@@ -25,9 +25,9 @@ fn snapshot() -> AppSnapshot {
 /// A switch to Review that has not returned yet.
 fn switching() -> Gate {
     Gate {
-        change: Some(Activity::Switching {
+        change: Some(Change::Running(Activity::Switching {
             preset: "Review".into(),
-        }),
+        })),
         ..Gate::default()
     }
 }

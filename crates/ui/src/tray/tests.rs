@@ -1,10 +1,14 @@
 use super::fake::FakeTray;
 use crate::activity::Activity;
 use crate::presets::resolved_active;
-use crate::state::Route;
+use crate::snapshot_query::fixture::Fixture;
+use crate::state::{Change, Route};
 use crate::testing::World;
 use rune::{CloseResponse, TrayEvent};
-use skillbinder_proto::{AppSnapshot, AppUpdateState, AppVersion, OrganizationChange, PresetId};
+use skillbinder_proto::{
+    AppSnapshot, AppUpdateState, AppVersion, CopyState, ManagedCopy, OrganizationChange, PresetId,
+    SkillId,
+};
 
 /// Turns the Show in menu bar switch `on` or off, as Settings saves it.
 fn switch(world: &mut World, on: bool) {
@@ -94,19 +98,32 @@ fn open_skillbinder_brings_the_window_back_on_library() {
 }
 
 #[test]
-fn the_attention_and_failed_update_items_open_library_from_any_page() {
+fn the_failed_update_item_opens_library_from_any_page() {
     let mut world = World::live();
-    for id in ["review-copies", "library-updates"] {
-        world.rt.state.navigate(|nav| nav.go(Route::Sync));
-        world.tray.pick(id);
-        world.frame();
-        let window = world.rt.state.window.as_ref();
-        assert_eq!(
-            window.map(|window| window.nav.route()),
-            Some(&Route::Library),
-            "{id}"
-        );
+    world.rt.state.navigate(|nav| nav.go(Route::Sync));
+    world.tray.pick("library-updates");
+    world.frame();
+    let window = world.rt.state.window.as_ref();
+    assert_eq!(
+        window.map(|window| window.nav.route()),
+        Some(&Route::Library)
+    );
+}
+
+#[test]
+fn the_attention_item_opens_the_review_of_the_copies_that_wait() {
+    let mut snapshot = Fixture::new().build();
+    if let Some(library) = &mut snapshot.library {
+        library.copies = vec![ManagedCopy {
+            skill: SkillId("pdf".into()),
+            directory: "/home/.claude/skills".into(),
+            state: CopyState::Conflict,
+        }];
     }
+    let mut world = World::showing(snapshot);
+    world.tray.pick("review-copies");
+    world.frame();
+    assert!(world.shows("copies-review-dialog"));
 }
 
 #[test]
@@ -154,9 +171,9 @@ fn a_preset_picked_in_the_menu_switches_through_the_gate_and_the_menu_shows_it()
     });
     world.tray.pick(&format!("preset:{}", review.0));
     world.frame();
-    let switching = Some(Activity::Switching {
+    let switching = Some(Change::Running(Activity::Switching {
         preset: "Review".into(),
-    });
+    }));
     assert_eq!(world.rt.state.gate.change, switching);
     let rows = world.tray.rows();
     assert!(
@@ -217,4 +234,34 @@ fn the_glyph_shows_the_dot_and_on_linux_follows_the_desktop() -> Result<(), rune
     world.frame();
     assert_eq!(world.tray.icon(), Some(super::icon::icon(true, true)?));
     Ok(())
+}
+
+#[test]
+fn a_switch_the_engine_refuses_shows_why_and_leaves_the_previous_preset_checked() {
+    let mut world = World::live();
+    let tray = world.tray.clone();
+    let checked = tray.rows().into_iter().find(|row| row.starts_with("[x] "));
+    assert!(checked.is_some(), "a preset is checked");
+    // The window knows a preset the engine doesn't, so the engine refuses the switch.
+    world.rt.update(|s, _| {
+        let gone = PresetId("gone".into());
+        if let Some(library) = &mut std::sync::Arc::make_mut(&mut s.snapshot).library {
+            let presets = &mut library.library.presets;
+            if let Some(mut preset) = presets.first().cloned() {
+                (preset.id, preset.name) = (gone.clone(), "Review".into());
+                presets.push(preset);
+            }
+        }
+        super::dispatch::activate_preset(s, gone);
+    });
+    world.frame();
+    let switching = Some(Change::Running(Activity::Switching {
+        preset: "Review".into(),
+    }));
+    assert_eq!(world.rt.state.gate.change, switching);
+    world.until("the switch ends", |rt| rt.state.gate.change.is_none());
+    assert!(world.shows("global-error"));
+    assert!(!world.shows("toast-message"));
+    let now = tray.rows().into_iter().find(|row| row.starts_with("[x] "));
+    assert_eq!(now, checked, "the previous preset stays checked");
 }

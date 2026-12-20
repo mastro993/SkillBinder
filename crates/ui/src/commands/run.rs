@@ -8,9 +8,10 @@ use super::consent::{confirm, copies_wait, decide, left_waiting};
 use super::plan::{Plan, Save, Work};
 use super::reads::{copy_row, running};
 use super::{Peer, explore, import, repositories, resolve, sync, updates};
-use crate::activity::Activity;
+use crate::activity::{Activity, Landing};
 use crate::presets::switch_note;
-use crate::state::{Gate, Ui, block};
+use crate::state::{Gate, Ui};
+use crate::strip::block;
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
     Changed, CommandError, Consent, ErrorCode, Failure, Output, Progress,
@@ -62,7 +63,8 @@ pub(super) async fn run(
 }
 
 /// Replaces each of `pending`, removing it once replaced. A question may have waited on the user
-/// meanwhile, so it is refused when something else started since, as the window would refuse it.
+/// meanwhile, so it is refused when something else started since, as the window would refuse it;
+/// the strip that shows the change's end, such as its Done pill, is not something else.
 async fn replace_copies(
     pending: &mut Vec<ManagedCopy>,
     client: &Client,
@@ -83,7 +85,7 @@ async fn replace_copies(
         }
         AppResult::Ok(())
     };
-    held(client, ui, replaced).await
+    claimed(client, ui, Gate::blocked_besides_strip, replaced).await
 }
 
 async fn apply(
@@ -117,6 +119,7 @@ async fn apply(
                     Work::Add(change) => worker.add_skills(change).await,
                     Work::TurnOn(dirs) => worker.set_agents_chosen(dirs, true).await,
                 }
+                .map(|()| Landing::default())
             };
             blocking(client, ui, activity, work).await?;
             Ok(Changed::said(done))
@@ -250,13 +253,26 @@ pub(super) async fn held<T, E>(
 where
     CommandError: From<E>,
 {
+    claimed(client, ui, Gate::blocked, work).await
+}
+
+/// Runs `work` as [`held`] does, refused when `refuses` finds the gate busy.
+async fn claimed<T, E>(
+    client: &Client,
+    ui: &Ui,
+    refuses: fn(&Gate, &AppSnapshot) -> bool,
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<T, CommandError>
+where
+    CommandError: From<E>,
+{
     let snapshot = client.snapshot();
-    ui.update(move |s| match refusal(&s.gate, &snapshot) {
-        Some(refused) => Err(refused),
-        None => {
-            s.gate.command_change(true);
-            Ok(())
+    ui.update(move |s| {
+        if refuses(&s.gate, &snapshot) {
+            return Err(busy(&s.gate, &snapshot));
         }
+        s.gate.command_change(true);
+        Ok(())
     })
     .await??;
     let result = work.await;
@@ -270,7 +286,7 @@ pub(super) async fn blocking(
     client: &Client,
     ui: &Ui,
     activity: Activity,
-    work: impl Future<Output = AppResult<()>> + Send + 'static,
+    work: impl Future<Output = AppResult<Landing>> + Send + 'static,
 ) -> Result<(), CommandError> {
     let snapshot = client.snapshot();
     let (report, reported) = oneshot::channel();
@@ -285,7 +301,7 @@ pub(super) async fn blocking(
     })
     .await??;
     match reported.await {
-        Ok(result) => result.map_err(CommandError::from),
+        Ok(result) => result.map(drop).map_err(CommandError::from),
         Err(_) => Err(CommandError::new(ErrorCode::Busy, "SkillBinder is busy.")
             .hint("Try again when it finishes.")),
     }
@@ -295,9 +311,12 @@ pub(super) async fn blocking(
 fn organizing(
     client: &Client,
     change: OrganizationChange,
-) -> impl Future<Output = AppResult<()>> + Send + 'static {
+) -> impl Future<Output = AppResult<Landing>> + Send + 'static {
     let client = client.clone();
-    async move { client.change_organization(change).await.map(drop) }
+    async move {
+        let changed = client.change_organization(change).await;
+        changed.map(|_| Landing::default())
+    }
 }
 
 async fn save(client: &Client, save: Save) -> AppResult<()> {
@@ -457,3 +476,6 @@ fn copies(snapshot: &AppSnapshot) -> &[ManagedCopy] {
         .as_ref()
         .map_or(&[], |library| library.copies.as_slice())
 }
+
+#[cfg(test)]
+mod tests;

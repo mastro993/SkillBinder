@@ -79,6 +79,16 @@ pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result
             .change_organization(OrganizationChange::CreateFolder { name })
             .await?;
     }
+    let presets = snapshot.library.iter().flat_map(|l| &l.library.presets);
+    if !presets
+        .into_iter()
+        .any(|preset| preset.name == smoke::PRESET)
+    {
+        let name = smoke::PRESET.to_owned();
+        engine
+            .change_organization(OrganizationChange::CreatePreset { name })
+            .await?;
+    }
     Ok(())
 }
 

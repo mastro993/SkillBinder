@@ -6,14 +6,15 @@ mod sidebar;
 #[cfg(test)]
 mod tests;
 
-use crate::dialogs;
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
 use crate::pages::library;
 use crate::state::{Route, State, WindowState};
+use crate::{dialogs, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
-use rune_kit::Kit;
+use rune_kit::{Callout, Kit, ToastRegion};
 use skillbinder_design::kit::kit;
-use skillbinder_design::{HEADER_HEIGHT, page, tokens::text as style};
+use skillbinder_design::tokens::text as style;
+use skillbinder_design::{HEADER_HEIGHT, page};
 
 pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let Some(window) = &s.window else {
@@ -24,6 +25,8 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let route = window.nav.route();
     let shown = page(s, window, route, &k, &mut layer);
     dialogs::view(s, &window.dialog, &k, &mut layer);
+    layer.extend(notices(s, window, &k));
+    layer.extend(top(s, window, &k));
     let column = col()
         .key("column")
         .grow(1.0)
@@ -46,8 +49,6 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .child(sidebar::view(s, route, &k))
         .child(column);
-    #[cfg(feature = "native-test")]
-    let body = body.child(crate::test_controls::view(s.holds));
     rune_kit::root(body, layer)
 }
 
@@ -62,6 +63,59 @@ fn page(s: &State, window: &WindowState, route: &Route, k: &Kit, layer: &mut Vec
         | Route::Sync
         | Route::Settings => unported(&title(s, route), k),
     }
+}
+
+/// The strip while it is up.
+#[cfg(not(feature = "native-test"))]
+fn top(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
+    window.strip.as_ref().map(|shown| strip::view(s, shown, k))
+}
+
+/// The strip while it is up, and the test controls on top: inside the strip, which hides
+/// everything else from assistive technology, so a native check reaches its holds while the strip
+/// blocks input.
+#[cfg(feature = "native-test")]
+fn top(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
+    let controls = crate::test_controls::view(s.holds);
+    Some(match &window.strip {
+        Some(shown) => strip::view(s, shown, k).child(controls),
+        None => controls,
+    })
+}
+
+/// Why the window's last change, or the app's work in the background, did not take effect, at
+/// the window's bottom-right corner until a page or a change replaces it.
+/// Kit's toast region at the window's bottom-right corner: the error notice over the toast, one
+/// stack, so neither covers the other.
+fn notices(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
+    let notice = error_notice(s, window, k);
+    let shown: Vec<El> = notice.into_iter().chain(toasts::view(window, k)).collect();
+    if shown.is_empty() {
+        return None;
+    }
+    Some(
+        shown
+            .into_iter()
+            .fold(ToastRegion::new(), ToastRegion::toast)
+            .build(k),
+    )
+}
+
+fn error_notice(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
+    let error = window
+        .error
+        .as_ref()
+        .or(s.snapshot.background_error.as_ref())?;
+    let notice = Callout::danger()
+        .title(error.message.as_str())
+        .description(format!(
+            "{} (Diagnostic {})",
+            error.recovery, error.diagnostic_id
+        ))
+        .build(k)
+        .key("global-error")
+        .max_w(page::NOTICE_WIDTH);
+    Some(notice)
 }
 
 fn unported(name: &str, k: &Kit) -> El {

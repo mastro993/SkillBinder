@@ -5,7 +5,7 @@ mod gate;
 mod nav;
 mod ui;
 
-pub(crate) use gate::{Gate, block};
+pub(crate) use gate::{Change, Gate};
 pub(crate) use nav::{Nav, Route};
 pub(crate) use ui::Ui;
 
@@ -16,7 +16,7 @@ use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
 use skillbinder_client::Client;
 use skillbinder_design::{FONT_FAMILIES, TRAFFIC_LIGHTS_ORIGIN, tokens::space};
-use skillbinder_proto::AppSnapshot;
+use skillbinder_proto::{AppError, AppSnapshot};
 use std::sync::Arc;
 use tokio::sync::watch;
 
@@ -72,6 +72,11 @@ pub(crate) struct WindowState {
     pub(crate) nav: Nav,
     pub(crate) pages: Pages,
     pub(crate) dialog: DialogState,
+    /// The progress strip of the blocking change, until it ends (ADR 0007).
+    pub(crate) strip: Option<crate::strip::Strip>,
+    pub(crate) toast: Option<crate::toasts::Toast>,
+    /// Why the window's last change did not take effect, until a page or a change replaces it.
+    pub(crate) error: Option<AppError>,
 }
 
 /// The app on `client`, starting as `launch` says; `on_quit` runs as it quits.
@@ -166,8 +171,9 @@ fn setup(s: &mut State, waker: Waker) {
     });
 }
 
-/// Takes the newest snapshot, and follows it and the gate in the menu bar menu (ADR 0047).
-fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
+/// Takes the newest snapshot, runs the strip's and the toast's frame at `clock`, and follows the
+/// snapshot and the gate in the menu bar menu (ADR 0047).
+fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     // `keep_running` keeps Rune from finishing the app when it cannot create the launch window.
     if s.opening
         && let Some(reason) = s.svc.app.window_error()
@@ -184,8 +190,16 @@ fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
             window.nav.follow(&s.snapshot);
         }
     }
+    let shown = |s: &State| {
+        let window = s.window.as_ref();
+        window.map(|window| (window.strip.clone(), window.toast.clone()))
+    };
+    let before = shown(s);
+    crate::strip::tick(s, clock, tx);
+    crate::toasts::tick(s, clock, tx);
+    let moved = shown(s) != before;
     tray::follow(s);
-    changed
+    changed || moved
 }
 
 /// Closing the window while a command needs the app hides it instead, so the app runs on for
@@ -247,30 +261,42 @@ impl State {
         self.window.is_none() && !self.tray.shows() && self.connected == 0
     }
 
-    /// Shows the window, on Library unless it shows already.
+    /// Shows the window, on Library unless it shows already. A window opened while a blocking
+    /// change runs shows its strip.
     pub(crate) fn open_window(&mut self) {
-        self.window.get_or_insert_with(WindowState::default);
+        if self.window.is_none() {
+            let mut window = WindowState::default();
+            crate::strip::adopt(&mut window, &self.gate, &self.snapshot);
+            self.window = Some(window);
+        }
         self.svc.app.set_dock_icon(true);
         self.svc.app.open();
     }
 
-    /// Forgets the window's part. While the icon shows, the Dock icon goes with the window.
+    /// Forgets the window's part, ending its strip: a change that still runs finishes without
+    /// one. While the icon shows, the Dock icon goes with the window.
     fn leave_window(&mut self) {
         self.window = None;
+        if self.gate.change == Some(Change::Showing) {
+            self.gate.change = None;
+        }
         if self.tray.shows() {
             self.svc.app.set_dock_icon(false);
         }
     }
 
-    /// Moves the window's page as `step` says, closing what belongs to the page left; a page
-    /// whose subject is gone falls back. A dialog whose operation runs holds the window's page.
+    /// Moves the window's page as `step` says, closing what belongs to the page left, the error
+    /// included; a page whose subject is gone falls back. The progress strip, and a dialog whose
+    /// operation runs, hold the window's page.
     pub(crate) fn navigate(&mut self, step: impl FnOnce(&mut Nav) -> bool) {
         if let Some(window) = &mut self.window
+            && window.strip.is_none()
             && !window.dialog.holds()
             && step(&mut window.nav)
         {
             window.nav.arrive(&self.snapshot);
             window.dialog = DialogState::None;
+            window.error = None;
         }
     }
 }

@@ -13,10 +13,12 @@ mod skill_updates;
 pub mod smoke;
 mod snapshot_query;
 mod state;
+mod strip;
 #[cfg(feature = "native-test")]
 mod test_controls;
 #[cfg(test)]
 mod testing;
+mod toasts;
 mod tray;
 
 pub use commands::{Commands, Connection, Session};

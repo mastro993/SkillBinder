@@ -2,7 +2,7 @@ use super::{answer, running, status};
 use crate::activity::Activity;
 use crate::commands::run::refusal;
 use crate::snapshot_query::fixture::{Fixture, agents, id};
-use crate::state::Gate;
+use crate::state::{Change, Gate};
 use skillbinder_proto::command_line::{
     AgentRow, CopyStatus, ErrorCode, Output, Query, SkillFilter, SkillOutput, WorkspaceRow,
 };
@@ -10,9 +10,9 @@ use skillbinder_proto::{CopyState, ManagedCopy, Targets, UpdateCheck, WorkspaceT
 
 fn switching() -> Gate {
     Gate {
-        change: Some(Activity::Switching {
+        change: Some(Change::Running(Activity::Switching {
             preset: "Work".into(),
-        }),
+        })),
         ..Gate::default()
     }
 }
