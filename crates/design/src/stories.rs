@@ -6,18 +6,22 @@
 #[cfg(test)]
 mod tests;
 
+use crate::card_list::card_list;
 use crate::kit::kit;
+use crate::notice::warning_notice;
 use crate::tokens::{radius, space, text as style};
 use rune::{El, Playground, Story, col, el, text};
-use rune_kit::Kit;
+use rune_kit::{Kit, ListRow};
 
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 3] = [
+const STORIES: [Stateless; 5] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
+    ("Molecules/CardList", cards),
+    ("Atoms/Notice", notices),
 ];
 
 /// Every story, for a playground on any app state `S`.
@@ -52,6 +56,23 @@ fn radii(k: &Kit) -> El {
         let side = space::CONTROL_MD;
         el().w(side).h(side).radius(*value).fill(k.c.bg_accent)
     })
+}
+
+/// A card of three list rows.
+fn cards(k: &Kit) -> El {
+    let rows =
+        ["sql-review", "pdf-tools", "tailwind-helper"].map(|slug| ListRow::new(slug).build(k));
+    story(k, card_list(rows, k))
+}
+
+/// The warning notice under a list row's title.
+fn notices(k: &Kit) -> El {
+    story(k, warning_notice("notice", "Different copy there", k))
+}
+
+/// A story's sample on the page.
+fn story(k: &Kit, sample: El) -> El {
+    col().padding(space::XL).fill(k.c.page).child(sample)
 }
 
 /// One entry per token, its `DESIGN.md` name over its sample.

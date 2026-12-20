@@ -1,5 +1,5 @@
 //! How the review list draws: Kit's dialog titled `<n> need attention`, the copies in a bordered
-//! list, and Done. Each row names the slug and `→ <place>`, the reason after the warning glyph,
+//! list that scrolls when it outgrows the window, and Done. Each row names the slug and `→ <place>`, the reason after the warning glyph,
 //! and the row's answers or, once settled, a muted check and what was done.
 
 use super::{Answer, Choice, Item, Review, Row, answer, attention_label, library_copies};
@@ -8,9 +8,11 @@ use crate::pages::import::review::place_name;
 use crate::state::State;
 use rune::{El, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit, ListRow};
-use skillbinder_design::icons::{ALERT_CIRCLE, TICK};
+use skillbinder_design::card_list::card_list;
+use skillbinder_design::icons::TICK;
+use skillbinder_design::notice::warning_notice;
 use skillbinder_design::progress::REVIEW_WIDTH;
-use skillbinder_design::tokens::{icon as glyph, radius, space, text as style};
+use skillbinder_design::tokens::{icon as glyph, space, text as style};
 use skillbinder_proto::ManagedCopy;
 
 /// The review list in Kit's dialog. Done, the close button, Escape and a click outside close
@@ -21,12 +23,7 @@ pub(crate) fn view(s: &State, review: &Review, k: &Kit, layer: &mut Vec<El>) {
         let shown = review.row(&listed.0, copies);
         review_row(s, index, listed, shown, k)
     });
-    let list = col()
-        .key("copies-review-list")
-        .w_full()
-        .radius(radius::LG)
-        .border(1.0, k.c.border_weak)
-        .children(rows);
+    let list = card_list(rows, k).key("copies-review-list");
     let footer = row().w_full().padding(space::XL).justify_end().child(
         Button::new("Done")
             .variant(ButtonVariant::Neutral)
@@ -38,6 +35,8 @@ pub(crate) fn view(s: &State, review: &Review, k: &Kit, layer: &mut Vec<El>) {
         .open(true)
         .fit()
         .width(REVIEW_WIDTH)
+        .body_padded(true)
+        .body_scrollable(true)
         .click_outside(true)
         .on_close(close)
         .child(list)
@@ -65,7 +64,8 @@ fn review_row(
         Row::Ask(choice, _) => choice.reason,
         Row::Settled(_) => listed,
     };
-    let (slug, muted, warning) = (item.1.to_string(), k.c.text_muted, k.c.warning.fg);
+    let (slug, muted) = (item.1.to_string(), k.c.text_muted);
+    let why = warning_notice(format!("copies-review-reason-{index}"), reason, k);
     let title = slug.clone();
     let lines = move |font, ink| {
         let named = row()
@@ -85,16 +85,6 @@ fn review_row(
                     .color(muted)
                     .truncate()
                     .min_w(0.0),
-            );
-        let why = row()
-            .gap(space::XS)
-            .items_center()
-            .child(icon(&ALERT_CIRCLE, glyph::SM).color(warning))
-            .child(
-                text(reason)
-                    .key(format!("copies-review-reason-{index}"))
-                    .font(style::CAPTION)
-                    .color(warning),
             );
         col().min_w(0.0).gap(space::XXS).child(named).child(why)
     };

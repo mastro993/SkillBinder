@@ -1,17 +1,21 @@
 //! The design system: the tokens `DESIGN.md` specifies, the app's Rune [`Kit`](rune_kit::Kit)
 //! built from them, and feature metrics on the token scales. See the crate README.
 
+pub mod card_list;
 pub mod explore;
 pub mod glyphs;
 pub mod icons;
 pub mod kit;
 pub mod library;
+pub mod notice;
 pub mod page;
 pub mod progress;
 pub mod sidebar;
 #[cfg(feature = "native-test")]
 pub mod stories;
 pub mod sync;
+#[cfg(test)]
+mod testing;
 pub mod tokens;
 
 /// The sans and monospace families the app passes to Rune's `AppSpec::families`: the system

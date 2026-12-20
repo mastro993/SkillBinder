@@ -244,6 +244,56 @@ fn an_answer_runs_as_short_work_and_its_row_settles_once_the_copy_no_longer_wait
 }
 
 #[test]
+fn an_answer_that_failed_shows_why_until_the_next_answer() {
+    let mut world = opened(waiting(CopyState::Conflict));
+    // The engine has no such copy, so Replace fails.
+    world.rt.click("copies-review-yes-0");
+    world.frame();
+    world.until("the answer returns", |rt| rt.state.gate.attempt.is_none());
+    assert!(world.shows("global-error"));
+    world.rt.click("copies-review-yes-1");
+    world.frame();
+    assert!(!world.shows("global-error"), "the next answer clears it");
+    world.until("the retry returns", |rt| rt.state.gate.attempt.is_none());
+    assert!(!world.shows("global-error"), "the retry worked");
+}
+
+#[test]
+fn a_list_taller_than_the_window_scrolls_to_every_answer() {
+    let mut snapshot = waiting(CopyState::Conflict);
+    if let Some(library) = &mut snapshot.library {
+        library.copies = (0..14)
+            .map(|n| copy(&cursor(), &format!("skill-{n}"), CopyState::Conflict))
+            .collect();
+    }
+    let mut world = opened(snapshot);
+    let last = "copies-review-yes-13";
+    for _ in 0..64 {
+        let elements = world.rt.elements();
+        if elements
+            .iter()
+            .any(|e| e.focused && e.key.as_deref() == Some(last))
+        {
+            break;
+        }
+        world.press(Key::Tab);
+    }
+    let elements = world.rt.elements();
+    let rect = |key: &str| {
+        let keyed = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        keyed.map(|e| e.rect)
+    };
+    let (Some(button), Some(panel)) = (rect(last), rect("copies-review-dialog")) else {
+        panic!("the last answer or the dialog is missing");
+    };
+    assert!(button[1] >= panel[1], "{button:?} in {panel:?}");
+    assert!(
+        button[1] + button[3] <= panel[1] + panel[3],
+        "the last answer scrolls into the dialog: {button:?} in {panel:?}"
+    );
+}
+
+#[test]
 fn with_no_copy_waiting_the_review_opens_nothing() {
     let world = opened(Fixture::new().build());
     assert!(!world.shows("copies-review-done"));
