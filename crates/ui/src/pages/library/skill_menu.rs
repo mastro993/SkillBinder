@@ -1,0 +1,128 @@
+//! A skill's menu, from a right-click on its row or tile: Active in the active preset, checked
+//! while the preset holds it, and Move to folder, whose submenu checks the skill's folder. Both
+//! are refused while anything blocks. Turning a skill on or off writes copies, so it runs as a
+//! blocking change; filing it is the window's short work.
+
+use super::list::Listing;
+use super::{Menu, close_menu, page};
+use crate::activity::{Activity, Landing};
+use crate::short_work;
+use crate::state::State;
+use crate::strip::block;
+use rune::{El, PointerPress, Tx};
+use rune_kit::{Kit, MenuEntry, MenuItem, context_menu};
+use skillbinder_design::icons::FOLDER;
+use skillbinder_proto::{FolderId, OrganizationChange, Skill, SkillId};
+
+/// `drawn`, the skill's row or tile, inside its menu.
+pub(super) fn wrap(
+    listing: &Listing,
+    skill: &Skill,
+    drawn: El,
+    k: &Kit,
+    layer: &mut Vec<El>,
+) -> El {
+    let id = skill.id.clone();
+    let opened = id.clone();
+    let drawn = drawn.on_secondary_press(move |s: &mut State, at: PointerPress, _: &mut Tx| {
+        if let Some(page) = page(s) {
+            page.menu = Some(Menu::Skill {
+                id: opened.clone(),
+                at,
+                moving: false,
+            });
+        }
+    });
+    let (at, moving) = match &listing.shown.menu {
+        Some(Menu::Skill {
+            id: open,
+            at,
+            moving,
+        }) if open == &id => (Some(*at), *moving),
+        _ => (None, false),
+    };
+    let s = listing.s;
+    let blocked = s.gate.blocked(&s.snapshot);
+    let mut menu = context_menu(format!("skill-menu-{id}"), drawn, at);
+    if let Some(preset) = listing.active {
+        let held = skill.presets.contains_key(&preset.id);
+        let change = match held {
+            true => OrganizationChange::RemoveFromPreset {
+                id: preset.id.clone(),
+                skills: vec![id.clone()],
+            },
+            false => OrganizationChange::AddToPreset {
+                id: preset.id.clone(),
+                skills: vec![id.clone()],
+            },
+        };
+        let activity = Activity::Placing {
+            skill: id.to_string(),
+            place: preset.name.clone(),
+            on: !held,
+        };
+        menu = menu.item(
+            MenuItem::new(format!("Active in {}", preset.name))
+                .key("toggle-active")
+                .checked(held)
+                .aria_disabled(blocked)
+                .on_select(move |s: &mut State| {
+                    close_menu(s);
+                    let client = s.svc.client.clone();
+                    let change = change.clone();
+                    let saving = async move {
+                        client.change_organization(change).await?;
+                        Ok(Landing::default())
+                    };
+                    block(s, activity.clone(), saving, |_, _| {});
+                }),
+        );
+        menu = menu.separator();
+    }
+    let folders = &listing.library.library.folders;
+    let filed = skill.folder_id.as_ref();
+    let none = MenuItem::new("None")
+        .key("move-folder-none")
+        .checked(filed.is_none())
+        .on_select(move_to(&id, None));
+    let mut entries = vec![MenuEntry::item(none), MenuEntry::Separator];
+    entries.extend(folders.iter().map(|folder| {
+        let item = MenuItem::new(folder.name.as_str())
+            .key(format!("move-folder-{}", folder.id))
+            .checked(filed == Some(&folder.id))
+            .on_select(move_to(&id, Some(folder.id.clone())));
+        MenuEntry::item(item)
+    }));
+    let unfolded = id.clone();
+    menu.item(
+        MenuItem::new("Move to folder")
+            .key("move-to-folder")
+            .icon(&FOLDER)
+            .aria_disabled(folders.is_empty() || blocked)
+            .submenu(entries, moving)
+            .on_submenu(move |s: &mut State, open: bool| {
+                if let Some(Some(Menu::Skill { id, moving, .. })) = page(s).map(|p| &mut p.menu)
+                    && id == &unfolded
+                {
+                    *moving = open;
+                }
+            }),
+    )
+    .on_close(close_menu)
+    .build(k, layer)
+}
+
+/// Files `skill` in `folder`, or in none, as the window's short work.
+fn move_to(skill: &SkillId, folder: Option<FolderId>) -> impl Fn(&mut State) + 'static {
+    let skill = skill.clone();
+    move |s: &mut State| {
+        close_menu(s);
+        let client = s.svc.client.clone();
+        let change = OrganizationChange::MoveToFolder {
+            skill: skill.clone(),
+            folder: folder.clone(),
+        };
+        let filing = async move { client.change_organization(change).await };
+        short_work::run(s, filing, |_, _| {});
+    }
+}

@@ -14,6 +14,12 @@ pub(crate) enum Activity {
     /// Turning on the agents of these Agents rows, by name, which applies the active preset to
     /// them.
     TurningOn { agents: Vec<String> },
+    /// Turning library skill `skill` on (`on`) or off at `place`, from the place popover.
+    Placing {
+        skill: String,
+        place: String,
+        on: bool,
+    },
 }
 
 /// What a blocking change reports when it lands.
@@ -29,7 +35,10 @@ impl Activity {
         match self {
             Self::Switching { .. } | Self::DeletingActive { .. } => "Switching…",
             Self::Importing { .. } => "Importing…",
-            Self::Adding { .. } | Self::TurningOn { .. } => "Adding…",
+            Self::Adding { .. } | Self::TurningOn { .. } | Self::Placing { on: true, .. } => {
+                "Adding…"
+            }
+            Self::Placing { on: false, .. } => "Removing…",
         }
     }
 
@@ -45,6 +54,10 @@ impl Activity {
                 [agent] => format!("Adding skills to {agent}"),
                 agents => format!("Adding skills to {} agents", agents.len()),
             },
+            Self::Placing { skill, place, on } => match on {
+                true => format!("Adding {skill} to {place}"),
+                false => format!("Removing {skill} from {place}"),
+            },
         }
     }
 
@@ -59,6 +72,10 @@ impl Activity {
                 [agent] => format!("{agent} is on"),
                 [first, second] => format!("{first} and {second} are on"),
                 agents => format!("{} agents are on", agents.len()),
+            },
+            Self::Placing { skill, place, on } => match on {
+                true => format!("Added {skill} to {place}"),
+                false => format!("Removed {skill} from {place}"),
             },
         }
     }
@@ -132,6 +149,23 @@ mod tests {
         assert_eq!(
             turning_on(&["A", "B", "C"]).toast(&imported(0)),
             "3 agents are on"
+        );
+        let placing = |on| Activity::Placing {
+            skill: "pdf".to_owned(),
+            place: "Claude Code".to_owned(),
+            on,
+        };
+        assert_eq!(placing(true).label(), "Adding…");
+        assert_eq!(placing(true).title(), "Adding pdf to Claude Code");
+        assert_eq!(
+            placing(true).toast(&imported(0)),
+            "Added pdf to Claude Code"
+        );
+        assert_eq!(placing(false).label(), "Removing…");
+        assert_eq!(placing(false).title(), "Removing pdf from Claude Code");
+        assert_eq!(
+            placing(false).toast(&imported(0)),
+            "Removed pdf from Claude Code"
         );
     }
 }

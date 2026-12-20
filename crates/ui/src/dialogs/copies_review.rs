@@ -1,7 +1,8 @@
 //! The review list the Done pill's Review and the menu's attention item open: every copy that
 //! waited for the user when it opened, whichever change left it, each with the two answers its
 //! state offers. An answered row ends in a muted check and what was done. The Done pill and the
-//! menu count the same copies.
+//! menu count the same copies. It also opens by itself once copies start asking, and for one
+//! skill from its Library row, where it lists the copies a user kept too.
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,8 @@ type Item = (String, SkillId);
 /// keeps once answered, and what the user answered for each.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Review {
+    /// The skill whose copies it lists, or none for every copy that waits.
+    skill: Option<SkillId>,
     items: Vec<(Item, &'static str)>,
     answers: BTreeMap<Item, Answer>,
 }
@@ -31,10 +34,20 @@ impl Review {
     /// directory first, as a change writes them before it removes, then those of skills no longer
     /// active there.
     pub(crate) fn of(copies: &[ManagedCopy]) -> Self {
+        Self::listing(copies, None)
+    }
+
+    /// `skill`'s copies among `copies` that are not applied, those the user kept included.
+    pub(crate) fn of_skill(copies: &[ManagedCopy], skill: &SkillId) -> Self {
+        Self::listing(copies, Some(skill))
+    }
+
+    fn listing(copies: &[ManagedCopy], skill: Option<&SkillId>) -> Self {
         let mut listed: Vec<_> = copies
             .iter()
+            .filter(|copy| skill.is_none_or(|skill| &copy.skill == skill))
             .filter_map(|copy| {
-                let choice = Choice::for_state(&copy.state)?;
+                let choice = Choice::for_state(&copy.state, skill.is_some())?;
                 let removing = matches!(
                     copy.state,
                     CopyState::Edited { active: false } | CopyState::NotRemoved(_)
@@ -45,8 +58,17 @@ impl Review {
             .collect();
         listed.sort_by_key(|(removing, _)| *removing);
         Self {
+            skill: skill.cloned(),
             items: listed.into_iter().map(|(_, item)| item).collect(),
             answers: BTreeMap::new(),
+        }
+    }
+
+    /// The dialog's title: how many copies need attention, or the skill's.
+    fn title(&self) -> String {
+        match &self.skill {
+            Some(_) => "Skill copies".to_owned(),
+            None => attention_label(self.len()),
         }
     }
 
@@ -64,7 +86,9 @@ impl Review {
         let current = copies
             .iter()
             .find(|copy| copy.directory == item.0 && copy.skill == item.1);
-        let asking = current.and_then(|copy| Some((Choice::for_state(&copy.state)?, copy.clone())));
+        let kept = self.skill.is_some();
+        let asking =
+            current.and_then(|copy| Some((Choice::for_state(&copy.state, kept)?, copy.clone())));
         match asking {
             Some((choice, copy)) => Row::Ask(choice, copy),
             None => Row::Settled(answer.map_or("Done", Answer::settled)),
@@ -102,6 +126,66 @@ pub(crate) fn open(s: &mut State) {
         && review.len() > 0
     {
         window.dialog = DialogState::CopiesReview(review);
+    }
+}
+
+/// Opens the review of `skill`'s copies that are not applied, unless none is left.
+pub(crate) fn open_skill(s: &mut State, skill: &SkillId) {
+    let review = Review::of_skill(library_copies(&s.snapshot), skill);
+    if let Some(window) = &mut s.window
+        && review.len() > 0
+    {
+        window.dialog = DialogState::CopiesReview(review);
+    }
+}
+
+/// A copy that asked the user, in the state it asked in.
+pub(crate) type Asked = (String, SkillId, CopyState);
+
+/// The copies in `snapshot` that ask the user.
+fn asking(snapshot: &AppSnapshot) -> Vec<Asked> {
+    library_copies(snapshot)
+        .iter()
+        .filter(|copy| copy.asks())
+        .map(|copy| {
+            (
+                copy.directory.clone(),
+                copy.skill.clone(),
+                copy.state.clone(),
+            )
+        })
+        .collect()
+}
+
+/// Opens the review by itself once copies start asking: each copy asks once, until it stops
+/// asking. Nothing opens over the strip, whose Done pill counts them, or another dialog, and an
+/// open review takes them in.
+pub(crate) fn prompt(s: &mut State) {
+    let asking = asking(&s.snapshot);
+    let Some(window) = &mut s.window else {
+        return;
+    };
+    window.asked.retain(|asked| asking.contains(asked));
+    let fresh = asking.iter().any(|asked| !window.asked.contains(asked));
+    if !fresh || window.strip.is_some() {
+        return;
+    }
+    match window.dialog {
+        DialogState::None => {
+            window.asked = asking;
+            window.dialog = DialogState::CopiesReview(Review::of(library_copies(&s.snapshot)));
+        }
+        DialogState::CopiesReview(_) => window.asked = asking,
+        DialogState::DeleteFolder(_) => {}
+    }
+}
+
+/// Counts every copy that asks now as asked, so the review does not open by itself right after
+/// the Done pill closes.
+pub(crate) fn mark_asked(s: &mut State) {
+    let asking = asking(&s.snapshot);
+    if let Some(window) = &mut s.window {
+        window.asked = asking;
     }
 }
 
@@ -147,7 +231,8 @@ struct Choice {
 }
 
 impl Choice {
-    fn for_state(state: &CopyState) -> Option<Self> {
+    /// The choice `state` offers; a copy the user `kept` offers to replace it once more.
+    fn for_state(state: &CopyState, kept: bool) -> Option<Self> {
         let (reason, yes, no) = match state {
             CopyState::Conflict => ("Different copy there", Answer::Replace, Answer::Keep),
             CopyState::Edited { active: true } => {
@@ -159,6 +244,7 @@ impl Choice {
             CopyState::NotApplied(_) | CopyState::NotRemoved(_) => {
                 ("Can't write the folder", Answer::Retry, Answer::Skip)
             }
+            CopyState::Skipped if kept => ("You kept your copy", Answer::Replace, Answer::Keep),
             CopyState::Applied | CopyState::Skipped => return None,
         };
         Some(Self { reason, yes, no })

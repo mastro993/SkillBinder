@@ -1,0 +1,181 @@
+//! Folders on a live engine: what the tabs show is what the library stores, after a relaunch
+//! too.
+
+use super::tab_key;
+use crate::state::State;
+use crate::testing::World;
+use rune::{Key, Runtime};
+use skillbinder_proto::{Folder, FolderId};
+
+/// The library's folders by name, in their order.
+fn stored(rt: &Runtime<State>) -> Vec<String> {
+    let library = rt.state.snapshot.library.as_ref();
+    let mut folders: Vec<&Folder> =
+        library.map_or(Vec::new(), |l| l.library.folders.iter().collect());
+    folders.sort_by_key(|folder| folder.position);
+    folders.iter().map(|folder| folder.name.clone()).collect()
+}
+
+fn id_of(world: &World, name: &str) -> FolderId {
+    let library = world.rt.state.snapshot.library.as_ref();
+    let folders = library.map_or(&[][..], |library| library.library.folders.as_slice());
+    let folder = folders.iter().find(|folder| folder.name == name);
+    folder.map_or_else(
+        || panic!("no folder named {name}"),
+        |folder| folder.id.clone(),
+    )
+}
+
+/// The stored folders' tabs' keys, in the order they show.
+fn tabs(world: &World) -> Vec<String> {
+    let all = tab_key(None);
+    let elements = world.rt.elements();
+    let tab = |key: &String| {
+        elements
+            .iter()
+            .any(|e| e.key.as_ref() == Some(key) && e.role == "tab")
+    };
+    let keys = world.keys("folder-").into_iter();
+    keys.filter(|key| *key != all && key != "folder-creating" && tab(key))
+        .collect()
+}
+
+/// Double-clicks the tab, after a click elsewhere so an earlier click does not count.
+fn rename(world: &mut World, tab: &str) {
+    world.rt.click(&tab_key(None));
+    world.rt.click(tab);
+    world.rt.click(tab);
+    world.frame();
+}
+
+fn name_field(world: &mut World, name: &str) {
+    let name = name.to_owned();
+    world.rt.update(move |s, _| {
+        if let Some(window) = &mut s.window {
+            let field = &mut window.pages.library.folders.name;
+            field.text.clone_from(&name);
+            field.anchor = name.len();
+            field.focus = name.len();
+        }
+    });
+    world.frame();
+}
+
+fn create(world: &mut World, name: &str) {
+    world.rt.click("folder-create");
+    world.frame();
+    assert!(
+        world.focus_within("folder-name-field"),
+        "the field takes focus"
+    );
+    name_field(world, name);
+    world.press(Key::Enter);
+    assert!(
+        world.shows("folder-creating"),
+        "the new folder shows while it saves"
+    );
+    let named = name.to_owned();
+    world.until("the folder is stored", move |rt| {
+        stored(rt).contains(&named)
+    });
+    world.until("the save lands", |rt| rt.state.gate.attempt.is_none());
+    assert!(!world.shows("folder-creating"));
+}
+
+#[test]
+fn add_rename_and_cancel_save_only_what_enter_confirms() {
+    let mut world = World::live();
+    create(&mut world, "Work");
+    create(&mut world, "Docs");
+    assert_eq!(stored(&world.rt), ["Work", "Docs"]);
+    let work = tab_key(Some(&id_of(&world, "Work")));
+    rename(&mut world, &work);
+    assert!(
+        world.shows("folder-name-field"),
+        "a double-click renames in place"
+    );
+    name_field(&mut world, "Notes");
+    world.press(Key::Escape);
+    assert!(!world.shows("folder-name-field"), "Escape cancels");
+    assert_eq!(stored(&world.rt), ["Work", "Docs"]);
+    rename(&mut world, &work);
+    name_field(&mut world, "  ");
+    world.press(Key::Enter);
+    assert!(!world.shows("folder-name-field"), "a blank name cancels");
+    assert_eq!(stored(&world.rt), ["Work", "Docs"]);
+    rename(&mut world, &work);
+    name_field(&mut world, "Notes");
+    world.press(Key::Enter);
+    world.until("the rename is stored", |rt| stored(rt) == ["Notes", "Docs"]);
+}
+
+#[test]
+fn a_dragged_tab_saves_its_new_place_and_a_relaunch_keeps_it() {
+    let mut world = World::live();
+    create(&mut world, "Work");
+    create(&mut world, "Docs");
+    let work = tab_key(Some(&id_of(&world, "Work")));
+    let docs = tab_key(Some(&id_of(&world, "Docs")));
+    world.frame();
+    let (Some((x, y)), Some((past, _))) = (world.rt.find(&work), world.rt.find(&docs)) else {
+        panic!("the tabs are not on screen");
+    };
+    world.rt.pointer_down(x, y);
+    world.frame();
+    let step = (past - x) / 2.0;
+    world.rt.pointer_move(x + step, y);
+    world.frame();
+    world.rt.pointer_move(past + step, y);
+    world.frame();
+    assert_eq!(
+        tabs(&world),
+        [docs.clone(), work.clone()],
+        "the order follows the drag"
+    );
+    world.rt.pointer_up(past + step, y);
+    world.frame();
+    assert_eq!(
+        tabs(&world),
+        [docs.clone(), work.clone()],
+        "the order shows while it saves"
+    );
+    world.until("the order is stored", |rt| stored(rt) == ["Docs", "Work"]);
+    let mut world = world.relaunch();
+    world.until("the library loads", |rt| {
+        rt.state.snapshot.library.is_some()
+    });
+    world.frame();
+    assert_eq!(stored(&world.rt), ["Docs", "Work"]);
+    assert_eq!(tabs(&world), [docs, work]);
+}
+
+#[test]
+fn a_tabs_menu_deletes_its_folder_after_asking() {
+    let mut world = World::live();
+    create(&mut world, "Work");
+    let id = id_of(&world, "Work");
+    let revision = world
+        .rt
+        .state
+        .snapshot
+        .library
+        .as_ref()
+        .map(|l| l.revision.clone());
+    world.rt.update(move |s, _| {
+        if let Some(revision) = revision.clone() {
+            super::ask_delete(s, id.clone(), revision);
+        }
+    });
+    world.frame();
+    assert!(world.shows_text("Delete Work? Its 0 skills stay in the library."));
+    world.rt.click("folder-delete-confirm");
+    world.frame();
+    world.until("the folder is gone", |rt| stored(rt).is_empty());
+    let mut world = world.relaunch();
+    world.until("the library loads", |rt| {
+        rt.state.snapshot.library.is_some()
+    });
+    assert!(stored(&world.rt).is_empty());
+    world.frame();
+    assert!(tabs(&world).iter().all(|key| key == "folder-all"));
+}

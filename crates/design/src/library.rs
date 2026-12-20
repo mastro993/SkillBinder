@@ -33,6 +33,12 @@ pub const NARROW_LIST: f32 = 440.0;
 pub const FOLD_SEGMENTS: f32 = 640.0;
 /// Below this width a grid tile counts a skill's workspaces in one chip.
 pub const NARROW_TILE: f32 = 200.0;
+/// Narrowest the toolbar's search gets before the toolbar folds or clips.
+pub const SEARCH_MIN_WIDTH: f32 = 100.0;
+/// Widest a workspace's name runs in a skill's place trigger before it truncates.
+pub const WORKSPACE_CHIP_MAX: f32 = 140.0;
+/// Width of the name field that adds or renames a folder in place of its tab.
+pub const FOLDER_FIELD_WIDTH: f32 = 160.0;
 /// Width of a skill's placement popover: layout measured from the approved labeled-pills
 /// prototype (`docs/design/place-popover`).
 pub const POPOVER_WIDTH: f32 = 360.0;

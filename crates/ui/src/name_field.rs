@@ -1,0 +1,50 @@
+//! An inline field naming something in place of it: a folder's tab while it is added or renamed,
+//! and a sidebar row next (#332). Whatever opens it focuses it by its key. Enter saves the name;
+//! Escape or leaving the field cancels. Saving an empty name is the caller's to refuse.
+
+use rune::{El, Key, TextEdit, Tx};
+use rune_kit::{Kit, TextInput};
+
+/// What a name field reads and does.
+pub(crate) struct NameField<S: 'static> {
+    pub key: String,
+    /// Its accessible name.
+    pub label: &'static str,
+    pub width: f32,
+    /// Where its text lives while it shows.
+    pub edit: fn(&mut S) -> Option<&mut TextEdit>,
+    /// Enter: save the name.
+    pub save: fn(&mut S, &mut Tx),
+    /// Escape, or focus leaving it: end the edit without saving.
+    pub cancel: fn(&mut S),
+}
+
+impl<S: 'static> NameField<S> {
+    /// The field showing `text`, borderless on the `fill` of what it names.
+    pub(crate) fn build(self, text: &TextEdit, k: &Kit) -> El {
+        let Self {
+            key,
+            label,
+            width,
+            edit,
+            save,
+            cancel,
+        } = self;
+        TextInput::new(text)
+            .label(label)
+            .plain()
+            .width(Some(width))
+            .on_edit_opt(edit)
+            .on_submit(save)
+            .on_blur(move |s: &mut S, _: &mut Tx| cancel(s))
+            .on_key(move |s: &mut S, event: &rune::KeyEvent, _: &mut Tx| {
+                let escape = event.key == Key::Escape;
+                if escape {
+                    cancel(s);
+                }
+                escape
+            })
+            .build(k)
+            .key(key)
+    }
+}

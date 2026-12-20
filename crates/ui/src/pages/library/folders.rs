@@ -1,0 +1,305 @@
+//! The folder tabs in Library's header: All skills, then the folders in their order. A click
+//! chooses a tab. A double-click renames a folder in place: Enter saves, and Escape or leaving
+//! the field cancels. Dragging a tab along the strip moves it, and releasing it saves the order.
+//! Add folder names a new folder in place. A tab's menu renames or deletes its folder. Every
+//! save is the window's short work, refused while anything blocks.
+
+use super::{LibraryPage, Menu, ask_delete, close_menu, page};
+use crate::name_field::NameField;
+use crate::reorder::{Reorder, Span};
+use crate::short_work;
+use crate::state::State;
+use rune::{Cx, Drag, El, Phase, TextEdit, Tx, el, row};
+use rune_kit::{
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, MenuItem, context_menu,
+};
+use skillbinder_design::icons::{DELETE, PENCIL_EDIT, PLUS};
+use skillbinder_design::library::{FOLDER_FIELD_WIDTH, TILE_GAP};
+use skillbinder_design::tokens::{opacity, space};
+use skillbinder_proto::{Folder, FolderId, LibrarySnapshot, OrganizationChange};
+
+/// The folders being named, created, or dragged.
+#[derive(Default)]
+pub(crate) struct Folders {
+    edit: Option<Edit>,
+    name: TextEdit,
+    /// The folder being created, by name, until the library holds it.
+    creating: Option<String>,
+    order: Reorder<FolderId>,
+}
+
+/// What the name field names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Edit {
+    Create,
+    Rename(FolderId),
+}
+
+impl Folders {
+    pub(super) fn end_edit(&mut self) {
+        self.edit = None;
+    }
+}
+
+/// The key of a folder tab, or of All skills.
+pub(crate) fn tab_key(tab: Option<&FolderId>) -> String {
+    tab.map_or_else(|| "folder-all".to_owned(), |id| format!("folder-{id}"))
+}
+
+/// The tab strip: All skills, a divider, the folders, then the name field or Add folder.
+pub(super) fn tabs(
+    s: &State,
+    library: &LibrarySnapshot,
+    tab: Option<&FolderId>,
+    shown: &LibraryPage,
+    k: &Kit,
+    cx: &Cx<State>,
+    layer: &mut Vec<El>,
+) -> El {
+    let mut stored: Vec<&Folder> = library.library.folders.iter().collect();
+    stored.sort_by_key(|folder| folder.position);
+    let ids: Vec<FolderId> = stored.iter().map(|folder| folder.id.clone()).collect();
+    let spans: Vec<(FolderId, Span)> = ids
+        .iter()
+        .filter_map(|id| Some((id.clone(), Span::across(cx.layout(&tab_key(Some(id)))?))))
+        .collect();
+    let folders = &shown.folders;
+    let tabs = folders.order.order(&ids).into_iter().filter_map(|id| {
+        let folder = stored.iter().find(|folder| folder.id == id)?;
+        if folders.edit == Some(Edit::Rename(id.clone())) {
+            return Some(field(&folders.name, k));
+        }
+        let slot = cx.layout(&tab_key(Some(&id))).map_or(0.0, |rect| rect[0]);
+        let offset = folders.order.offset(&id, slot);
+        let drawn = folder_tab(folder, tab == Some(&id), spans.clone(), k).offset(offset, 0.0);
+        Some(menu(s, library, folder, drawn, shown, k, layer))
+    });
+    // Folder names are unique, so once the snapshot holds the name the stored tab replaces it.
+    let saving = folders
+        .creating
+        .as_ref()
+        .filter(|name| stored.iter().all(|folder| folder.name != name.trim()));
+    let creating = saving.map(|name| {
+        tab_button(name, None, false, k)
+            .key("folder-creating")
+            .opacity(opacity::DISABLED)
+    });
+    let end = match folders.edit {
+        Some(Edit::Create) => field(&folders.name, k),
+        _ => IconButton::new(&PLUS)
+            .variant(IconButtonVariant::GhostMuted)
+            .label("Add folder")
+            .help("Add folder")
+            .aria_disabled(s.gate.blocked(&s.snapshot))
+            .on_press(start_create)
+            .build(k)
+            .key("folder-create"),
+    };
+    row()
+        .key("folder-tabs")
+        .role("tablist")
+        .label("Folders")
+        .min_w(0.0)
+        .gap(TILE_GAP)
+        .items_center()
+        .child(tab_button("All skills", None, tab.is_none(), k).key(tab_key(None)))
+        .child(el().w(1.0).h(space::LG).fill(k.c.border_base))
+        .children(tabs)
+        .children(creating)
+        .child(end)
+}
+
+/// A tab: the chosen one filled, the others ghost. Choosing it closes the place popover.
+fn tab_button(name: &str, id: Option<&FolderId>, selected: bool, k: &Kit) -> El {
+    let tab = id.cloned();
+    let variant = match selected {
+        true => ButtonVariant::Neutral,
+        false => ButtonVariant::Ghost,
+    };
+    Button::new(name)
+        .variant(variant)
+        .control_size(ControlSize::Small)
+        .on_press(move |s: &mut State| {
+            if let Some(page) = page(s) {
+                page.tab = tab.clone();
+                page.popover = None;
+            }
+        })
+        .build(k)
+        .role("tab")
+        .a11y_selected(selected)
+}
+
+/// A folder's tab, which a double-click renames and a drag moves among the `spans` the tabs
+/// lie at.
+fn folder_tab(folder: &Folder, selected: bool, spans: Vec<(FolderId, Span)>, k: &Kit) -> El {
+    let (id, name) = (folder.id.clone(), folder.name.clone());
+    tab_button(&folder.name, Some(&folder.id), selected, k)
+        .key(tab_key(Some(&folder.id)))
+        .on_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| {
+            if drag.phase == Phase::Down && drag.clicks >= 2 {
+                start_rename(s, &id, &name, tx);
+                return;
+            }
+            drag_tab(s, &id, drag, &spans);
+        })
+}
+
+/// The tab's part in a drag: it starts the drag, follows the pointer, and saves the order the
+/// release leaves, unless the drag was cancelled or anything blocks.
+fn drag_tab(s: &mut State, id: &FolderId, drag: &Drag, spans: &[(FolderId, Span)]) {
+    let blocked = s.gate.blocked(&s.snapshot);
+    let Some(page) = page(s) else {
+        return;
+    };
+    let order = &mut page.folders.order;
+    let saved = match drag.phase {
+        Phase::Down if !blocked => {
+            order.start(id.clone(), spans.to_vec());
+            None
+        }
+        Phase::Down => None,
+        Phase::Move => {
+            order.follow(drag.dx);
+            None
+        }
+        Phase::Up => order.release(drag.cancelled || drag.escaped),
+    };
+    if let Some(order) = saved {
+        let client = s.svc.client.clone();
+        let change = OrganizationChange::ReorderFolders { order };
+        let saving = async move { client.change_organization(change).await };
+        if !short_work::run(s, saving, |s, _| settle(s)) {
+            settle(s);
+        }
+    }
+}
+
+fn settle(s: &mut State) {
+    if let Some(page) = page(s) {
+        page.folders.order.settle();
+    }
+}
+
+/// The folder's tab inside its menu: Rename, then Delete….
+fn menu(
+    s: &State,
+    library: &LibrarySnapshot,
+    folder: &Folder,
+    tab: El,
+    shown: &LibraryPage,
+    k: &Kit,
+    layer: &mut Vec<El>,
+) -> El {
+    let id = folder.id.clone();
+    let opened = id.clone();
+    let tab = tab.on_secondary_press(move |s: &mut State, press, _: &mut Tx| {
+        if let Some(page) = page(s) {
+            page.menu = Some(Menu::Folder(opened.clone(), press));
+        }
+    });
+    let at = match &shown.menu {
+        Some(Menu::Folder(open, at)) if open == &folder.id => Some(*at),
+        _ => None,
+    };
+    let (renamed, name) = (id.clone(), folder.name.clone());
+    let revision = library.revision.clone();
+    let blocked = s.gate.blocked(&s.snapshot);
+    context_menu(format!("folder-menu-{id}"), tab, at)
+        .item(
+            MenuItem::new("Rename")
+                .key("folder-rename")
+                .icon(&PENCIL_EDIT)
+                .aria_disabled(blocked)
+                .on_select_tx(move |s: &mut State, tx: &mut Tx| {
+                    start_rename(s, &renamed, &name, tx);
+                }),
+        )
+        .separator()
+        .item(
+            MenuItem::new("Delete…")
+                .key("folder-delete")
+                .icon(&DELETE)
+                .danger(true)
+                .on_select(move |s: &mut State| ask_delete(s, id.clone(), revision.clone())),
+        )
+        .on_close(close_menu)
+        .build(k, layer)
+}
+
+/// The name field in a tab's place, focused by whoever opens it.
+fn field(name: &TextEdit, k: &Kit) -> El {
+    NameField {
+        key: "folder-name-field".to_owned(),
+        label: "Folder name",
+        width: FOLDER_FIELD_WIDTH,
+        edit: |s: &mut State| page(s).map(|page| &mut page.folders.name),
+        save,
+        cancel: |s: &mut State| {
+            if let Some(page) = page(s) {
+                page.folders.edit = None;
+            }
+        },
+    }
+    .build(name, k)
+}
+
+fn start_create(s: &mut State, tx: &mut Tx) {
+    open_field(s, Edit::Create, String::new(), tx);
+}
+
+fn start_rename(s: &mut State, id: &FolderId, name: &str, tx: &mut Tx) {
+    open_field(s, Edit::Rename(id.clone()), name.to_owned(), tx);
+}
+
+fn open_field(s: &mut State, edit: Edit, name: String, tx: &mut Tx) {
+    if s.gate.blocked(&s.snapshot) {
+        return;
+    }
+    if let Some(page) = page(s) {
+        page.menu = None;
+        page.folders.edit = Some(edit);
+        page.folders.name = TextEdit::new(name);
+        tx.focus("folder-name-field", true);
+    }
+}
+
+/// Enter in the name field: a new folder shows by its name until the library holds it, and a
+/// rename ends the edit. A blank name cancels; while anything blocks, Enter saves nothing and
+/// leaves the field open with its name.
+fn save(s: &mut State, _: &mut Tx) {
+    let Some(folders) = page(s).map(|page| &mut page.folders) else {
+        return;
+    };
+    let name = folders.name.text.trim().to_owned();
+    if name.is_empty() {
+        folders.end_edit();
+        return;
+    }
+    let Some(edit) = folders.edit.clone() else {
+        return;
+    };
+    let change = match &edit {
+        Edit::Create => OrganizationChange::CreateFolder { name: name.clone() },
+        Edit::Rename(id) => OrganizationChange::RenameFolder {
+            id: id.clone(),
+            name: name.clone(),
+        },
+    };
+    let client = s.svc.client.clone();
+    let saving = async move { client.change_organization(change).await };
+    let landed = |s: &mut State, _: &_| {
+        if let Some(page) = page(s) {
+            page.folders.creating = None;
+        }
+    };
+    if short_work::run(s, saving, landed)
+        && let Some(folders) = page(s).map(|page| &mut page.folders)
+    {
+        folders.edit = None;
+        folders.creating = (edit == Edit::Create).then_some(name);
+    }
+}
+
+#[cfg(test)]
+mod tests;

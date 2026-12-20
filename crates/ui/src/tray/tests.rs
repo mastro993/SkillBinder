@@ -98,7 +98,7 @@ fn open_skillbinder_brings_the_window_back_on_library() {
 }
 
 #[test]
-fn the_failed_update_item_opens_library_from_any_page() {
+fn the_failed_update_item_opens_library_on_updates_from_any_page() {
     let mut world = World::live();
     world.rt.state.navigate(|nav| nav.go(Route::Sync));
     world.tray.pick("library-updates");
@@ -107,6 +107,12 @@ fn the_failed_update_item_opens_library_from_any_page() {
     assert_eq!(
         window.map(|window| window.nav.route()),
         Some(&Route::Library)
+    );
+    let filter = window.map(|window| window.pages.library.filter.updates);
+    assert_eq!(
+        filter,
+        Some(true),
+        "Library narrows to the skills with updates"
     );
 }
 

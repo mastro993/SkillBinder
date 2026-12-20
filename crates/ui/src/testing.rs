@@ -8,6 +8,7 @@
 use crate::commands::Commands;
 use crate::state::{Launch, State, app_on};
 use crate::tray::fake::FakeTray;
+use rune::rune_json::Value;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use skillbinder_client::Client;
 use skillbinder_engine::{Engine, EngineConfig, Logger};
@@ -56,8 +57,37 @@ impl World {
     }
 
     fn new(fixture: Option<AppSnapshot>, launch: Launch, tray: FakeTray) -> Self {
+        let folder = tempfile::tempdir().unwrap_or_else(|error| panic!("the world: {error}"));
+        Self::open(folder, fixture, launch, tray, true)
+    }
+
+    /// The app again over the same engine folder, as after quitting and launching it again.
+    pub(crate) fn relaunch(self) -> Self {
+        let Self {
+            rt,
+            _engine: engine,
+            runtime,
+            _folder: folder,
+            ..
+        } = self;
+        drop(rt);
+        // The worker holds the library's lock until it ends, as on a real quit.
+        if let Err(error) = runtime.block_on(engine.shutdown()) {
+            panic!("the world: {error}");
+        }
+        drop(engine);
+        drop(runtime);
+        Self::open(folder, None, Launch::Window, FakeTray::default(), false)
+    }
+
+    fn open(
+        folder: tempfile::TempDir,
+        fixture: Option<AppSnapshot>,
+        launch: Launch,
+        tray: FakeTray,
+        onboard: bool,
+    ) -> Self {
         let failed = |error: &dyn std::fmt::Display| -> ! { panic!("the world: {error}") };
-        let folder = tempfile::tempdir().unwrap_or_else(|error| failed(&error));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -68,10 +98,12 @@ impl World {
         let engine = Engine::open(config, log).unwrap_or_else(|error| failed(&error));
         let client = runtime
             .block_on(async {
-                engine
-                    .choose_agents(BTreeSet::new(), BTreeSet::new())
-                    .await?;
-                engine.finish_onboarding(None).await?;
+                if onboard {
+                    engine
+                        .choose_agents(BTreeSet::new(), BTreeSet::new())
+                        .await?;
+                    engine.finish_onboarding(None).await?;
+                }
                 Client::new(engine.clone(), tokio::runtime::Handle::current()).await
             })
             .unwrap_or_else(|error| failed(&error));
@@ -176,6 +208,33 @@ impl World {
             .iter()
             .filter(keyed)
             .find_map(|element| element.text.clone())
+    }
+
+    /// The tooltip of the element keyed `key`.
+    pub(crate) fn help_of(&self, key: &str) -> Option<String> {
+        let elements = self.rt.elements();
+        let keyed = |element: &&rune::ElementInfo| element.key.as_deref() == Some(key);
+        elements
+            .iter()
+            .filter(keyed)
+            .find_map(|element| element.help.clone())
+    }
+
+    /// Whether the element keyed `key` reads to assistive technology as having `state`, such
+    /// as `checked`.
+    pub(crate) fn has_state(&self, key: &str, state: &str) -> bool {
+        fn find<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+            if node["key"] == key {
+                return Some(node);
+            }
+            let children = node["children"].as_array()?;
+            children.iter().find_map(|child| find(child, key))
+        }
+        let tree = self.rt.accessibility_json();
+        find(&tree, key).is_some_and(|node| {
+            let states = node["states"].as_array();
+            states.is_some_and(|states| states.iter().any(|shown| shown == state))
+        })
     }
 
     /// Whether an element shows exactly `text`.

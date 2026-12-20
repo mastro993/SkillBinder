@@ -4,8 +4,9 @@
 use super::TrayAction;
 use super::menu::restart_waits;
 use crate::activity::{Activity, Landing};
+use crate::pages::library::updates::{show_updates, update_all};
 use crate::presets::resolved_active;
-use crate::state::{Route, State};
+use crate::state::State;
 use crate::strip::{block, review_copies};
 use rune::Tx;
 use skillbinder_proto::{AppUpdateState, OrganizationChange, PresetId};
@@ -17,11 +18,7 @@ pub(super) fn dispatch(s: &mut State, action: TrayAction, tx: &mut Tx) {
             s.open_window();
             review_copies(s);
         }
-        // Library's Updates filter opens there once it is on Rune.
-        TrayAction::LibraryUpdates => {
-            s.open_window();
-            s.navigate(|nav| nav.go(Route::Library));
-        }
+        TrayAction::LibraryUpdates => show_updates(s),
         TrayAction::UpdateAll => update_all(s),
         TrayAction::ActivatePreset(id) => activate_preset(s, id),
         TrayAction::CheckAppUpdate => s.svc.client.check_app_update(),
@@ -59,15 +56,6 @@ pub(crate) fn activate_preset(s: &mut State, id: PresetId) {
         changed.map(|_| Landing::default())
     };
     block(s, activity, switch, |_, _| {});
-}
-
-/// Runs Library's Update all in the client, refused whenever the window refuses it.
-fn update_all(s: &State) {
-    if !s.gate.refuses_update_all(&s.snapshot) {
-        let client = &s.svc.client;
-        // The run reports on the snapshot, which the menu shows; nothing else waits for it.
-        client.runtime().spawn(client.update_all());
-    }
 }
 
 /// Asks the engine to install the ready app update at quit, then quits, unless one of Restart's

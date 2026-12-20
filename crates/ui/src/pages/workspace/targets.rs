@@ -6,12 +6,13 @@ use std::{
 use crate::pages::agents::skills::{UNIVERSAL, universal_dir, your_agents};
 use crate::pages::library::copies::{AgentRow, Reader, shown_dir};
 use crate::snapshot_query::Entry;
-use skillbinder_proto::{AgentOption, DirRole, Workspace};
+use skillbinder_proto::{AgentOption, DirRole, Workspace, WorkspaceTargets};
 
 /// The workspace skill directory the universal agents, and many others, read.
 const UNIVERSAL_DIR: &str = ".agents/skills";
 
-const NAME_SEPARATOR: &str = ", ";
+/// What joins agent names in one line.
+pub(crate) const NAME_SEPARATOR: &str = ", ";
 
 /// One workspace skill directory as the agents menu, Library's popover, and the picker show it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,6 +149,44 @@ pub(crate) fn offered_folders(
             .into_iter()
             .map(|row| (row.row, vec![row.dir])),
     )
+}
+
+/// Whether `targets` hold the skill in any of `group`, among the directories the workspace
+/// `uses`.
+pub(crate) fn held(
+    targets: Option<&WorkspaceTargets>,
+    group: &[String],
+    uses: &BTreeSet<String>,
+) -> bool {
+    group.iter().any(|dir| match targets {
+        None => false,
+        Some(WorkspaceTargets::AllAgents) => uses.contains(dir),
+        Some(WorkspaceTargets::Dirs(dirs)) => dirs.contains(dir),
+    })
+}
+
+/// The targets after choosing a row reading `group`: its directories leave when the skill is held
+/// in any of them and join otherwise. Leaving all agents keeps the workspace's other directories
+/// as a specific list, and so does joining a directory the workspace does not use yet, which then
+/// becomes one of its agents. No directory left deactivates the skill.
+pub(crate) fn toggled(
+    targets: Option<&WorkspaceTargets>,
+    group: &[String],
+    uses: &BTreeSet<String>,
+) -> Option<WorkspaceTargets> {
+    let mut dirs = match targets {
+        None => BTreeSet::new(),
+        Some(WorkspaceTargets::AllAgents) => uses.clone(),
+        Some(WorkspaceTargets::Dirs(dirs)) => dirs.clone(),
+    };
+    if held(targets, group, uses) {
+        for dir in group {
+            dirs.remove(dir);
+        }
+    } else {
+        dirs.extend(group.iter().cloned());
+    }
+    (!dirs.is_empty()).then_some(WorkspaceTargets::Dirs(dirs))
 }
 
 #[cfg(test)]

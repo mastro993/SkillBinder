@@ -261,6 +261,15 @@ impl Fixture {
         self
     }
 
+    /// The last workspace's `dir` resolves to its `target` directory, as a link inside it does.
+    pub(crate) fn dir_link(mut self, dir: &str, target: &str) -> Self {
+        if let Some(workspace) = self.snapshot.workspaces.last_mut() {
+            let resolved = format!("{}/{target}", workspace.path);
+            workspace.paths.insert(dir.to_owned(), resolved);
+        }
+        self
+    }
+
     /// Workspace `name` holds `slug` for `targets`.
     pub(crate) fn ws_hold(mut self, name: &str, slug: &str, targets: WorkspaceTargets) -> Self {
         if let Some(workspace) = self

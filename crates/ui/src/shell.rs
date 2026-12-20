@@ -1,6 +1,7 @@
 //! The window: the sidebar, and beside it the page's header over the page, with the open dialog
-//! on top. Every route is matched here; one not ported to Rune yet shows a view naming its page
-//! (ADR 0044).
+//! on top. A page fills its header's title slot and actions, a toolbar that stays put, and the
+//! content that scrolls under it, at most [`page::COLUMN`] wide. Every route is matched here; one
+//! not ported to Rune yet shows a view naming its page (ADR 0044).
 
 mod sidebar;
 #[cfg(test)]
@@ -23,7 +24,8 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let k = kit(cx.system_dark());
     let mut layer = Vec::new();
     let route = window.nav.route();
-    let shown = page(s, window, route, &k, &mut layer);
+    let shown = page(s, window, route, &k, cx, &mut layer);
+    let has_toolbar = shown.toolbar.is_some();
     dialogs::view(s, &window.dialog, &k, &mut layer);
     layer.extend(notices(s, window, &k));
     layer.extend(top(s, window, &k));
@@ -33,17 +35,22 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .min_w(0.0)
         .fill(k.c.page)
-        .child(header(&title(s, route), &k))
-        .child(
+        .child(header(s, route, shown.title, shown.actions, &k))
+        .children(
+            shown
+                .toolbar
+                .map(|toolbar| centered(row().key("page-toolbar").pt(page::GUTTER), toolbar)),
+        )
+        .child(centered(
             col()
                 .key("page")
                 .grow(1.0)
-                .w_full()
                 .min_h(0.0)
-                .padding(page::GUTTER)
-                .scroll(ScrollSpec::default())
-                .child(shown),
-        );
+                .pt(if has_toolbar { page::GAP } else { page::GUTTER })
+                .pb(page::GUTTER)
+                .scroll(ScrollSpec::default()),
+            shown.body,
+        ));
     let body = row()
         .w_full()
         .h_full()
@@ -52,17 +59,55 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     rune_kit::root(body, layer)
 }
 
-fn page(s: &State, window: &WindowState, route: &Route, k: &Kit, layer: &mut Vec<El>) -> El {
+/// What a page shows in the column: its header's title slot, in place of the page's name, and
+/// actions, a toolbar that stays put, and the content that scrolls under it.
+pub(crate) struct Page {
+    pub(crate) title: Option<El>,
+    pub(crate) actions: Vec<El>,
+    pub(crate) toolbar: Option<El>,
+    pub(crate) body: El,
+}
+
+impl Page {
+    /// A page that is only its content, under its name.
+    pub(crate) fn plain(body: El) -> Self {
+        Self {
+            title: None,
+            actions: Vec::new(),
+            toolbar: None,
+            body,
+        }
+    }
+}
+
+fn page(
+    s: &State,
+    window: &WindowState,
+    route: &Route,
+    k: &Kit,
+    cx: &Cx<State>,
+    layer: &mut Vec<El>,
+) -> Page {
     match route {
-        Route::Library => library::view(s, &window.pages.library, k, layer),
+        Route::Library => library::view(s, &window.pages.library, k, cx, layer),
         Route::Explore
         | Route::Skill(_)
         | Route::Workspace(_)
         | Route::Agent(_)
         | Route::Universal
         | Route::Sync
-        | Route::Settings => unported(&title(s, route), k),
+        | Route::Settings => Page::plain(unported(&title(s, route), k)),
     }
+}
+
+/// `content` in `frame`, which spans the column and pads it by the gutter at each side, at most
+/// [`page::COLUMN`] wide in its middle.
+fn centered(frame: El, content: El) -> El {
+    frame
+        .w_full()
+        .px(page::GUTTER)
+        .items_center()
+        .child(col().w_full().max_w(page::COLUMN).child(content))
 }
 
 /// The strip while it is up.
@@ -125,21 +170,26 @@ fn unported(name: &str, k: &Kit) -> El {
         .color(k.c.text_muted)
 }
 
-fn header(title: &str, k: &Kit) -> El {
+/// The page's header: its title slot, the page's name unless the page fills it, then its
+/// actions at the end.
+fn header(s: &State, route: &Route, slot: Option<El>, actions: Vec<El>, k: &Kit) -> El {
+    let slot = slot.unwrap_or_else(|| {
+        text(title(s, route))
+            .font(style::TITLE_SM)
+            .color(k.c.text_base)
+            .truncate()
+    });
     row()
         .key("header")
         .w_full()
         .h(HEADER_HEIGHT)
         .px(page::GUTTER)
+        .gap(page::GAP)
         .items_center()
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .window_drag()
-        .child(
-            text(title)
-                .font(style::TITLE_SM)
-                .color(k.c.text_base)
-                .truncate(),
-        )
+        .child(row().grow(1.0).min_w(0.0).items_center().child(slot))
+        .children(actions)
 }
 
 pub(crate) fn title(s: &State, route: &Route) -> String {

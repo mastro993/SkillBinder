@@ -154,3 +154,32 @@ fn two_directories_of_one_agent_name_their_own_rows() {
         ]
     );
 }
+
+#[test]
+fn choosing_a_row_toggles_its_directory_into_a_specific_list() {
+    let uses = set(&[".agents/skills", ".claude/skills"]);
+    let all = Some(&WorkspaceTargets::AllAgents);
+    let dirs = |dirs: &[&str]| Some(WorkspaceTargets::Dirs(set(dirs)));
+    let one = |dir: &str| vec![dir.to_owned()];
+    assert_eq!(
+        toggled(all, &one(".claude/skills"), &uses),
+        dirs(&[".agents/skills"])
+    );
+    assert_eq!(
+        toggled(all, &one(".zed/skills"), &uses),
+        dirs(&[".agents/skills", ".claude/skills", ".zed/skills"]),
+        "a new directory joins with every one the workspace uses"
+    );
+    assert_eq!(
+        toggled(None, &one(".zed/skills"), &uses),
+        dirs(&[".zed/skills"])
+    );
+    let zed = WorkspaceTargets::Dirs(set(&[".zed/skills"]));
+    assert_eq!(toggled(Some(&zed), &one(".zed/skills"), &uses), None);
+    let linked = vec![".agents/skills".to_owned(), ".claude/skills".to_owned()];
+    assert_eq!(
+        toggled(dirs(&[".claude/skills"]).as_ref(), &linked, &uses),
+        None,
+        "directories sharing a folder leave together"
+    );
+}

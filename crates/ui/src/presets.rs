@@ -1,4 +1,7 @@
-use skillbinder_proto::{Preset, PresetId, PresetSwitch, SkillId};
+use rune::Color;
+use rune_kit::Kit;
+use skillbinder_design::kit::Extra;
+use skillbinder_proto::{Preset, PresetColor, PresetId, PresetSwitch, SkillId};
 
 /// The chosen preset while it exists, otherwise the Default preset.
 pub(crate) fn resolved_active<'a>(presets: &'a [Preset], chosen: &PresetId) -> Option<&'a Preset> {
@@ -7,6 +10,24 @@ pub(crate) fn resolved_active<'a>(presets: &'a [Preset], chosen: &PresetId) -> O
         .find(|preset| &preset.id == chosen)
         .or_else(|| presets.iter().find(|preset| preset.is_default()))
         .or_else(|| presets.first())
+}
+
+/// The ink of a preset's `color`: its palette color in `k`'s theme, its custom color, or the
+/// muted text color for a preset with none.
+pub(crate) fn preset_ink(color: Option<PresetColor>, k: &Kit) -> Color {
+    let extra = k.ext::<Extra>();
+    match color {
+        None => k.c.text_muted,
+        Some(PresetColor::Gray) => extra.preset_gray,
+        Some(PresetColor::Red) => extra.preset_red,
+        Some(PresetColor::Orange) => extra.preset_orange,
+        Some(PresetColor::Yellow) => extra.preset_yellow,
+        Some(PresetColor::Green) => extra.preset_green,
+        Some(PresetColor::Blue) => extra.preset_blue,
+        Some(PresetColor::Purple) => extra.preset_purple,
+        Some(PresetColor::Pink) => extra.preset_pink,
+        Some(PresetColor::Custom(rgb)) => Color::srgb(rgb.get()),
+    }
 }
 
 pub(crate) fn switch_note(switch: &PresetSwitch) -> String {
