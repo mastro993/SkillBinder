@@ -119,10 +119,11 @@ pub(crate) fn parse_launch(
         "--data-dir cannot use the platform data directory"
     );
     // Beside the data directory, not in it: the engine writes no copy inside its own storage.
-    let home = match home {
-        Some(home) => resolved_path(&home)?,
+    // Resolved either way, so a link there to the real home fails the check below.
+    let home = resolved_path(&match home {
+        Some(home) => home,
         None => beside(&data, "home")?,
-    };
+    })?;
     ensure!(
         home != resolved_path(&platform.home)?,
         "--home cannot use the real home"
@@ -198,11 +199,12 @@ fn utf8(value: OsString) -> anyhow::Result<String> {
         .map_err(|value| anyhow::anyhow!("{} is not UTF-8", value.to_string_lossy()))
 }
 
-fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
+/// `path` with every link resolved, down to the deepest part that exists; a dangling link fails.
+pub(super) fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
     let absolute = std::path::absolute(path).context("Could not resolve native test path")?;
     let mut ancestor = absolute.as_path();
     let mut missing = Vec::new();
-    while !ancestor.exists() {
+    while ancestor.symlink_metadata().is_err() {
         let name = ancestor
             .file_name()
             .ok_or_else(|| anyhow::anyhow!("Invalid native test path"))?;
@@ -380,6 +382,25 @@ mod tests {
                     .context("home directory is not UTF-8")?
             ])
             .is_err()
+        );
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_default_home_that_links_to_the_real_home() -> anyhow::Result<()> {
+        let root =
+            std::env::temp_dir().join(format!("skillbinder-home-link-{}", std::process::id()));
+        fs::create_dir_all(&root)?;
+        let link = root.join("data-home");
+        std::os::unix::fs::symlink(EngineConfig::platform()?.home, &link)?;
+        let data = root.join("data");
+        let parsed = parse(&["--data-dir", data.to_str().context("not UTF-8")?]);
+        fs::remove_file(&link)?;
+        fs::remove_dir(&root)?;
+        assert!(
+            parsed.is_err(),
+            "accepted a default home linked to the real home"
         );
         Ok(())
     }
