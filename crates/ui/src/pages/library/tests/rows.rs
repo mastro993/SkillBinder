@@ -120,6 +120,65 @@ fn copies_that_start_asking_open_the_review_once() {
     assert!(!open(&world), "a copy asks once");
 }
 
+#[test]
+fn copies_that_start_asking_while_a_review_is_open_are_seen() {
+    let conflict = |slug: &str| ManagedCopy {
+        skill: id(slug),
+        directory: format!("{HOME}/.claude/skills"),
+        state: CopyState::Conflict,
+    };
+    let with = |copies: Vec<ManagedCopy>| {
+        let mut snapshot = library();
+        if let Some(library) = &mut snapshot.library {
+            library.copies = copies;
+        }
+        snapshot
+    };
+    let listed = |world: &World| match world.rt.state.window.as_ref().map(|w| &w.dialog) {
+        Some(DialogState::CopiesReview(review)) => Some(review.len()),
+        _ => None,
+    };
+    let close = |world: &mut World| {
+        world.rt.update(|s, _| {
+            if let Some(window) = &mut s.window {
+                window.dialog = DialogState::None;
+            }
+        });
+        world.frame();
+    };
+    let mut world = World::showing(library());
+    world.publish(with(vec![conflict("pdf")]));
+    world.frame();
+    assert_eq!(listed(&world), Some(1));
+    world.publish(with(vec![conflict("pdf"), conflict("sql")]));
+    world.frame();
+    assert_eq!(listed(&world), Some(2), "the open review takes sql in");
+    assert_eq!(
+        world.keys("copies-review-row-").len(),
+        2,
+        "and shows its row"
+    );
+    close(&mut world);
+    assert_eq!(listed(&world), None, "both were seen");
+
+    let mut world = World::showing(with(vec![conflict("pdf")]));
+    world.frame();
+    close(&mut world);
+    world
+        .rt
+        .update(|s, _| crate::dialogs::copies_review::open_skill(s, &id("pdf")));
+    world.frame();
+    world.publish(with(vec![conflict("pdf"), conflict("zip")]));
+    world.frame();
+    assert_eq!(listed(&world), Some(1), "pdf's review keeps to pdf");
+    close(&mut world);
+    assert_eq!(
+        listed(&world),
+        Some(2),
+        "zip, unseen, opens the review once pdf's closes"
+    );
+}
+
 fn menu_at(world: &mut World, slug: &str) {
     let press = PointerPress { x: 40.0, y: 40.0 };
     let skill = id(slug);

@@ -1,6 +1,6 @@
 //! The review list the Done pill's Review and the menu's attention item open: every copy that
-//! waited for the user when it opened, whichever change left it, each with the two answers its
-//! state offers. An answered row ends in a muted check and what was done. The Done pill and the
+//! waited for the user when it opened or starts waiting while it is open, whichever change left
+//! it, each with the two answers its state offers. An answered row ends in a muted check and what was done. The Done pill and the
 //! menu count the same copies. It also opens by itself once copies start asking, and for one
 //! skill from its Library row, where it lists the copies a user kept too.
 
@@ -75,6 +75,20 @@ impl Review {
     /// How many copies it lists.
     pub(crate) fn len(&self) -> usize {
         self.items.len()
+    }
+
+    fn lists(&self, item: &Item) -> bool {
+        self.items.iter().any(|(listed, _)| listed == item)
+    }
+
+    /// Adds, after its rows, the copies among `copies` it would list now and does not yet.
+    fn take_in(&mut self, copies: &[ManagedCopy]) {
+        let now = Self::listing(copies, self.skill.as_ref());
+        for (item, reason) in now.items {
+            if !self.lists(&item) {
+                self.items.push((item, reason));
+            }
+        }
     }
 
     /// How `item`'s row stands, given the library's `copies` now.
@@ -163,8 +177,8 @@ fn asking(snapshot: &AppSnapshot) -> Vec<Asked> {
 }
 
 /// Opens the review by itself once copies start asking: each copy asks once, until it stops
-/// asking. Nothing opens over the strip, whose Done pill counts them, or another dialog, and an
-/// open review takes them in.
+/// asking. Nothing opens over the strip, whose Done pill counts them, or another dialog. An open
+/// review takes in the copies it lists; another skill's wait, and open the review once it closes.
 pub(crate) fn prompt(s: &mut State) {
     let asking = asking(&s.snapshot);
     let Some(window) = &mut s.window else {
@@ -175,12 +189,21 @@ pub(crate) fn prompt(s: &mut State) {
     if !fresh || window.strip.is_some() {
         return;
     }
-    match window.dialog {
+    match &mut window.dialog {
         DialogState::None => {
             window.asked = asking;
             window.dialog = DialogState::CopiesReview(Review::of(library_copies(&s.snapshot)));
         }
-        DialogState::CopiesReview(_) => window.asked = asking,
+        DialogState::CopiesReview(review) => {
+            review.take_in(library_copies(&s.snapshot));
+            let shown =
+                |(directory, skill, _): &Asked| review.lists(&(directory.clone(), skill.clone()));
+            let taken: Vec<Asked> = asking
+                .into_iter()
+                .filter(|asked| shown(asked) && !window.asked.contains(asked))
+                .collect();
+            window.asked.extend(taken);
+        }
         DialogState::DeleteFolder(_) => {}
     }
 }
