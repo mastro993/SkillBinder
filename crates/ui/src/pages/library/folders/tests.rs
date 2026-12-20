@@ -158,6 +158,33 @@ fn a_dragged_tab_saves_its_new_place_and_a_relaunch_keeps_it() {
 }
 
 #[test]
+fn a_drag_while_a_tab_is_renamed_saves_nothing() {
+    let mut world = World::live();
+    for name in ["Work", "Docs", "Misc"] {
+        create(&mut world, name);
+    }
+    let work = tab_key(Some(&id_of(&world, "Work")));
+    let docs = tab_key(Some(&id_of(&world, "Docs")));
+    let misc = tab_key(Some(&id_of(&world, "Misc")));
+    rename(&mut world, &work);
+    assert!(world.shows("folder-name-field"));
+    let (Some((x, y)), Some((past, _))) = (world.rt.find(&docs), world.rt.find(&misc)) else {
+        panic!("the tabs are not on screen");
+    };
+    world.rt.pointer_down(x, y);
+    world.frame();
+    world.rt.pointer_move(past + (past - x), y);
+    world.frame();
+    world.rt.pointer_up(past + (past - x), y);
+    world.frame();
+    assert!(
+        world.rt.state.gate.attempt.is_none(),
+        "an order short of the renamed folder is never saved"
+    );
+    assert_eq!(stored(&world.rt), ["Work", "Docs", "Misc"]);
+}
+
+#[test]
 fn a_tabs_menu_deletes_its_folder_after_asking() {
     let mut world = World::live();
     create(&mut world, "Work");

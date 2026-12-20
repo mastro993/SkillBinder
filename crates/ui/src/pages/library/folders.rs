@@ -69,9 +69,11 @@ pub(super) fn tabs(
     let mut stored: Vec<&Folder> = library.library.folders.iter().collect();
     stored.sort_by_key(|folder| folder.position);
     let ids: Vec<FolderId> = stored.iter().map(|folder| folder.id.clone()).collect();
-    let spans: Vec<(FolderId, Span)> = ids
+    // A drag needs every stored tab's place: while one is a name field, or before the first
+    // layout, there is none, and a drag would save an order short of that folder.
+    let spans: Option<Vec<(FolderId, Span)>> = ids
         .iter()
-        .filter_map(|id| Some((id.clone(), Span::across(cx.layout(&tab_key(Some(id)))?))))
+        .map(|id| Some((id.clone(), Span::across(cx.layout(&tab_key(Some(id)))?))))
         .collect();
     let folders = &shown.folders;
     let tabs = folders.order.order(&ids).into_iter().filter_map(|id| {
@@ -142,8 +144,13 @@ fn tab_button(name: &str, id: Option<&FolderId>, selected: bool, k: &Kit) -> El 
 }
 
 /// A folder's tab, which a double-click renames and a drag moves among the `spans` the tabs
-/// lie at.
-fn folder_tab(folder: &Folder, selected: bool, spans: Vec<(FolderId, Span)>, k: &Kit) -> El {
+/// lie at, when every tab has one.
+fn folder_tab(
+    folder: &Folder,
+    selected: bool,
+    spans: Option<Vec<(FolderId, Span)>>,
+    k: &Kit,
+) -> El {
     let (id, name) = (folder.id.clone(), folder.name.clone());
     tab_button(&folder.name, Some(&folder.id), selected, k)
         .key(tab_key(Some(&folder.id)))
@@ -152,29 +159,29 @@ fn folder_tab(folder: &Folder, selected: bool, spans: Vec<(FolderId, Span)>, k: 
                 start_rename(s, &id, &name, tx);
                 return;
             }
-            drag_tab(s, &id, drag, &spans);
+            drag_tab(s, &id, drag, spans.as_deref());
         })
 }
 
 /// The tab's part in a drag: it starts the drag, follows the pointer, and saves the order the
-/// release leaves, unless the drag was cancelled or anything blocks.
-fn drag_tab(s: &mut State, id: &FolderId, drag: &Drag, spans: &[(FolderId, Span)]) {
+/// release leaves, unless the drag was cancelled, anything blocks, or a tab has no place.
+fn drag_tab(s: &mut State, id: &FolderId, drag: &Drag, spans: Option<&[(FolderId, Span)]>) {
     let blocked = s.gate.blocked(&s.snapshot);
     let Some(page) = page(s) else {
         return;
     };
     let order = &mut page.folders.order;
-    let saved = match drag.phase {
-        Phase::Down if !blocked => {
+    let saved = match (drag.phase, spans) {
+        (Phase::Down, Some(spans)) if !blocked => {
             order.start(id.clone(), spans.to_vec());
             None
         }
-        Phase::Down => None,
-        Phase::Move => {
+        (Phase::Down, _) => None,
+        (Phase::Move, _) => {
             order.follow(drag.dx);
             None
         }
-        Phase::Up => order.release(drag.cancelled || drag.escaped),
+        (Phase::Up, _) => order.release(drag.cancelled || drag.escaped),
     };
     if let Some(order) = saved {
         let client = s.svc.client.clone();
