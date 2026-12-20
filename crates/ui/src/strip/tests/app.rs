@@ -167,7 +167,7 @@ fn the_done_pill_ends_by_itself_once_no_copy_waits_and_the_gate_opens() {
     world.frame();
     assert!(world.shows("activation-strip"), "the pill shows");
     assert!(world.rt.state.gate.blocked(&world.rt.state.snapshot));
-    // The copy is resolved outside the pill, as a command's `--replace` does.
+    // The copy is resolved outside the pill, as the starting command's replace prompt does.
     world.publish(Fixture::new().build());
     world.until("the pill ends", |rt| rt.state.gate.change.is_none());
     assert!(!world.shows("activation-strip-layer"));

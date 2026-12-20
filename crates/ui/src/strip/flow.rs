@@ -123,7 +123,7 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
 }
 
 /// Closes the Done pill, opening the review of the copies that wait when `review` is true. The
-/// pill closes so, without a review, once no copy waits.
+/// strip's own frame calls it without a review once no copy waits.
 pub(crate) fn close(s: &mut State, review: bool) {
     let Some(window) = &mut s.window else {
         return;
