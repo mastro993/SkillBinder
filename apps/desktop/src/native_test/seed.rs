@@ -42,6 +42,12 @@ pub(super) async fn world(engine: &Engine) -> anyhow::Result<()> {
     engine
         .apply_import(plan.id.clone(), every.collect(), false)
         .await?;
+    let library = engine.snapshot().await?.library;
+    let held = library.map_or(0, |library| library.library.skills.len());
+    anyhow::ensure!(
+        held == GLOBAL.len() + 1,
+        "the smoke world imported {held} skills"
+    );
     Ok(())
 }
 

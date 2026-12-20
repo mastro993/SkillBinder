@@ -24,11 +24,12 @@ pub(super) fn steps(driver: &Driver) -> Result<(), String> {
     search_and_delete(driver)
 }
 
-/// The first row's place popover: Space opens it on your agents and the workspace, Tab stays
-/// inside, and Escape closes it with focus back on its trigger.
+/// The first row's place popover: Space opens it on your agents and each workspace, Tab stays
+/// inside, and Escape closes it with focus back on its trigger. A world with no library skill
+/// yet, such as a development world the run onboards, has no row to open it from.
 fn popover(driver: &Driver) -> Result<(), String> {
-    let Some((skill, workspace)) = driver.read(placed)? else {
-        return Err("the world has no library skill or no workspace".to_owned());
+    let Some((skill, workspaces)) = driver.read(placed)? else {
+        return Ok(());
     };
     let trigger = trigger_key(&skill);
     let focus = trigger.clone();
@@ -38,14 +39,18 @@ fn popover(driver: &Driver) -> Result<(), String> {
         ensure(frame.focus_within(&expected), "focus is elsewhere")
     })?;
     driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
-    let block = format!("place-ws-{workspace}");
+    let blocks: Vec<String> = workspaces
+        .iter()
+        .map(|id| format!("place-ws-{id}"))
+        .collect();
     driver.expect(
         "Space opens the popover on your agents and the workspace",
         move |_, frame| {
             ensure(frame.shows(POPOVER), "the popover is not on screen")?;
             let agents = frame.shows("place-agents-universal") || !frame.shows("no-agents");
             ensure(agents, "it lists no agent")?;
-            ensure(frame.shows(&block), "it has no block for the workspace")
+            let all = blocks.iter().all(|block| frame.shows(block));
+            ensure(all, "it has no block for a workspace")
         },
     )?;
     driver.act(|_, tx| tx.send_key(press(Key::Tab)));
@@ -74,17 +79,21 @@ fn folder_tab(driver: &Driver) -> Result<(), String> {
     driver.act(move |_, tx| tx.focus(tab, true));
     driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
     let empty = format!("No skills in {FOLDER}");
+    let note = empty.clone();
     driver.expect("the folder's tab shows it is empty", move |_, frame| {
         ensure(
-            frame.text_of("library-empty-title") == Some(empty.as_str()),
+            frame.text_of("library-empty-title") == Some(note.as_str()),
             "it shows something else",
         )
     })?;
     let all = tab_key(None);
     driver.act(move |_, tx| tx.focus(all, true));
     driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
-    driver.expect("All skills lists the library again", |_, frame| {
-        ensure(!frame.shows("library-empty"), "the list is still empty")
+    driver.expect("All skills leaves the folder", move |_, frame| {
+        ensure(
+            frame.text_of("library-empty-title") != Some(empty.as_str()),
+            "it still shows the folder",
+        )
     })
 }
 
@@ -153,12 +162,16 @@ fn search(s: &State) -> Option<&str> {
     Some(window.pages.library.search.text.as_str())
 }
 
-/// The first library skill and the first workspace.
-fn placed(s: &State) -> Option<(SkillId, WorkspaceId)> {
+/// The first library skill and every workspace.
+fn placed(s: &State) -> Option<(SkillId, Vec<WorkspaceId>)> {
     let library = s.snapshot.library.as_ref()?;
     let skill = library.library.skills.first()?.id.clone();
-    let workspace = s.snapshot.workspaces.first()?.id.clone();
-    Some((skill, workspace))
+    let workspaces = s
+        .snapshot
+        .workspaces
+        .iter()
+        .map(|workspace| workspace.id.clone());
+    Some((skill, workspaces.collect()))
 }
 
 fn folder(s: &State) -> Option<(FolderId, String)> {
