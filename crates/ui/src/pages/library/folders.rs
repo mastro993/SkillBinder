@@ -108,18 +108,24 @@ pub(super) fn tabs(
             .build(k)
             .key("folder-create"),
     };
-    row()
+    let strip = row()
         .key("folder-tabs")
         .role("tablist")
         .label("Folders")
-        .min_w(0.0)
         .gap(TILE_GAP)
         .items_center()
         .child(tab_button("All skills", None, tab.is_none(), k).key(tab_key(None)))
         .child(el().w(1.0).h(space::LG).fill(k.c.border_base))
         .children(tabs)
         .children(creating)
-        .child(end)
+        .child(end);
+    // Past the title slot's width the strip scrolls sideways; Tab and the name field bring what
+    // they focus into view.
+    el().key("folder-strip")
+        .scroll_x()
+        .w_full()
+        .min_w(0.0)
+        .child(strip)
 }
 
 /// A tab: the chosen one filled, the others ghost. Choosing it closes the place popover.

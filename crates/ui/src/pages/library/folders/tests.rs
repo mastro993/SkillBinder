@@ -229,3 +229,73 @@ fn deleting_a_folder_counts_the_skills_filed_in_it() {
     open_delete(&mut world, &tab_key(Some(&FolderId("work".to_owned()))));
     assert!(world.shows_text("Delete Work? Its 2 skills stay in the library."));
 }
+
+#[test]
+fn many_tabs_scroll_sideways_inside_the_header_and_add_folder_stays_reachable() {
+    let mut fixture = Fixture::new();
+    for n in 0..12 {
+        fixture = fixture.folder(&format!("p{n}"), &format!("Project {n}"));
+    }
+    let mut world = World::showing(fixture.build());
+    let rect = |world: &World, key: &str| {
+        let elements = world.rt.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.map_or_else(|| panic!("{key} is not on screen"), |e| e.rect)
+    };
+    let strip = rect(&world, "folder-strip");
+    let header = rect(&world, "header");
+    assert!(
+        strip[0] + strip[2] <= header[0] + header[2],
+        "the strip ends inside the header"
+    );
+    assert!(
+        rect(&world, "folder-create")[0] >= strip[0] + strip[2],
+        "Add folder starts out of view"
+    );
+    let (x, y) = (strip[0] + strip[2] / 2.0, strip[1] + strip[3] / 2.0);
+    for _ in 0..20 {
+        world.rt.wheel_xy(x, y, -200.0, 0.0);
+        world.frame();
+    }
+    world.pass(1.0);
+    let add = rect(&world, "folder-create");
+    assert!(
+        add[0] + add[2] <= strip[0] + strip[2] + 0.5,
+        "the wheel brings Add folder into view"
+    );
+    world.rt.click("folder-create");
+    world.frame();
+    assert!(world.shows("folder-name-field"));
+}
+
+#[test]
+fn tab_brings_a_tab_out_of_view_into_the_strip() {
+    let mut fixture = Fixture::new();
+    for n in 0..12 {
+        fixture = fixture.folder(&format!("p{n}"), &format!("Project {n}"));
+    }
+    let mut world = World::showing(fixture.build());
+    world.rt.click(&tab_key(None));
+    world.frame();
+    for _ in 0..40 {
+        if world.focus_within("folder-create") {
+            break;
+        }
+        world.press(Key::Tab);
+    }
+    assert!(
+        world.focus_within("folder-create"),
+        "Tab reaches Add folder"
+    );
+    world.pass(1.0);
+    let elements = world.rt.elements();
+    let rect = |key: &str| {
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.map_or_else(|| panic!("{key} is not on screen"), |e| e.rect)
+    };
+    let (strip, add) = (rect("folder-strip"), rect("folder-create"));
+    assert!(
+        add[0] + add[2] <= strip[0] + strip[2] + 0.5,
+        "focus scrolls Add folder into view"
+    );
+}
