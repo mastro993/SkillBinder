@@ -160,6 +160,15 @@ impl World {
             .any(|element| keyed(element) && !element.exiting)
     }
 
+    /// Whether the element keyed `key` plays its exit transition.
+    pub(crate) fn leaving(&self, key: &str) -> bool {
+        let elements = self.rt.elements();
+        let keyed = |element: &rune::ElementInfo| element.key.as_deref() == Some(key);
+        elements
+            .iter()
+            .any(|element| keyed(element) && element.exiting)
+    }
+
     pub(crate) fn text_of(&self, key: &str) -> Option<String> {
         let elements = self.rt.elements();
         let keyed = |element: &&rune::ElementInfo| element.key.as_deref() == Some(key);

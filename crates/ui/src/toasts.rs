@@ -59,6 +59,11 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
         return;
     };
     let whole = SHOWN_FOR.as_secs_f64();
+    // Rune applies a frame no input in the window caused at once, so the toast asks for its
+    // motion as it shows and as its time closes it.
+    if toast.timer == Timer::Starting {
+        tx.animated();
+    }
     toast.timer = match (held, toast.timer) {
         (true, _) => Timer::Held,
         (false, Timer::Starting | Timer::Held) if toast.hovered => Timer::Paused { left: whole },
@@ -66,7 +71,10 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
         (false, timer) => timer,
     };
     match toast.timer {
-        Timer::Running { due } if now >= due => window.toast = None,
+        Timer::Running { due } if now >= due => {
+            window.toast = None;
+            tx.animated();
+        }
         Timer::Running { due } => tx.wake_at_key(WAKE, due),
         Timer::Starting | Timer::Paused { .. } | Timer::Held => {}
     }

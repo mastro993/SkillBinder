@@ -58,19 +58,22 @@ fn waiting() -> AppSnapshot {
 #[test]
 fn a_change_blocks_input_from_the_click_and_shows_the_strip_after_300_ms() {
     let mut world = World::live();
+    // Sync, with Library to go back to and Settings to go forward to.
+    world.rt.state.navigate(|nav| nav.go(Route::Sync));
+    world.rt.state.navigate(|nav| nav.go(Route::Settings));
+    world.rt.state.navigate(Nav::back);
+    world.frame();
+    assert_eq!(route(&world), Some(Route::Sync));
     let sent = start(&mut world);
     assert!(world.shows("activation-strip-layer"));
     assert!(!world.shows("activation-strip"), "no pill before 300 ms");
-    world.rt.click("nav-sync");
+    world.rt.click("nav-library");
     world.frame();
-    assert_eq!(route(&world), Some(Route::Library), "the click is taken");
-    world.rt.state.navigate(|nav| nav.go(Route::Sync));
+    assert_eq!(route(&world), Some(Route::Sync), "the click is taken");
     world.rt.state.navigate(Nav::back);
-    assert_eq!(
-        route(&world),
-        Some(Route::Library),
-        "Back and Forward do nothing"
-    );
+    assert_eq!(route(&world), Some(Route::Sync), "Back does nothing");
+    world.rt.state.navigate(Nav::forward);
+    assert_eq!(route(&world), Some(Route::Sync), "Forward does nothing");
     world.press(Key::Tab);
     assert!(
         world.focus_within("activation-strip-layer"),
@@ -222,4 +225,21 @@ fn a_held_strip_shows_50_percent_and_ends_once_released() {
     world.frame();
     assert!(world.rt.state.gate.change.is_none());
     assert!(world.shows("toast-message"));
+}
+
+#[test]
+fn the_strip_and_the_toast_leave_with_motion_though_no_input_ends_them() {
+    let mut world = World::live();
+    let sent = start(&mut world);
+    world.pass(0.3);
+    returns(&mut world, sent, Ok(Landing::default()));
+    world.until("the strip ends", |rt| rt.state.gate.change.is_none());
+    assert!(world.leaving("activation-strip"), "the pill fades out");
+    let toasted = |rt: &rune::Runtime<crate::state::State>| {
+        let window = rt.state.window.as_ref();
+        window.is_some_and(|window| window.toast.is_some())
+    };
+    world.until("the toast shows", toasted);
+    world.until("the toast closes", move |rt| !toasted(rt));
+    assert!(world.leaving("toast"), "the toast leaves");
 }
