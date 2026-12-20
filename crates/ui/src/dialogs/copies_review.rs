@@ -204,7 +204,7 @@ pub(crate) fn prompt(s: &mut State) {
                 .collect();
             window.asked.extend(taken);
         }
-        DialogState::DeleteFolder(_) => {}
+        DialogState::DeleteFolder(_) | DialogState::ImportSkills(_) => {}
     }
 }
 
