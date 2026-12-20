@@ -65,7 +65,7 @@ enum Shown {
     Done(usize),
 }
 
-/// How the strip ends once its time is up.
+/// How the strip ends: once its time is up, or, as the Done pill, once no copy waits.
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Finish {
     /// It closes and this toast confirms the change.
@@ -151,13 +151,10 @@ impl Strip {
     }
 
     /// Follows the library's `copies` while the Done pill shows, so it counts the copies Review
-    /// would list now. Once none waits, it keeps its count for the frame that ends the pill.
+    /// would list now.
     fn recount(&mut self, copies: &[ManagedCopy]) {
         if let Stage::Done(shown) = &mut self.stage {
-            match Review::of(copies).len() {
-                0 => {}
-                waiting => *shown = waiting,
-            }
+            *shown = Review::of(copies).len();
         }
     }
 
