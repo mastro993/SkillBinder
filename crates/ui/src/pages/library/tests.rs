@@ -199,3 +199,35 @@ fn a_narrow_window_folds_the_segments_into_a_menu_and_drops_the_folder_tag() {
     assert_eq!(rows(&world), ["skill-row-pdf"]);
     assert_eq!(world.text_of("library-filters-count").as_deref(), Some("1"));
 }
+
+#[test]
+fn each_segment_shows_its_whole_label_beside_its_count() {
+    let world = World::showing(library());
+    let k = skillbinder_design::kit::kit(false);
+    let font = rune::TextStyle {
+        line_height: k.text_size(13.0),
+        ..k.ty.ui
+    };
+    let elements = world.rt.elements();
+    for (key, label) in [
+        ("library-filter-all", "All"),
+        ("library-filter-active", "Active"),
+        ("library-filter-inactive", "Inactive"),
+    ] {
+        let segment = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some(key));
+        let Some(segment) = segment else {
+            panic!("{key} is not on screen");
+        };
+        let shown = elements
+            .iter()
+            .filter(|element| element.path.starts_with(&segment.path))
+            .find(|element| element.text.as_deref() == Some(label));
+        let Some(shown) = shown else {
+            panic!("{label} is not on screen");
+        };
+        let whole = rune::text::measure(label, &[], font, None).0;
+        assert!(shown.rect[2] + 0.5 >= whole, "{label} is cut short");
+    }
+}

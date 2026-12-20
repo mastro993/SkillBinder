@@ -80,6 +80,10 @@ fn create(world: &mut World, name: &str) {
     });
     world.until("the save lands", |rt| rt.state.gate.attempt.is_none());
     assert!(!world.shows("folder-creating"));
+    assert!(
+        world.focus_within("folder-create"),
+        "focus goes back to Add folder"
+    );
 }
 
 #[test]
@@ -97,16 +101,20 @@ fn add_rename_and_cancel_save_only_what_enter_confirms() {
     name_field(&mut world, "Notes");
     world.press(Key::Escape);
     assert!(!world.shows("folder-name-field"), "Escape cancels");
+    assert!(world.focus_within(&work), "focus goes back to the tab");
     assert_eq!(stored(&world.rt), ["Work", "Docs"]);
     rename(&mut world, &work);
     name_field(&mut world, "  ");
     world.press(Key::Enter);
     assert!(!world.shows("folder-name-field"), "a blank name cancels");
+    assert!(world.focus_within(&work));
     assert_eq!(stored(&world.rt), ["Work", "Docs"]);
     rename(&mut world, &work);
     name_field(&mut world, "Notes");
     world.press(Key::Enter);
     world.until("the rename is stored", |rt| stored(rt) == ["Notes", "Docs"]);
+    world.until("the save lands", |rt| rt.state.gate.attempt.is_none());
+    assert!(world.focus_within(&work), "the renamed tab keeps focus");
 }
 
 #[test]

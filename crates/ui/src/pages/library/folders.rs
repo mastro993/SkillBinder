@@ -35,6 +35,16 @@ enum Edit {
     Rename(FolderId),
 }
 
+impl Edit {
+    /// What takes keyboard focus back once the field closes: the renamed tab, or Add folder.
+    fn returns_to(&self) -> String {
+        match self {
+            Self::Create => "folder-create".to_owned(),
+            Self::Rename(id) => tab_key(Some(id)),
+        }
+    }
+}
+
 impl Folders {
     pub(super) fn end_edit(&mut self) {
         self.edit = None;
@@ -66,8 +76,9 @@ pub(super) fn tabs(
     let folders = &shown.folders;
     let tabs = folders.order.order(&ids).into_iter().filter_map(|id| {
         let folder = stored.iter().find(|folder| folder.id == id)?;
-        if folders.edit == Some(Edit::Rename(id.clone())) {
-            return Some(field(&folders.name, k));
+        let renaming = Edit::Rename(id.clone());
+        if folders.edit.as_ref() == Some(&renaming) {
+            return Some(field(&folders.name, &renaming, k));
         }
         let slot = cx.layout(&tab_key(Some(&id))).map_or(0.0, |rect| rect[0]);
         let offset = folders.order.offset(&id, slot);
@@ -85,7 +96,7 @@ pub(super) fn tabs(
             .opacity(opacity::DISABLED)
     });
     let end = match folders.edit {
-        Some(Edit::Create) => field(&folders.name, k),
+        Some(Edit::Create) => field(&folders.name, &Edit::Create, k),
         _ => IconButton::new(&PLUS)
             .variant(IconButtonVariant::GhostMuted)
             .label("Add folder")
@@ -228,7 +239,7 @@ fn menu(
 }
 
 /// The name field in a tab's place, focused by whoever opens it.
-fn field(name: &TextEdit, k: &Kit) -> El {
+fn field(name: &TextEdit, edit: &Edit, k: &Kit) -> El {
     NameField {
         key: "folder-name-field".to_owned(),
         label: "Folder name",
@@ -240,6 +251,7 @@ fn field(name: &TextEdit, k: &Kit) -> El {
                 page.folders.edit = None;
             }
         },
+        returns_to: edit.returns_to(),
     }
     .build(name, k)
 }
@@ -266,19 +278,20 @@ fn open_field(s: &mut State, edit: Edit, name: String, tx: &mut Tx) {
 
 /// Enter in the name field: a new folder shows by its name until the library holds it, and a
 /// rename ends the edit. A blank name cancels; while anything blocks, Enter saves nothing and
-/// leaves the field open with its name.
-fn save(s: &mut State, _: &mut Tx) {
+/// leaves the field open with its name. Once the field closes, focus goes back as Escape's does.
+fn save(s: &mut State, tx: &mut Tx) {
     let Some(folders) = page(s).map(|page| &mut page.folders) else {
+        return;
+    };
+    let Some(edit) = folders.edit.clone() else {
         return;
     };
     let name = folders.name.text.trim().to_owned();
     if name.is_empty() {
         folders.end_edit();
+        tx.focus(edit.returns_to(), true);
         return;
     }
-    let Some(edit) = folders.edit.clone() else {
-        return;
-    };
     let change = match &edit {
         Edit::Create => OrganizationChange::CreateFolder { name: name.clone() },
         Edit::Rename(id) => OrganizationChange::RenameFolder {
@@ -298,6 +311,7 @@ fn save(s: &mut State, _: &mut Tx) {
     {
         folders.edit = None;
         folders.creating = (edit == Edit::Create).then_some(name);
+        tx.focus(edit.returns_to(), true);
     }
 }
 

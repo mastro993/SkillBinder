@@ -82,7 +82,9 @@ fn segments(bar: &Bar, k: &Kit) -> El {
     let chosen = SEGMENTS
         .iter()
         .position(|(_, filter)| *filter == bar.shown.filter.active);
+    // Fit: Kit's default width splits 232 points evenly, which cuts "Inactive" and its count.
     let mut control = SegmentedControl::new(&labels, chosen)
+        .fit()
         .key("library-filter")
         .label("Filter skills")
         .on_pick(|s: &mut State, index: usize, _: &mut Tx| pick_segment(s, SEGMENTS[index].1));

@@ -1,6 +1,7 @@
 //! An inline field naming something in place of it: a folder's tab while it is added or renamed,
 //! and a sidebar row next (#332). Whatever opens it focuses it by its key. Enter saves the name;
-//! Escape or leaving the field cancels. Saving an empty name is the caller's to refuse.
+//! Escape or leaving the field cancels. Saving an empty name is the caller's to refuse. Escape
+//! hands keyboard focus back to what the field names; a save that closes the field does the same.
 
 use rune::{El, Key, TextEdit, Tx};
 use rune_kit::{Kit, TextInput};
@@ -17,6 +18,8 @@ pub(crate) struct NameField<S: 'static> {
     pub save: fn(&mut S, &mut Tx),
     /// Escape, or focus leaving it: end the edit without saving.
     pub cancel: fn(&mut S),
+    /// The key that takes keyboard focus back when Escape cancels.
+    pub returns_to: String,
 }
 
 impl<S: 'static> NameField<S> {
@@ -29,6 +32,7 @@ impl<S: 'static> NameField<S> {
             edit,
             save,
             cancel,
+            returns_to,
         } = self;
         TextInput::new(text)
             .label(label)
@@ -37,10 +41,11 @@ impl<S: 'static> NameField<S> {
             .on_edit_opt(edit)
             .on_submit(save)
             .on_blur(move |s: &mut S, _: &mut Tx| cancel(s))
-            .on_key(move |s: &mut S, event: &rune::KeyEvent, _: &mut Tx| {
+            .on_key(move |s: &mut S, event: &rune::KeyEvent, tx: &mut Tx| {
                 let escape = event.key == Key::Escape;
                 if escape {
                     cancel(s);
+                    tx.focus(&returns_to, true);
                 }
                 escape
             })
