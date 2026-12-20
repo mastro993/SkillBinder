@@ -158,6 +158,26 @@ fn copies_that_wait_end_it_in_the_done_pill_whose_escape_closes_it() {
 }
 
 #[test]
+fn the_done_pill_ends_by_itself_once_no_copy_waits_and_the_gate_opens() {
+    let mut world = World::showing(Fixture::new().build());
+    let sent = start(&mut world);
+    // The change leaves a copy waiting, under the strip, so no review has opened.
+    world.publish(waiting());
+    returns(&mut world, sent, Ok(Landing::default()));
+    world.frame();
+    assert!(world.shows("activation-strip"), "the pill shows");
+    assert!(world.rt.state.gate.blocked(&world.rt.state.snapshot));
+    // The copy is resolved outside the pill, as a command's `--replace` does.
+    world.publish(Fixture::new().build());
+    world.until("the pill ends", |rt| rt.state.gate.change.is_none());
+    assert!(!world.shows("activation-strip-layer"));
+    assert!(!world.rt.state.gate.blocked(&world.rt.state.snapshot));
+    assert!(world.leaving("activation-strip"), "the pill fades out");
+    assert!(!world.shows("toast-message"), "the pill already reported");
+    assert!(!world.shows("copies-review-dialog"), "no review opens");
+}
+
+#[test]
 fn review_on_the_done_pill_opens_the_review_of_the_copies_that_wait() {
     let mut world = World::showing(waiting());
     let sent = start(&mut world);

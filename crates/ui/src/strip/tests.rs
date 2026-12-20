@@ -73,9 +73,10 @@ fn copies_that_wait_end_it_in_the_done_pill_which_follows_their_count() {
     }));
     strip.recount(&two);
     assert_eq!(strip.shown(), Shown::Done(2));
-    // Once none waits, it keeps its count.
+    // Once none waits, it keeps its count for the frame that ends it.
     strip.recount(&[]);
     assert_eq!(strip.shown(), Shown::Done(2));
+    assert_eq!(strip.tick(6.0, false, &[]), Tick::Ends(Finish::Resolved));
 }
 
 #[test]

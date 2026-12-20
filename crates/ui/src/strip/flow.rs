@@ -92,9 +92,11 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
     strip.follow(s.snapshot.activation.as_ref());
     strip.recount(copies);
     let drawn = strip.drawn.clone();
+    let mut resolved = false;
     match strip.tick(now, held, copies) {
         Tick::Stays(Some(due)) => tx.wake_at_key(WAKE, due),
         Tick::Stays(None) | Tick::Ends(Finish::Done) => {}
+        Tick::Ends(Finish::Resolved) => resolved = true,
         Tick::Ends(Finish::Toast(message)) => {
             window.strip = None;
             s.gate.change = None;
@@ -105,9 +107,13 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
             s.gate.change = None;
         }
     }
+    if resolved {
+        close(s, false);
+    }
     // Rune applies a frame no input in the window caused at once, so the reveal, a new percent,
     // the landing's 100%, the Done pill and the end ask for their motion.
-    let shown = window.strip.as_mut().map(|strip| {
+    let strip = s.window.as_mut().and_then(|window| window.strip.as_mut());
+    let shown = strip.map(|strip| {
         strip.drawn = strip.shown();
         strip.drawn.clone()
     });
@@ -116,7 +122,8 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
     }
 }
 
-/// Closes the Done pill, opening the review of the copies that wait when `review` is true.
+/// Closes the Done pill, opening the review of the copies that wait when `review` is true. The
+/// pill closes so, without a review, once no copy waits.
 pub(crate) fn close(s: &mut State, review: bool) {
     let Some(window) = &mut s.window else {
         return;

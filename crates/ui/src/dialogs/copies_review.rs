@@ -77,6 +77,11 @@ impl Review {
         self.items.len()
     }
 
+    /// Whether no copy waits.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
     fn lists(&self, item: &Item) -> bool {
         self.items.iter().any(|(listed, _)| listed == item)
     }
@@ -142,7 +147,7 @@ pub(crate) fn attention_label(count: usize) -> String {
 pub(crate) fn open(s: &mut State) {
     let review = Review::of(library_copies(&s.snapshot));
     if let Some(window) = &mut s.window
-        && review.len() > 0
+        && !review.is_empty()
     {
         window.dialog = DialogState::CopiesReview(review);
     }
@@ -152,7 +157,7 @@ pub(crate) fn open(s: &mut State) {
 pub(crate) fn open_skill(s: &mut State, skill: &SkillId) {
     let review = Review::of_skill(library_copies(&s.snapshot), skill);
     if let Some(window) = &mut s.window
-        && review.len() > 0
+        && !review.is_empty()
     {
         window.dialog = DialogState::CopiesReview(review);
     }
@@ -209,7 +214,7 @@ pub(crate) fn prompt(s: &mut State) {
 }
 
 /// Counts every copy that asks now as asked, so the review does not open by itself right after
-/// the Done pill closes.
+/// the Done pill closes, however it ends.
 pub(crate) fn mark_asked(s: &mut State) {
     let asking = asking(&s.snapshot);
     if let Some(window) = &mut s.window {

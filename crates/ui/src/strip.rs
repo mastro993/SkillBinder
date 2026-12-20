@@ -3,7 +3,7 @@
 //! window takes a wash of the page color and a pill at its top shows how far the change has got.
 //! Once shown, the strip stays at least 500 ms. It ends in a toast when no copy waits for the user,
 //! or in `Done · N need attention` with Review and Close, N counting every copy that waits,
-//! whichever change left it.
+//! whichever change left it. The pill ends once the user closes it or no copy waits any more.
 //!
 //! Its times run on the window's clock, which each frame's poll reads: the strip takes its start
 //! from the first frame after the change started, and its end from the first after it returned.
@@ -74,6 +74,8 @@ enum Finish {
     Closed,
     /// It stays, as the Done pill.
     Done,
+    /// The Done pill ends, as Close does: no copy waits any more, so it has nothing to report.
+    Resolved,
 }
 
 /// What a frame does with the strip.
@@ -85,7 +87,8 @@ enum Tick {
     Ends(Finish),
 }
 
-/// The strip while a blocking change runs and until the user closes its Done pill.
+/// The strip while a blocking change runs and until its Done pill ends: closed by the user, or
+/// by itself once no copy waits.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Strip {
     activity: Activity,
@@ -148,7 +151,7 @@ impl Strip {
     }
 
     /// Follows the library's `copies` while the Done pill shows, so it counts the copies Review
-    /// would list now. Once none waits, it keeps its count and Review opens nothing.
+    /// would list now. Once none waits, it keeps its count for the frame that ends the pill.
     fn recount(&mut self, copies: &[ManagedCopy]) {
         if let Stage::Done(shown) = &mut self.stage {
             match Review::of(copies).len() {
@@ -162,6 +165,9 @@ impl Strip {
     /// and, once the change has returned and the strip has shown long enough, ends unless `held`.
     /// The library's `copies` then decide how.
     fn tick(&mut self, now: f64, held: bool, copies: &[ManagedCopy]) -> Tick {
+        if matches!(self.stage, Stage::Done(_)) && Review::of(copies).is_empty() {
+            return Tick::Ends(Finish::Resolved);
+        }
         let started = *self.started.get_or_insert(now);
         let due = started + REVEAL_AFTER.as_secs_f64();
         let ended = matches!(self.stage, Stage::Done(_));
