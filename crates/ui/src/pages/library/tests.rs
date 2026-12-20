@@ -313,3 +313,55 @@ fn a_tile_narrows_by_its_own_width_and_keeps_its_folder_tag() {
         "a tile wider than the list's limit keeps its folder tag"
     );
 }
+
+#[test]
+fn a_tiles_placement_button_stays_inside_its_tile() {
+    use crate::snapshot_query::fixture::dirs;
+    use skillbinder_design::library::TILE_PADDING;
+    let mut fixture = Fixture::new();
+    for (id, name) in [
+        ("claude-code", "Claude Code"),
+        ("cursor", "Cursor"),
+        ("cline", "Cline"),
+        ("windsurf", "Windsurf"),
+    ] {
+        let dir = format!(".{id}/skills");
+        fixture = fixture.agent(id, name, &dir, &dir, true);
+    }
+    let snapshot = fixture
+        .skill("pdf", "Read PDFs.", None)
+        .hold(
+            "pdf",
+            "default",
+            agents(&["claude-code", "cursor", "cline", "windsurf"]),
+        )
+        .skill("sql", "Write SQL.", None)
+        .workspace("customer-portal", &[".claude-code/skills"])
+        .ws_hold("customer-portal", "pdf", dirs(&[".claude-code/skills"]))
+        .build();
+    let mut world = World::showing(snapshot);
+    world.rt.click("skill-list-view-grid");
+    world.frame();
+    for width in (720..=1400).step_by(40) {
+        world.rt.set_viewport((width as f32, 728.0), 1.0);
+        world.frame();
+        world.frame();
+        let elements = world.rt.elements();
+        let right = |key: &str| {
+            let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+            found.map(|element| element.rect[0] + element.rect[2])
+        };
+        let (Some(trigger), Some(tile)) = (right("place-pdf"), right("skill-card-pdf")) else {
+            panic!("pdf's tile is not on screen at {width}");
+        };
+        assert!(
+            trigger <= tile - TILE_PADDING + 0.5,
+            "at {width} the button ends at {trigger}, past its tile's {tile}"
+        );
+        let chip = right("place-workspaces-pdf");
+        assert!(
+            chip.is_some_and(|chip| chip <= trigger),
+            "at {width} the workspace's name gives way inside the button"
+        );
+    }
+}

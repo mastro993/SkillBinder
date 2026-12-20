@@ -33,6 +33,7 @@ pub fn skill_card(
     };
     let footer = row()
         .items_center()
+        .min_w(0.0)
         .min_h(space::CONTROL_MD)
         .pt(space::SM)
         .child(footer);

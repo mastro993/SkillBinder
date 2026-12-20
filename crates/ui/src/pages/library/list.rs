@@ -191,6 +191,8 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
     let end = row()
         .gap(space::SM)
         .items_center()
+        .shrink()
+        .min_w(0.0)
         .children(unsettled(s, &skill.id, k))
         .child(trigger);
     let title = title(listing, skill, faded, k);

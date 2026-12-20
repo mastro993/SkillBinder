@@ -86,7 +86,9 @@ pub(crate) fn trigger(
         } else {
             Cursor::Pointer
         })
-        .key(trigger_key(&skill));
+        .key(trigger_key(&skill))
+        .shrink()
+        .min_w(0.0);
     let shown = match blocked {
         true => shown,
         false => shown.hover_fill(k.c.hover),
@@ -171,13 +173,17 @@ fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
     let workspaces = match holding.as_slice() {
         [] => None,
         [place] if !narrow => {
+            // The name gives way first when the trigger has less room than it needs.
             let name = ChipTone::Outline
                 .label(place.workspace.name.as_str(), k)
                 .truncate()
+                .shrink()
+                .min_w(0.0)
                 .max_w(WORKSPACE_CHIP_MAX);
             let folder = icon(&CODE_FOLDER, glyph::SM).color(chip_ink);
             let tooltip = format!("{}\n{}", place.workspace.name, place.held_names());
-            Some(chip(ChipTone::Outline, [folder, name], k).help(tooltip))
+            let chip = chip(ChipTone::Outline, [folder, name], k);
+            Some(chip.shrink().min_w(0.0).help(tooltip))
         }
         places => {
             let lines: Vec<String> = places
@@ -196,6 +202,7 @@ fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
         .items_center()
         .gap(space::SM)
         .px(space::XS)
+        .min_w(0.0)
         .min_h(space::CONTROL_SM)
         .children(stack)
         .children(divider)
