@@ -129,6 +129,7 @@ pub(crate) fn close(s: &mut State, review: bool) {
     }
     window.strip = None;
     s.gate.change = None;
+    copies_review::mark_asked(s);
     if review {
         copies_review::open(s);
     }

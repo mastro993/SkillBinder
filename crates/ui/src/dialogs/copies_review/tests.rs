@@ -89,9 +89,9 @@ fn each_problem_offers_its_answers_and_settles_with_what_was_done() {
     assert_eq!(
         choices,
         [
-            ("Different copy there", Answer::Replace, Answer::Keep),
-            ("Can't write the folder", Answer::Retry, Answer::Skip),
-            ("You changed it here", Answer::Remove, Answer::Keep),
+            ("Different copy there", Answer::Replace, Some(Answer::Keep)),
+            ("Can't write the folder", Answer::Retry, Some(Answer::Skip)),
+            ("You changed it here", Answer::Remove, Some(Answer::Keep)),
         ]
     );
 
@@ -118,6 +118,41 @@ fn each_problem_offers_its_answers_and_settles_with_what_was_done() {
             Row::Settled("Kept"),
         ]
     );
+}
+
+#[test]
+fn a_skills_review_offers_only_replace_for_a_kept_copy_and_settles_one_just_kept() {
+    let kept = copy("/h/.cursor/skills", "pdf", CopyState::Skipped);
+    let conflict = copy("/h/.claude/skills", "pdf", CopyState::Conflict);
+    let skill = SkillId("pdf".to_owned());
+    let mut review = Review::of_skill(&[kept.clone(), conflict.clone()], &skill);
+    let now = [kept.clone(), conflict.clone()];
+    let offered: Vec<_> = review
+        .items
+        .iter()
+        .map(|(item, _)| match review.row(item, &now) {
+            Row::Ask(choice, _) => (choice.reason, choice.yes, choice.no),
+            Row::Settled(word) => panic!("settled early: {word}"),
+        })
+        .collect();
+    assert_eq!(
+        offered,
+        [
+            ("You kept your copy", Answer::Replace, None),
+            ("Different copy there", Answer::Replace, Some(Answer::Keep)),
+        ]
+    );
+    // Keep left the conflicting copy skipped: its row settles instead of asking again.
+    review
+        .answers
+        .insert(item(&conflict.directory, "pdf"), Answer::Keep);
+    let after = [kept, copy("/h/.claude/skills", "pdf", CopyState::Skipped)];
+    let row = review
+        .items
+        .iter()
+        .find(|((directory, _), _)| directory == &conflict.directory)
+        .map(|(item, _)| review.row(item, &after));
+    assert_eq!(row, Some(Row::Settled("Kept")));
 }
 
 #[test]

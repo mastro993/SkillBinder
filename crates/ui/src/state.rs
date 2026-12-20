@@ -16,7 +16,7 @@ use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
 use skillbinder_client::Client;
 use skillbinder_design::{FONT_FAMILIES, TRAFFIC_LIGHTS_ORIGIN, tokens::space};
-use skillbinder_proto::{AppError, AppSnapshot};
+use skillbinder_proto::{AppError, AppSnapshot, UpdateOutcome};
 use std::sync::Arc;
 use tokio::sync::watch;
 
@@ -77,6 +77,10 @@ pub(crate) struct WindowState {
     pub(crate) toast: Option<crate::toasts::Toast>,
     /// Why the window's last change did not take effect, until a page or a change replaces it.
     pub(crate) error: Option<AppError>,
+    /// The last Update all's outcome, from the window or the menu, until the page changes.
+    pub(crate) update_outcome: Option<UpdateOutcome>,
+    /// The copies that asked the user already, so the review opens by itself once for each.
+    pub(crate) asked: Vec<crate::dialogs::copies_review::Asked>,
 }
 
 /// The app on `client`, starting as `launch` says; `on_quit` runs as it quits.
@@ -185,9 +189,12 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let latest = s.svc.snapshots.borrow().clone();
     let changed = !Arc::ptr_eq(&latest, &s.snapshot);
     if changed {
+        let finished = crate::pages::library::updates::finished(&s.snapshot, &latest).cloned();
         s.snapshot = latest;
         if let Some(window) = &mut s.window {
             window.nav.follow(&s.snapshot);
+            window.update_outcome = finished.or(window.update_outcome.take());
+            window.pages.library.follow(&s.snapshot);
         }
     }
     let shown = |s: &State| {
@@ -197,6 +204,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let before = shown(s);
     crate::strip::tick(s, clock, tx);
     crate::toasts::tick(s, clock, tx);
+    crate::dialogs::copies_review::prompt(s);
     let moved = shown(s) != before;
     tray::follow(s);
     changed || moved
@@ -297,6 +305,8 @@ impl State {
             window.nav.arrive(&self.snapshot);
             window.dialog = DialogState::None;
             window.error = None;
+            window.update_outcome = None;
+            window.pages.library.leave();
         }
     }
 }

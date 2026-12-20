@@ -33,8 +33,29 @@ pub const NARROW_LIST: f32 = 440.0;
 pub const FOLD_SEGMENTS: f32 = 640.0;
 /// Below this width a grid tile counts a skill's workspaces in one chip.
 pub const NARROW_TILE: f32 = 200.0;
+/// Narrowest the toolbar's search gets before the toolbar folds or clips.
+pub const SEARCH_MIN_WIDTH: f32 = 100.0;
+/// Widest a workspace's name runs in a skill's place trigger before it truncates.
+pub const WORKSPACE_CHIP_MAX: f32 = 140.0;
+/// Width of the name field that adds or renames a folder in place of its tab.
+pub const FOLDER_FIELD_WIDTH: f32 = 160.0;
 /// Width of a skill's placement popover: layout measured from the approved labeled-pills
 /// prototype (`docs/design/place-popover`).
 pub const POPOVER_WIDTH: f32 = 360.0;
 /// Tallest the placement popover's workspaces list grows before it scrolls.
 pub const POPOVER_LIST_MAX_HEIGHT: f32 = 320.0;
+/// Visible diameter of an avatar in a stack of logos.
+pub const AVATAR_SIZE: f32 = 18.0;
+/// The ring around an avatar, a border in the fill behind the stack.
+pub const AVATAR_RING: f32 = 2.0;
+/// How far each avatar overlaps the one before it.
+pub const AVATAR_OVERLAP: f32 = 5.0;
+/// Avatars a stack shows before the rest collapse into `+N`.
+pub const AVATAR_LIMIT: usize = 4;
+/// Length of a dash in the outline of a choice that is not applied yet.
+pub const DASH: f32 = 3.0;
+/// Gap between two dashes of that outline.
+pub const DASH_GAP: f32 = 3.0;
+/// Opacity of the text color in a dashed outline: as faint as `border`, yet visible on the page
+/// fill.
+pub const DASHED_INK: f32 = 0.24;

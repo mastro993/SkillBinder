@@ -2,7 +2,7 @@
 //! list that scrolls when it outgrows the window, and Done. Each row names the slug and `→ <place>`, the reason after the warning glyph,
 //! and the row's answers or, once settled, a muted check and what was done.
 
-use super::{Answer, Choice, Item, Review, Row, answer, attention_label, library_copies};
+use super::{Answer, Choice, Item, Review, Row, answer, library_copies};
 use crate::dialogs::close;
 use crate::pages::import::review::place_name;
 use crate::state::State;
@@ -31,7 +31,7 @@ pub(crate) fn view(s: &State, review: &Review, k: &Kit, layer: &mut Vec<El>) {
             .build(k)
             .key("copies-review-done"),
     );
-    Dialog::new("copies-review", attention_label(review.len()))
+    Dialog::new("copies-review", review.title())
         .open(true)
         .fit()
         .width(REVIEW_WIDTH)
@@ -108,7 +108,7 @@ fn review_row(
         .build(k)
 }
 
-/// The row's two answers.
+/// The row's answers.
 fn answers(index: usize, choice: Choice, copy: &ManagedCopy, k: &Kit) -> El {
     let button = |key: &str, given: Answer, variant| {
         let copy = copy.clone();
@@ -119,9 +119,13 @@ fn answers(index: usize, choice: Choice, copy: &ManagedCopy, k: &Kit) -> El {
             .build(k)
             .key(format!("copies-review-{key}-{index}"))
     };
-    row()
-        .gap(space::MD)
-        .items_center()
-        .child(button("yes", choice.yes, ButtonVariant::Submit))
-        .child(button("no", choice.no, ButtonVariant::Neutral))
+    let both =
+        row()
+            .gap(space::MD)
+            .items_center()
+            .child(button("yes", choice.yes, ButtonVariant::Submit));
+    match choice.no {
+        Some(no) => both.child(button("no", no, ButtonVariant::Neutral)),
+        None => both,
+    }
 }

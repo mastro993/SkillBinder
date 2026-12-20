@@ -5,9 +5,14 @@
 mod activity;
 mod commands;
 mod dialogs;
+mod logos;
+mod name_field;
 mod pages;
+mod place_popover;
 mod presets;
+mod reorder;
 mod shell;
+mod short_work;
 mod skill_updates;
 #[cfg(feature = "native-test")]
 pub mod smoke;

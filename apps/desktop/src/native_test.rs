@@ -2,6 +2,7 @@
 //! smoke run, Rune's inspector socket behind `--mcp`, and the playground (ADR 0045).
 
 mod arguments;
+mod seed;
 
 pub(crate) use arguments::{NativeMode, parse_launch};
 
@@ -11,7 +12,6 @@ use skillbinder_proto::OrganizationChange;
 use skillbinder_proto::command_line::Endpoint;
 use skillbinder_ui::State;
 use skillbinder_ui::smoke::{self, Smoke};
-use std::collections::BTreeSet;
 use std::path::Path;
 
 struct SmokeLogger(Bridge);
@@ -47,26 +47,17 @@ pub(crate) fn initialize_logging(bridge: Bridge, mode: NativeMode) -> anyhow::Re
 
 pub(crate) fn smoke(mode: NativeMode) -> Option<Smoke> {
     match mode {
-        NativeMode::Smoke { allow_unported } => Some(Smoke::new(allow_unported)),
+        NativeMode::Smoke { allow_unported, .. } => Some(Smoke::new(allow_unported)),
         NativeMode::Interactive | NativeMode::Mcp => None,
     }
 }
 
 pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result<()> {
-    if !matches!(mode, NativeMode::Smoke { .. }) {
+    let NativeMode::Smoke { seed, .. } = mode else {
         return Ok(());
-    }
+    };
     if !engine.bootstrap().await?.onboarding.finished {
-        let found: BTreeSet<String> = engine
-            .snapshot()
-            .await?
-            .agents
-            .into_iter()
-            .filter(|agent| agent.detected)
-            .filter_map(|agent| agent.global_skills_dir)
-            .collect();
-        engine.choose_agents(found.clone(), found).await?;
-        engine.finish_onboarding(None).await?;
+        seed::world(engine, seed).await?;
     }
     let snapshot = engine.snapshot().await?;
     let folders = snapshot.library.iter().flat_map(|l| &l.library.folders);

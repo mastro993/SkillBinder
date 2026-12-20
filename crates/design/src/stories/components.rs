@@ -1,0 +1,147 @@
+//! The stories of the catalog's components that are not tokens, each drawn from the kit alone.
+
+use super::story;
+use crate::avatar_stack::avatar_stack;
+use crate::chip::{ChipTone, chip};
+use crate::empty_state::empty_state;
+use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, UPLOAD_CIRCLE};
+use crate::logo::Logo;
+use crate::section_header::section_header;
+use crate::skill_card::skill_card;
+use crate::status_glyph::{Status, status_glyph};
+use crate::toggle_chip::ToggleChip;
+use crate::tokens::{icon, space, text as style};
+use rune::{El, Icon, col, row, text};
+use rune_kit::{Button, Kit};
+
+static CLAUDE: Icon = Icon::svg(
+    "claude-code",
+    include_str!("../../../../assets/agent-logos/claude-code.svg"),
+);
+static CLAUDE_COLOR: Icon = Icon::svg(
+    "claude-code-color",
+    include_str!("../../../../assets/agent-logos/claude-code-color.svg"),
+);
+static CODEX_COLOR: Icon = Icon::svg(
+    "codex-color",
+    include_str!("../../../../assets/agent-logos/codex-color.svg"),
+);
+
+/// A sample's lines, one row each.
+fn lines(rows: impl IntoIterator<Item = El>) -> El {
+    col().gap(space::LG).children(rows)
+}
+
+/// A glyph, a monochrome logo, and a color logo, the last in grayscale too.
+pub(super) fn logos(k: &Kit) -> El {
+    let tint = k.c.text_base;
+    let each = [
+        Logo::Glyph(&LAYERS).el(icon::LG, tint, false),
+        Logo::Mono(&CLAUDE).el(icon::LG, tint, false),
+        Logo::Color(&CLAUDE_COLOR).el(icon::LG, tint, false),
+        Logo::Color(&CLAUDE_COLOR).el(icon::LG, tint, true),
+    ];
+    story(k, row().gap(space::XL).children(each))
+}
+
+/// Stacks of one, three, and six logos.
+pub(super) fn avatars(k: &Kit) -> El {
+    let all = [
+        Logo::Glyph(&LAYERS),
+        Logo::Color(&CLAUDE_COLOR),
+        Logo::Mono(&CLAUDE),
+        Logo::Color(&CODEX_COLOR),
+        Logo::Glyph(&LAYERS),
+        Logo::Mono(&CLAUDE),
+    ];
+    let stack = |count: usize| avatar_stack(&all[..count], k.c.page, k.c.hover, k);
+    story(k, lines([stack(1), stack(3), stack(6)]))
+}
+
+/// One chip in each tone.
+pub(super) fn chips(k: &Kit) -> El {
+    let each = [
+        (ChipTone::Neutral, "frontend"),
+        (ChipTone::Outline, "Everyday"),
+        (ChipTone::Accent, "New"),
+    ]
+    .map(|(tone, label)| chip(tone, [tone.label(label, k)], k));
+    story(k, row().gap(space::MD).items_center().children(each))
+}
+
+/// Toggle chips off, on, dashed off, dashed on, and inert.
+pub(super) fn toggle_chips(k: &Kit) -> El {
+    let label = |s: &str| ChipTone::Outline.label(s, k);
+    let toggle = |key: &str, on: bool| ToggleChip::new(key, on).label(key).child(label(key));
+    let each = [
+        toggle("off", false).build(k),
+        toggle("on", true).build(k),
+        toggle("dashed", false).dashed(true).build(k),
+        toggle("dashed-on", true).dashed(true).build(k),
+        toggle("inert", false).inert(true).build(k),
+        ToggleChip::new("updates", false)
+            .label("Updates")
+            .child(crate::logo::Logo::Glyph(&UPLOAD_CIRCLE).el(icon::XS, k.c.text_base, false))
+            .child(label("3"))
+            .build(k),
+    ];
+    story(k, row().gap(space::MD).items_center().children(each))
+}
+
+/// A glyph in each status.
+pub(super) fn status_glyphs(k: &Kit) -> El {
+    let each = [Status::Info, Status::Warning, Status::Danger].map(|status| {
+        let key = format!("{status:?}");
+        status_glyph(key, status, &ALERT_CIRCLE, "Changed outside SkillBinder", k)
+    });
+    story(k, row().gap(space::LG).children(each))
+}
+
+/// An empty state with and without an action.
+pub(super) fn empty_states(k: &Kit) -> El {
+    let add = Button::new("Add skill").build(k);
+    let sample = col()
+        .w(320.0)
+        .child(empty_state("bare", &FOLDER, "No skills match", None, k))
+        .child(empty_state(
+            "acted",
+            &FOLDER,
+            "No skills in frontend",
+            Some(add),
+            k,
+        ));
+    story(k, sample)
+}
+
+/// A header with and without an action.
+pub(super) fn section_headers(k: &Kit) -> El {
+    let add = Button::new("Add").build(k);
+    let sample = col()
+        .w(320.0)
+        .gap(space::LG)
+        .child(section_header("workspaces", "Workspaces", None, k))
+        .child(section_header("agents", "Your agents", Some(add), k));
+    story(k, sample)
+}
+
+/// A tile as it is while active and as an inactive skill's.
+pub(super) fn skill_cards(k: &Kit) -> El {
+    let card = |slug: &str, faded: bool| {
+        let title = text(slug.to_owned())
+            .font(style::TITLE_SM)
+            .color(k.c.text_base);
+        let footer = chip(
+            ChipTone::Neutral,
+            [ChipTone::Neutral.label("frontend", k)],
+            k,
+        );
+        let about =
+            "Extracts text, tables, and form fields from PDF files, and fills and signs them.";
+        skill_card(title, about, footer, faded, k)
+    };
+    let sample = row()
+        .gap(space::LG)
+        .child(col().w(240.0).child(card("pdf-tools", false)))
+        .child(col().w(240.0).child(card("sql-review", true)));
+    story(k, sample)
+}

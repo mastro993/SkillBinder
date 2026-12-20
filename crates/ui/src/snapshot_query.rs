@@ -3,10 +3,12 @@
 //! keep only layout. The active preset is an argument, since the view prefers a preset just
 //! clicked over the snapshot's.
 
-use crate::pages::library::copies::{AgentRow, agent_rows};
+use crate::pages::library::copies::{AgentRow, Reader, agent_rows};
 use crate::pages::library::targets as library_targets;
+use crate::pages::workspace::targets::{self as workspace_targets, NAME_SEPARATOR, dir_rows};
 use skillbinder_proto::{
-    AppSnapshot, FolderId, LibrarySnapshot, PresetId, Skill, SkillId, Workspace, WorkspaceTargets,
+    AppSnapshot, FolderId, LibrarySnapshot, PresetId, Skill, SkillId, Targets, Workspace,
+    WorkspaceTargets,
 };
 
 /// Whether skill `id`'s source has a newer version. Drift and a failed check are not updates.
@@ -49,13 +51,46 @@ impl Entry {
         }
         entries
     }
+
+    /// Every agent that reads the directory, by name, the one whose logo it shows first.
+    pub(crate) fn names(&self) -> Vec<&str> {
+        self.readers.iter().map(String::as_str).collect()
+    }
+
+    /// What a pill reads: the name of the agent whose logo it shows, then `+<N>` for the other
+    /// agents that read the directory. Universal reads as itself.
+    pub(crate) fn label(&self) -> String {
+        match (&self.row.reader, self.names().as_slice()) {
+            (Reader::Agent(_), [first, rest @ ..]) if !rest.is_empty() => {
+                format!("{first} +{}", rest.len())
+            }
+            _ => self.row.name.clone(),
+        }
+    }
+
+    /// The tooltip's second line: the agents that read the directory, when the pill's label does
+    /// not already say it, as Universal's and a counted one's do not.
+    pub(crate) fn detail(&self) -> Option<String> {
+        let universal = matches!(self.row.reader, Reader::Universal(_));
+        let listed = self.readers.join(NAME_SEPARATOR);
+        ((universal || self.readers.len() > 1) && listed != self.label()).then_some(listed)
+    }
 }
 
-/// Every place a skill can be on: your agents' directories, then each workspace, in sidebar
+/// A workspace and the directories its line offers.
+pub(crate) struct WorkspaceEntries<'a> {
+    pub workspace: &'a Workspace,
+    pub entries: Vec<Entry>,
+}
+
+/// Every place a skill can be on: your agents' directories, then each workspace's, in sidebar
 /// order. Built once per render.
 pub(crate) struct Places<'a> {
     pub agents: Vec<Entry>,
-    pub workspaces: &'a [Workspace],
+    pub workspaces: Vec<WorkspaceEntries<'a>>,
+    /// Every listed agent's id: the agents a fixed list keeps when a pill turns off from All
+    /// agents.
+    every: Vec<String>,
 }
 
 impl<'a> Places<'a> {
@@ -68,9 +103,31 @@ impl<'a> Places<'a> {
                     (row, ids)
                 }),
         );
+        let workspaces = snapshot
+            .workspaces
+            .iter()
+            .map(|workspace| WorkspaceEntries {
+                workspace,
+                entries: Entry::grouped(
+                    dir_rows(&snapshot.agents, workspace, &snapshot.home)
+                        .into_iter()
+                        // A workspace with agents offers only those; one without offers the
+                        // directories of your agents.
+                        .filter(|row| {
+                            workspace.dirs.is_empty() || workspace.dirs.contains(&row.dir)
+                        })
+                        .map(|row| (row.row, vec![row.dir])),
+                ),
+            })
+            .collect();
+        let every = agents
+            .iter()
+            .flat_map(|entry| entry.keys.iter().cloned())
+            .collect();
         Self {
             agents,
-            workspaces: &snapshot.workspaces,
+            workspaces,
+            every,
         }
     }
 
@@ -89,12 +146,33 @@ impl<'a> Places<'a> {
         let workspaces = self
             .workspaces
             .iter()
-            .map(|workspace| WorkspacePlace {
-                workspace,
-                targets: workspace.skills.get(&skill.id),
+            .map(|place| {
+                let targets = place.workspace.skills.get(&skill.id);
+                WorkspacePlace {
+                    workspace: place.workspace,
+                    entries: place
+                        .entries
+                        .iter()
+                        .map(|entry| Held {
+                            held: workspace_targets::held(
+                                targets,
+                                &entry.keys,
+                                &place.workspace.dirs,
+                            ),
+                            entry,
+                        })
+                        .collect(),
+                    targets,
+                }
             })
             .collect();
-        SkillPlaces { agents, workspaces }
+        SkillPlaces {
+            skill: &skill.id,
+            agents,
+            targets,
+            every: &self.every,
+            workspaces,
+        }
     }
 }
 
@@ -109,6 +187,8 @@ pub(crate) struct WorkspacePlace<'a> {
     pub workspace: &'a Workspace,
     /// What the workspace holds the skill for, while it holds it.
     pub targets: Option<&'a WorkspaceTargets>,
+    /// The directories the line offers, each held or not.
+    pub entries: Vec<Held<'a>>,
 }
 
 impl WorkspacePlace<'_> {
@@ -116,15 +196,56 @@ impl WorkspacePlace<'_> {
     pub(crate) fn holds(&self) -> bool {
         self.targets.is_some()
     }
+
+    /// The workspace's folder is missing, so its line is inert.
+    pub(crate) fn missing(&self) -> bool {
+        self.workspace.missing
+    }
+
+    /// The workspace uses no agent yet, so its line offers your agents' directories.
+    pub(crate) fn uses_none(&self) -> bool {
+        self.workspace.dirs.is_empty()
+    }
+
+    /// The names of the directories that hold the skill, for the workspace chip's tooltip.
+    pub(crate) fn held_names(&self) -> String {
+        self.entries
+            .iter()
+            .filter(|held| held.held)
+            .map(|held| held.entry.row.name.as_str())
+            .collect::<Vec<_>>()
+            .join(NAME_SEPARATOR)
+    }
+
+    /// The workspace's targets after toggling `entry`; `None` deactivates the skill there.
+    pub(crate) fn toggled(&self, entry: &Entry) -> Option<WorkspaceTargets> {
+        workspace_targets::toggled(self.targets, &entry.keys, &self.workspace.dirs)
+    }
 }
 
 /// Where one skill is on: your agents through the active preset, and each workspace.
 pub(crate) struct SkillPlaces<'a> {
+    pub skill: &'a SkillId,
     pub agents: Vec<Held<'a>>,
+    /// What the active preset holds the skill for, while it holds it.
+    pub targets: Option<&'a Targets>,
+    /// Every listed agent's id.
+    every: &'a [String],
     pub workspaces: Vec<WorkspacePlace<'a>>,
 }
 
 impl<'a> SkillPlaces<'a> {
+    /// The active preset holds the skill for all your agents, including ones chosen later.
+    pub(crate) fn all_agents(&self) -> bool {
+        self.targets == Some(&Targets::AllAgents)
+    }
+
+    /// The active preset's targets after toggling `entry`. An empty list removes the skill from
+    /// the preset.
+    pub(crate) fn toggled(&self, entry: &Entry) -> Targets {
+        library_targets::toggled(self.targets, &entry.keys, self.every)
+    }
+
     /// Your agents' entries that hold the skill, in Agents section order.
     pub(crate) fn held_agents(&self) -> impl Iterator<Item = &'a Entry> + '_ {
         self.agents
@@ -156,7 +277,7 @@ fn is_active(places: &Places<'_>, skill: &Skill, active: &PresetId) -> bool {
     held || places
         .workspaces
         .iter()
-        .any(|workspace| workspace.skills.contains_key(&skill.id))
+        .any(|place| place.workspace.skills.contains_key(&skill.id))
 }
 
 /// Which skills the Active segment keeps.
@@ -174,6 +295,13 @@ pub(crate) struct LibraryFilter {
     pub active: ActiveFilter,
     /// Only skills whose source has a newer version.
     pub updates: bool,
+}
+
+impl LibraryFilter {
+    /// A segment or Updates narrows the list.
+    pub(crate) fn narrows(self) -> bool {
+        self.active != ActiveFilter::All || self.updates
+    }
 }
 
 /// What Library lists: the folder tab, the search, and the filters.

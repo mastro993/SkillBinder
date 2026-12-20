@@ -10,7 +10,11 @@ use skillbinder_engine::{CatalogSource, EngineConfig, GitSearch, UpdatePayload, 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum NativeMode {
     Interactive,
-    Smoke { allow_unported: bool },
+    /// The smoke run; it `seed`s the home it owns, the one beside the data directory.
+    Smoke {
+        allow_unported: bool,
+        seed: bool,
+    },
     Mcp,
 }
 
@@ -63,6 +67,7 @@ pub(crate) fn parse_launch(
             Some("--smoke-test") if mode == NativeMode::Interactive => {
                 mode = NativeMode::Smoke {
                     allow_unported: false,
+                    seed: false,
                 }
             }
             Some("--mcp") if mode == NativeMode::Interactive => mode = NativeMode::Mcp,
@@ -82,11 +87,16 @@ pub(crate) fn parse_launch(
             ),
         }
     }
-    if allow_unported {
-        let NativeMode::Smoke { .. } = mode else {
-            bail!("--allow-unported needs --smoke-test");
-        };
-        mode = NativeMode::Smoke { allow_unported };
+    if allow_unported && !matches!(mode, NativeMode::Smoke { .. }) {
+        bail!("--allow-unported needs --smoke-test");
+    }
+    if let NativeMode::Smoke {
+        allow_unported: unported,
+        seed,
+    } = &mut mode
+    {
+        *unported = allow_unported;
+        *seed = home.is_none();
     }
     let mut rune = Vec::new();
     if let Some(story) = playground {
@@ -108,7 +118,12 @@ pub(crate) fn parse_launch(
         data != resolved_path(&platform.data_dir)?,
         "--data-dir cannot use the platform data directory"
     );
-    let home = resolved_path(&home.unwrap_or_else(|| data.join("fixture-home")))?;
+    // Beside the data directory, not in it: the engine writes no copy inside its own storage.
+    // Resolved either way, so a link there to the real home fails the check below.
+    let home = resolved_path(&match home {
+        Some(home) => home,
+        None => beside(&data, "home")?,
+    })?;
     ensure!(
         home != resolved_path(&platform.home)?,
         "--home cannot use the real home"
@@ -154,6 +169,16 @@ pub(crate) fn parse_launch(
     Ok((config, mode, rune))
 }
 
+/// `<path>-<suffix>`, the folder beside `path`.
+fn beside(path: &Path, suffix: &str) -> anyhow::Result<PathBuf> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("Invalid native test path"))?;
+    let mut sibling = name.to_owned();
+    sibling.push(format!("-{suffix}"));
+    Ok(path.with_file_name(sibling))
+}
+
 /// The value after `flag`, which may not be another flag.
 fn value(flag: &OsString, args: &mut impl Iterator<Item = OsString>) -> anyhow::Result<OsString> {
     let flag = flag.to_string_lossy();
@@ -174,11 +199,12 @@ fn utf8(value: OsString) -> anyhow::Result<String> {
         .map_err(|value| anyhow::anyhow!("{} is not UTF-8", value.to_string_lossy()))
 }
 
-fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
+/// `path` with every link resolved, down to the deepest part that exists; a dangling link fails.
+pub(super) fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
     let absolute = std::path::absolute(path).context("Could not resolve native test path")?;
     let mut ancestor = absolute.as_path();
     let mut missing = Vec::new();
-    while !ancestor.exists() {
+    while ancestor.symlink_metadata().is_err() {
         let name = ancestor
             .file_name()
             .ok_or_else(|| anyhow::anyhow!("Invalid native test path"))?;
@@ -211,8 +237,17 @@ mod tests {
         assert_eq!(
             parse(&["--data-dir", fixture, "--smoke-test", "--allow-unported"])?.1,
             NativeMode::Smoke {
-                allow_unported: true
+                allow_unported: true,
+                seed: true
             }
+        );
+        assert_eq!(
+            parse(&["--data-dir", fixture, "--home", fixture, "--smoke-test"])?.1,
+            NativeMode::Smoke {
+                allow_unported: false,
+                seed: false
+            },
+            "a given home, such as a development world's, is not seeded"
         );
         assert_eq!(
             parse(&["--data-dir", fixture, "--git-dir", fixture])?
@@ -236,6 +271,11 @@ mod tests {
                 .app_version
                 .to_string(),
             "0.1.1-beta.12"
+        );
+        assert_eq!(
+            parse(&["--data-dir", fixture])?.0.home,
+            resolved_path(Path::new(&format!("{fixture}-home")))?,
+            "the default home is beside the data directory, outside the engine's storage"
         );
         assert_eq!(parse(&["--data-dir", fixture])?.0.app_update, None);
         assert_eq!(parse(&["--data-dir", fixture])?.0.placement.bundle, None);
@@ -342,6 +382,25 @@ mod tests {
                     .context("home directory is not UTF-8")?
             ])
             .is_err()
+        );
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_default_home_that_links_to_the_real_home() -> anyhow::Result<()> {
+        let root =
+            std::env::temp_dir().join(format!("skillbinder-home-link-{}", std::process::id()));
+        fs::create_dir_all(&root)?;
+        let link = root.join("data-home");
+        std::os::unix::fs::symlink(EngineConfig::platform()?.home, &link)?;
+        let data = root.join("data");
+        let parsed = parse(&["--data-dir", data.to_str().context("not UTF-8")?]);
+        fs::remove_file(&link)?;
+        fs::remove_dir(&root)?;
+        assert!(
+            parsed.is_err(),
+            "accepted a default home linked to the real home"
         );
         Ok(())
     }

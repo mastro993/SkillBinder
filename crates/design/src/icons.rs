@@ -70,6 +70,67 @@ hugeicon!(
     "MinusSignIcon"
 );
 
+hugeicon!(
+    /// A circled arrow up: an update available, and Update all.
+    UPLOAD_CIRCLE,
+    "UploadCircle01Icon"
+);
+hugeicon!(
+    /// Lines: the list view.
+    LIST_VIEW,
+    "ListViewIcon"
+);
+hugeicon!(
+    /// Four squares: the grid view.
+    GRID_VIEW,
+    "GridViewIcon"
+);
+hugeicon!(
+    /// A folder: a library folder, and Move to folder.
+    FOLDER,
+    "Folder01Icon"
+);
+hugeicon!(
+    /// A folder with a magnifying glass: Scan for skills.
+    FOLDER_SEARCH,
+    "FolderSearchIcon"
+);
+hugeicon!(
+    /// A plus: add, and turn on.
+    PLUS,
+    "PlusSignIcon"
+);
+hugeicon!(
+    /// Stacked layers: Universal.
+    LAYERS,
+    "Layers01Icon"
+);
+hugeicon!(
+    /// A terminal in a square: an agent with no logo of its own.
+    SQUARE_TERMINAL,
+    "SquareTerminalIcon"
+);
+hugeicon!(
+    /// A folder of code: a workspace, and several workspaces.
+    CODE_FOLDER,
+    "CodeFolderIcon"
+);
+hugeicon!(
+    /// A pencil: rename.
+    PENCIL_EDIT,
+    "PencilEdit02Icon"
+);
+hugeicon!(
+    /// A bin: delete.
+    DELETE,
+    "Delete02Icon"
+);
+hugeicon!(
+    /// Circling arrows: check for updates, and a check that runs.
+    REFRESH,
+    "Refresh04Icon"
+);
+
 #[cfg(test)]
 mod tests {
     use super::{ALERT_CIRCLE, CHECK_CIRCLE, TICK};
