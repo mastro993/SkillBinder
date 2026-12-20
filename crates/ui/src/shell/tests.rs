@@ -1,6 +1,7 @@
 use crate::snapshot_query::fixture::Fixture;
 use crate::state::{Nav, Route};
 use crate::testing::World;
+use rune::ChromeInsets;
 use skillbinder_proto::{SkillId, WorkspaceId};
 
 #[test]
@@ -41,4 +42,28 @@ fn going_back_to_a_page_whose_subject_is_gone_lands_on_library() {
         state.window.as_ref().map(|w| w.nav.route()),
         Some(&Route::Library)
     );
+}
+
+#[test]
+fn the_headers_actions_stay_clear_of_the_windows_caption_buttons() {
+    let mut snapshot = Fixture::new().build();
+    snapshot.bootstrap.git_version = Some("2.47.0".to_owned());
+    let mut world = World::showing(snapshot);
+    let mut insets = ChromeInsets::default();
+    insets.trailing = 138.0;
+    insets.height = skillbinder_design::HEADER_HEIGHT;
+    world.rt.set_chrome_insets(insets);
+    world.frame();
+    let right = |key: &str| {
+        let elements = world.rt.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.map_or_else(|| panic!("{key} shows"), |e| e.rect[0] + e.rect[2])
+    };
+    assert!(
+        right("library-check-updates") <= right("header") - insets.trailing,
+        "the check sits left of the caption buttons"
+    );
+    world.rt.click("library-check-updates");
+    world.frame();
+    assert!(world.rt.state.window.is_some(), "the click closed nothing");
 }

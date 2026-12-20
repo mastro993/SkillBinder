@@ -22,6 +22,8 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         return el();
     };
     let k = kit(cx.system_dark());
+    // The Windows caption buttons sit over the header's trailing end.
+    let caption = cx.chrome_insets().trailing;
     let mut layer = Vec::new();
     let route = window.nav.route();
     let shown = page(s, window, route, &k, cx, &mut layer);
@@ -35,7 +37,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .min_w(0.0)
         .fill(k.c.page)
-        .child(header(s, route, shown.title, shown.actions, &k))
+        .child(header(s, route, shown.title, shown.actions, caption, &k))
         .children(
             shown
                 .toolbar
@@ -171,8 +173,15 @@ fn unported(name: &str, k: &Kit) -> El {
 }
 
 /// The page's header: its title slot, the page's name unless the page fills it, then its
-/// actions at the end.
-fn header(s: &State, route: &Route, slot: Option<El>, actions: Vec<El>, k: &Kit) -> El {
+/// actions at the end, clear of the `caption` buttons drawn over its trailing end.
+fn header(
+    s: &State,
+    route: &Route,
+    slot: Option<El>,
+    actions: Vec<El>,
+    caption: f32,
+    k: &Kit,
+) -> El {
     let slot = slot.unwrap_or_else(|| {
         text(title(s, route))
             .font(style::TITLE_SM)
@@ -183,7 +192,8 @@ fn header(s: &State, route: &Route, slot: Option<El>, actions: Vec<El>, k: &Kit)
         .key("header")
         .w_full()
         .h(HEADER_HEIGHT)
-        .px(page::GUTTER)
+        .pl(page::GUTTER)
+        .pr(page::GUTTER + caption)
         .gap(page::GAP)
         .items_center()
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
