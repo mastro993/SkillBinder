@@ -28,6 +28,12 @@ pub(crate) fn trigger_key(skill: &SkillId) -> String {
     format!("place-{skill}")
 }
 
+/// The hover group a grid tile shares with its trigger, so the avatars' rings take the tile's
+/// hover fill wherever the pointer is on the tile.
+pub(crate) fn tile_group(skill: &SkillId) -> String {
+    format!("tile-{skill}")
+}
+
 /// Where a trigger sits: a list row's trailing edge or a grid tile's leading edge, which the
 /// popover lines up with, and whether the row is too narrow to name a workspace.
 #[derive(Clone, Copy)]
@@ -84,6 +90,12 @@ pub(crate) fn trigger(
     let shown = match blocked {
         true => shown,
         false => shown.hover_fill(k.c.hover),
+    };
+    // The avatars' rings follow the nearest hover group: the trigger in a list row, whose hover
+    // fill stops short of it, and the whole tile in a grid.
+    let shown = match grid {
+        true => shown.hover_group_shared(tile_group(&skill)),
+        false => shown.hover_group_pointer(),
     };
     let shown = match places.is_active() {
         true => shown,
@@ -148,7 +160,7 @@ fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
     let tooltip = format!("Your agents\n{names}");
     let stack = (!logos.is_empty()).then(|| {
         // The fill behind the stack: the page, or the hover fill while the trigger is open or
-        // its row or tile is hovered.
+        // its hover group is hovered.
         let rest = if open { k.c.hover } else { k.c.page };
         avatar_stack(&logos, rest, k.c.hover, k)
             .key(format!("place-agents-{skill}"))

@@ -216,7 +216,6 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
                 .trailing(end)
                 .on_press(open_skill)
                 .build(k)
-                .hover_group()
         }
         LibraryView::Grid => skill_card(title, description, end, faded, k)
             .key(format!("skill-card-{}", skill.id))
@@ -226,7 +225,7 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
             .press_on_return()
             .cursor(Cursor::Pointer)
             .hover_fill(k.c.hover)
-            .hover_group()
+            .hover_group_shared(place_popover::tile_group(&skill.id))
             .on_press(open_skill),
     };
     skill_menu::wrap(listing, skill, drawn, k, layer)
