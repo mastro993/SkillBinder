@@ -108,7 +108,7 @@ fn review_row(
         .build(k)
 }
 
-/// The row's two answers.
+/// The row's answers.
 fn answers(index: usize, choice: Choice, copy: &ManagedCopy, k: &Kit) -> El {
     let button = |key: &str, given: Answer, variant| {
         let copy = copy.clone();
@@ -119,9 +119,13 @@ fn answers(index: usize, choice: Choice, copy: &ManagedCopy, k: &Kit) -> El {
             .build(k)
             .key(format!("copies-review-{key}-{index}"))
     };
-    row()
-        .gap(space::MD)
-        .items_center()
-        .child(button("yes", choice.yes, ButtonVariant::Submit))
-        .child(button("no", choice.no, ButtonVariant::Neutral))
+    let both =
+        row()
+            .gap(space::MD)
+            .items_center()
+            .child(button("yes", choice.yes, ButtonVariant::Submit));
+    match choice.no {
+        Some(no) => both.child(button("no", no, ButtonVariant::Neutral)),
+        None => both,
+    }
 }

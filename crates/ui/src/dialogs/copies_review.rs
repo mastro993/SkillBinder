@@ -87,8 +87,13 @@ impl Review {
             .iter()
             .find(|copy| copy.directory == item.0 && copy.skill == item.1);
         let kept = self.skill.is_some();
-        let asking =
-            current.and_then(|copy| Some((Choice::for_state(&copy.state, kept)?, copy.clone())));
+        // A copy the user just kept is skipped now, which a skill's review would offer again.
+        let just_kept = |copy: &&ManagedCopy| {
+            answer == Some(Answer::Keep) && matches!(copy.state, CopyState::Skipped)
+        };
+        let asking = current
+            .filter(|copy| !just_kept(copy))
+            .and_then(|copy| Some((Choice::for_state(&copy.state, kept)?, copy.clone())));
         match asking {
             Some((choice, copy)) => Row::Ask(choice, copy),
             None => Row::Settled(answer.map_or("Done", Answer::settled)),
@@ -222,29 +227,29 @@ impl Answer {
     }
 }
 
-/// Why a copy needs the user, and its two answers.
+/// Why a copy needs the user, and its answers: one, or two.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Choice {
     reason: &'static str,
     yes: Answer,
-    no: Answer,
+    no: Option<Answer>,
 }
 
 impl Choice {
-    /// The choice `state` offers; a copy the user `kept` offers to replace it once more.
+    /// The choice `state` offers; a copy the user `kept` offers only to replace it.
     fn for_state(state: &CopyState, kept: bool) -> Option<Self> {
         let (reason, yes, no) = match state {
-            CopyState::Conflict => ("Different copy there", Answer::Replace, Answer::Keep),
+            CopyState::Conflict => ("Different copy there", Answer::Replace, Some(Answer::Keep)),
             CopyState::Edited { active: true } => {
-                ("You changed it here", Answer::Replace, Answer::Keep)
+                ("You changed it here", Answer::Replace, Some(Answer::Keep))
             }
             CopyState::Edited { active: false } => {
-                ("You changed it here", Answer::Remove, Answer::Keep)
+                ("You changed it here", Answer::Remove, Some(Answer::Keep))
             }
             CopyState::NotApplied(_) | CopyState::NotRemoved(_) => {
-                ("Can't write the folder", Answer::Retry, Answer::Skip)
+                ("Can't write the folder", Answer::Retry, Some(Answer::Skip))
             }
-            CopyState::Skipped if kept => ("You kept your copy", Answer::Replace, Answer::Keep),
+            CopyState::Skipped if kept => ("You kept your copy", Answer::Replace, None),
             CopyState::Applied | CopyState::Skipped => return None,
         };
         Some(Self { reason, yes, no })
