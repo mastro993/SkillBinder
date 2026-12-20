@@ -31,7 +31,7 @@ Items, top to bottom, each group shown only when it applies:
 
 Before onboarding finishes, the menu holds only Open SkillBinder and Quit SkillBinder.
 
-The attention item opens the review list only over no dialog or a skill copies dialog; any other open dialog stays, and the window just comes forward. While the review list and Library's Updates filter are not on Rune (ADR 0044), the attention item and the failed outcome's item open the window on Library. Labels show preset names as typed: `&` and `_` are escaped for each platform's menu. The attention count is the Done pill's: every copy in the library that waits for the user, whichever change left it ([Activation progress](activation-progress.md#the-end)). The header's percentage is the snapshot's activation progress; it is left out while the client publishes none.
+The attention item opens the review list only over no dialog or a skill copies dialog; any other open dialog stays, and the window just comes forward. While Library's Updates filter is not on Rune (ADR 0044), the failed outcome's item opens the window on Library. Labels show preset names as typed: `&` and `_` are escaped for each platform's menu. The attention count is the Done pill's: every copy in the library that waits for the user, whichever change left it ([Activation progress](activation-progress.md#the-end)). The header's percentage is the snapshot's activation progress; it is left out while the client publishes none.
 
 The menu follows the app's state as it changes. On macOS a menu that is open keeps what it shows and shows the change when it next opens (ADR 0047).
 
