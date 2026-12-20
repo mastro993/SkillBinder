@@ -40,6 +40,8 @@ enum Phase {
 }
 
 pub(crate) struct ImportSkills {
+    /// Which dialog this is, so a save it starts changes it alone once it lands.
+    opened: Attempt,
     phase: Phase,
     /// Ticked found skills by key; `None` until the first list shows and ticks its defaults.
     ticked: Option<BTreeSet<String>>,
@@ -64,9 +66,11 @@ pub(crate) struct ImportSkills {
 }
 
 impl ImportSkills {
-    /// A dialog in its Scanning state, with nothing ticked until its first list shows.
-    fn new(opener: &'static str) -> Self {
+    /// The dialog `opened` in its Scanning state, with nothing ticked until its first list
+    /// shows.
+    fn new(opener: &'static str, opened: Attempt) -> Self {
         Self {
+            opened,
             phase: Phase::Scanning,
             ticked: None,
             choices: BTreeMap::new(),
@@ -155,10 +159,11 @@ pub(crate) fn open(s: &mut State, opener: &'static str) {
     if s.gate.blocked(&s.snapshot) {
         return;
     }
+    let opened = s.attempts.next();
     let Some(window) = &mut s.window else {
         return;
     };
-    window.dialog = DialogState::ImportSkills(Box::new(ImportSkills::new(opener)));
+    window.dialog = DialogState::ImportSkills(Box::new(ImportSkills::new(opener, opened)));
     prepare(s);
 }
 

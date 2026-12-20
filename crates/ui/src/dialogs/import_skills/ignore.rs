@@ -1,10 +1,11 @@
 //! Ignoring found skills from the dialog, through [`skillbinder_client::Client::set_ignored`]
 //! (ADR 0033). An ignore names a slug everywhere and is saved at once, with no toast: the
 //! Ignored group is its undo. Once saved, the Ignored header, or the skill brought back,
-//! flashes once (I4, I7).
+//! flashes once (I4, I7), in the dialog that started the save alone.
 
-use super::{ImportSkills, edit};
+use super::{ImportSkills, edit, open_in};
 use crate::state::State;
+use rune::machine::Attempt;
 use skillbinder_proto::{AppResult, MAX_IMPORT};
 use std::collections::BTreeSet;
 
@@ -27,13 +28,16 @@ impl Flash {
 
 /// Ignores `rows`, each a slug and its key, dropping their ticks at once.
 pub(super) fn ignore_found(s: &mut State, rows: &[(String, String)]) {
+    let Some(opened) = opened(s) else {
+        return;
+    };
     let (slugs, keys): (Vec<String>, Vec<String>) = rows.iter().cloned().unzip();
     edit(s, |dialog| untick(&mut dialog.ticked, &keys));
     let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
     s.svc.client.runtime().spawn(async move {
         let result = client.set_ignored(slugs, true).await;
         app.update(move |s, tx| {
-            ignored(s, result, None);
+            ignored(s, opened, result, None);
             tx.animated();
         });
     });
@@ -42,39 +46,60 @@ pub(super) fn ignore_found(s: &mut State, rows: &[(String, String)]) {
 /// Stops ignoring the skill `slug`, `key`, which comes back ticked when `tick` and the cap
 /// allow (I7).
 pub(super) fn stop_ignoring(s: &mut State, slug: &str, key: &str, tick: bool) {
+    let Some(opened) = opened(s) else {
+        return;
+    };
     let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
     let (slug, key) = (slug.to_owned(), key.to_owned());
     s.svc.client.runtime().spawn(async move {
         let result = client.set_ignored(vec![slug], false).await;
         app.update(move |s, tx| {
-            stopped(s, result, key, tick);
+            stopped(s, opened, result, key, tick);
             tx.animated();
         });
     });
 }
 
-/// Brings the skill `key` back once its stop is saved, ticked when `tick` and the cap allow.
-pub(super) fn stopped(s: &mut State, result: AppResult<()>, key: String, tick: bool) {
+/// Brings the skill `key` back in dialog `opened` once its stop is saved, ticked when `tick`
+/// and the cap allow.
+pub(super) fn stopped(
+    s: &mut State,
+    opened: Attempt,
+    result: AppResult<()>,
+    key: String,
+    tick: bool,
+) {
     if result.is_ok() && tick {
-        edit(s, |dialog| retick(&mut dialog.ticked, &key));
+        edit_in(s, opened, |dialog| retick(&mut dialog.ticked, &key));
     }
-    ignored(s, result, Some(key));
+    ignored(s, opened, result, Some(key));
 }
 
-/// Flashes the Ignored header, or the skill `key`, once an ignore or a stop is saved; the
-/// snapshot it published lists the skill in its new place. A refusal shows why.
-pub(super) fn ignored(s: &mut State, result: AppResult<()>, key: Option<String>) {
-    let Some(window) = &mut s.window else {
-        return;
-    };
+/// Flashes the Ignored header, or the skill `key`, in dialog `opened` once an ignore or a stop
+/// is saved; the snapshot it published lists the skill in its new place. A refusal shows why.
+pub(super) fn ignored(s: &mut State, opened: Attempt, result: AppResult<()>, key: Option<String>) {
     match result {
-        Ok(()) => {
-            if let super::DialogState::ImportSkills(dialog) = &mut window.dialog {
-                flash(dialog, key);
+        Ok(()) => edit_in(s, opened, |dialog| flash(dialog, key)),
+        Err(error) => {
+            if let Some(window) = &mut s.window {
+                window.error = Some(error);
             }
         }
-        Err(error) => window.error = Some(error),
     }
+}
+
+/// Which dialog is open.
+fn opened(s: &mut State) -> Option<Attempt> {
+    open_in(s.window.as_mut()).map(|dialog| dialog.opened)
+}
+
+/// Runs `change` on dialog `opened` while it is the open one.
+fn edit_in(s: &mut State, opened: Attempt, change: impl FnOnce(&mut ImportSkills)) {
+    edit(s, |dialog| {
+        if dialog.opened == opened {
+            change(dialog);
+        }
+    });
 }
 
 /// Starts the dialog's next flash, on the skill `key` or the Ignored header.
@@ -128,7 +153,7 @@ mod tests {
 
     #[test]
     fn each_flash_plays_from_the_start_on_its_own_place() {
-        let mut dialog = ImportSkills::new("library-scan");
+        let mut dialog = ImportSkills::new("library-scan", Attempt::default());
         flash(&mut dialog, None);
         let first = dialog.flash.clone();
         flash(&mut dialog, Some("a".to_owned()));

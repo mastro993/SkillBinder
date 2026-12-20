@@ -3,9 +3,10 @@
 //! with the snapshot the save publishes.
 
 use super::super::ignore::{ignored, stopped};
-use super::{check, dialog, found, open, version, world};
+use super::{check, dialog, found, land, open, scan, version, world};
 use crate::snapshot_query::fixture::Fixture;
 use crate::testing::World;
+use rune::Key;
 use skillbinder_proto::FoundImport;
 
 /// The skills found: two by your agents, two in the workspace `web`.
@@ -38,6 +39,7 @@ fn ticked(world: &World, key: &str) -> bool {
 fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked() {
     let mut world = world(&four(), &[]);
     open(&mut world, four());
+    let opened = dialog(&world).opened;
     let ignore = world.rt.find_by_role("button", "Ignore review");
     assert!(ignore.is_ok(), "each row's Ignore names its skill");
     assert_eq!(
@@ -49,7 +51,9 @@ fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked(
     world.frame();
     assert!(!ticked(&world, "review"), "its tick drops at once");
     saved(&mut world, &["review"]);
-    world.rt.update(|s, _| ignored(s, Ok(()), None));
+    world
+        .rt
+        .update(move |s, _| ignored(s, opened, Ok(()), None));
     world.frame();
     assert!(!world.shows("import-row-review"));
     assert_eq!(world.text_of("import-ignored-count").as_deref(), Some("1"));
@@ -71,7 +75,9 @@ fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked(
     world.frame();
     assert!(!ticked(&world, "storybook") && !ticked(&world, "tdd"));
     saved(&mut world, &["review", "storybook", "tdd"]);
-    world.rt.update(|s, _| ignored(s, Ok(()), None));
+    world
+        .rt
+        .update(move |s, _| ignored(s, opened, Ok(()), None));
     world.frame();
     assert_eq!(world.text_of("import-ignored-count").as_deref(), Some("3"));
     assert!(world.shows("import-flash-1"), "each flash plays anew");
@@ -88,7 +94,7 @@ fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked(
     saved(&mut world, &["review", "tdd"]);
     world
         .rt
-        .update(|s, _| stopped(s, Ok(()), "storybook".to_owned(), true));
+        .update(move |s, _| stopped(s, opened, Ok(()), "storybook".to_owned(), true));
     world.frame();
     assert!(world.shows("import-row-storybook"));
     assert_eq!(
@@ -128,10 +134,42 @@ fn a_search_opens_the_ignored_group_and_ignoring_everything_says_none_are_new() 
 fn a_refused_ignore_keeps_the_row_and_says_why() {
     let mut world = world(&four(), &[]);
     open(&mut world, four());
+    let opened = dialog(&world).opened;
     let refusal = skillbinder_proto::AppError::storage();
     let message = refusal.message.clone();
-    world.rt.update(move |s, _| ignored(s, Err(refusal), None));
+    world
+        .rt
+        .update(move |s, _| ignored(s, opened, Err(refusal), None));
     world.frame();
     assert!(world.shows("import-row-review"));
     assert!(world.shows_text(&message));
+}
+
+#[test]
+fn a_save_that_lands_after_its_dialog_closed_leaves_the_next_one_alone() {
+    let mut world = world(&four(), &["storybook"]);
+    open(&mut world, four());
+    let closed = dialog(&world).opened;
+    world.rt.click("import-ignored-toggle");
+    world.frame();
+    world.rt.click("import-stop-ignoring-storybook");
+    world.press(Key::Escape);
+    world.frame();
+    scan(&mut world);
+
+    saved(&mut world, &[]);
+    world
+        .rt
+        .update(move |s, _| stopped(s, closed, Ok(()), "storybook".to_owned(), true));
+    world.frame();
+    assert_eq!(
+        dialog(&world).ticked,
+        None,
+        "nothing is ticked before its list"
+    );
+    assert_eq!(dialog(&world).flash, None);
+    land(&mut world, Ok(four()));
+    for key in ["review", "lint", "storybook", "tdd"] {
+        assert!(ticked(&world, key), "{key} is ticked by default");
+    }
 }
