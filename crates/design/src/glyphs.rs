@@ -2,27 +2,8 @@
 //! no kit-drawn glyph shows. The eye glyphs stay rune-kit's: only a password field draws them,
 //! and the app has none.
 
-use rune::Icon;
+use crate::icons::{ARROW_DOWN, ARROW_RIGHT, ARROW_UP, CANCEL, COPY, LOCK, MINUS, SEARCH, TICK};
 use rune_kit::Glyphs;
-
-macro_rules! hugeicon {
-    ($name:ident, $file:literal) => {
-        static $name: Icon = Icon::svg(
-            $file,
-            include_str!(concat!("../../../assets/hugeicons/", $file, ".svg")),
-        );
-    };
-}
-
-hugeicon!(TICK, "Tick02Icon");
-hugeicon!(ARROW_DOWN, "ArrowDown01Icon");
-hugeicon!(ARROW_UP, "ArrowUp01Icon");
-hugeicon!(ARROW_RIGHT, "ArrowRight01Icon");
-hugeicon!(CANCEL, "Cancel01Icon");
-hugeicon!(COPY, "Copy01Icon");
-hugeicon!(SEARCH, "Search01Icon");
-hugeicon!(LOCK, "SquareLock02Icon");
-hugeicon!(MINUS, "MinusSignIcon");
 
 /// `base`'s glyphs, each drawn as its Hugeicons artwork.
 pub fn glyphs(base: Glyphs) -> Glyphs {

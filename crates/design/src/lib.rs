@@ -3,9 +3,11 @@
 
 pub mod explore;
 pub mod glyphs;
+pub mod icons;
 pub mod kit;
 pub mod library;
 pub mod page;
+pub mod progress;
 pub mod sidebar;
 #[cfg(feature = "native-test")]
 pub mod stories;

@@ -11,3 +11,6 @@ pub const GAP: f32 = space::LG;
 /// Widest every page's content grows, centered in a wider page column; Library's and Explore's
 /// grids keep up to five columns in it.
 pub const COLUMN: f32 = 960.0;
+
+/// Widest the window's error notice grows, at its bottom-right corner.
+pub const NOTICE_WIDTH: f32 = 384.0;
