@@ -68,11 +68,12 @@ pub(super) fn control(s: &State, k: &Kit) -> El {
 }
 
 /// Checks every source now, unless anything blocks or a check runs; a refused check shows in
-/// the error notice.
+/// the error notice, which the next check or update clears.
 fn check_now(s: &mut State) {
     if s.gate.blocked(&s.snapshot) || s.snapshot.checking {
         return;
     }
+    clear_error(s);
     let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
     s.svc.client.runtime().spawn(async move {
         if let Err(error) = client.check_now().await {
@@ -88,10 +89,11 @@ fn check_now(s: &mut State) {
 /// Updates every skill with an update, from the window or the menu bar menu, refused whenever
 /// the window refuses it. The run reports its progress and outcome on the snapshot; a refused
 /// run shows in the window's error notice.
-pub(crate) fn update_all(s: &State) {
+pub(crate) fn update_all(s: &mut State) {
     if s.gate.refuses_update_all(&s.snapshot) {
         return;
     }
+    clear_error(s);
     let app = s.svc.app.clone();
     let run = s.svc.client.update_all();
     s.svc.client.runtime().spawn(async move {
@@ -103,6 +105,13 @@ pub(crate) fn update_all(s: &State) {
             });
         }
     });
+}
+
+/// A new check or update replaces what the last refused one showed.
+fn clear_error(s: &mut State) {
+    if let Some(window) = &mut s.window {
+        window.error = None;
+    }
 }
 
 /// The outcome of an Update all that finished between `shown` and `latest`: a new outcome, or

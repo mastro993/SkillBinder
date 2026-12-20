@@ -2,7 +2,7 @@ use super::finished;
 use crate::snapshot_query::fixture::{Fixture, id};
 use crate::state::Route;
 use crate::testing::World;
-use skillbinder_proto::{AppSnapshot, UpdateCheck, UpdateOutcome};
+use skillbinder_proto::{AppError, AppSnapshot, ErrorCategory, UpdateCheck, UpdateOutcome};
 
 fn with_git(mut snapshot: AppSnapshot) -> AppSnapshot {
     snapshot.bootstrap.git_version = Some("2.47.0".to_owned());
@@ -117,4 +117,36 @@ fn the_outcome_shows_above_the_list_until_the_page_changes() {
         !world.shows("library-update-outcome"),
         "the outcome clears when the page changes"
     );
+}
+
+#[test]
+fn a_new_check_or_update_clears_what_the_last_refused_one_showed() {
+    let refused = |world: &mut World| {
+        world.rt.update(|s, _| {
+            if let Some(window) = &mut s.window {
+                let error = AppError::new(ErrorCategory::Validation, "Git could not read it.", "");
+                window.error = Some(error);
+            }
+        });
+        world.frame();
+    };
+    let cleared = |world: &World| {
+        let window = world.rt.state.window.as_ref();
+        window.is_some_and(|window| window.error.is_none())
+    };
+    let quiet = with_git(Fixture::new().skill("pdf", "Read PDFs.", None).build());
+    let mut world = World::showing(quiet);
+    world.frame();
+    refused(&mut world);
+    world.rt.click("library-check-updates");
+    assert!(cleared(&world), "a check clears the notice");
+    let available = Fixture::new()
+        .skill("pdf", "Read PDFs.", None)
+        .update("pdf", UpdateCheck::Available)
+        .build();
+    let mut world = World::showing(with_git(available));
+    world.frame();
+    refused(&mut world);
+    world.rt.click("library-update-skills");
+    assert!(cleared(&world), "Update all clears the notice");
 }
