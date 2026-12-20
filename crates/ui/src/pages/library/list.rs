@@ -14,7 +14,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ListRow};
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::empty_state::empty_state;
 use skillbinder_design::icons::{FOLDER, FOLDER_SEARCH, SEARCH};
-use skillbinder_design::library::{DIVIDER_INSET, GRID_GAP, GRID_MIN};
+use skillbinder_design::library::{DIVIDER_INSET, GRID_GAP, GRID_MIN, NARROW_LIST, NARROW_TILE};
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{opacity, radius, space, text as style};
 use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Preset, Skill};
@@ -27,9 +27,31 @@ pub(super) struct Listing<'a> {
     pub places: &'a Places<'a>,
     pub active: Option<&'a Preset>,
     pub tab: Option<&'a FolderId>,
-    /// The page is too narrow for a row's folder tag and workspace names.
+    /// A row or tile is too narrow for workspace names: a list narrower than [`NARROW_LIST`], or
+    /// a tile narrower than [`NARROW_TILE`].
     pub narrow: bool,
+    /// A row has room for its folder tag: in Grid, or in a list at least [`NARROW_LIST`] wide.
+    pub tags: bool,
     pub layout: LibraryView,
+}
+
+impl Listing<'_> {
+    /// How narrow rows or tiles are, and whether tags fit, on a page `width` points wide.
+    pub(super) fn fit(layout: LibraryView, width: f32) -> (bool, bool) {
+        match layout {
+            LibraryView::List => (width < NARROW_LIST, width >= NARROW_LIST),
+            LibraryView::Grid => (tile_width(width) < NARROW_TILE, true),
+        }
+    }
+}
+
+/// How wide each tile is in a grid `width` points wide, with as many columns of at least
+/// [`GRID_MIN`] as fit.
+fn tile_width(width: f32) -> f32 {
+    let columns = ((width + GRID_GAP) / (GRID_MIN + GRID_GAP))
+        .floor()
+        .max(1.0);
+    (width - (columns - 1.0) * GRID_GAP) / columns
 }
 
 /// The notes above the list: the active preset holds no skill, and the last Update all's
@@ -208,23 +230,25 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
     skill_menu::wrap(listing, skill, drawn, k, layer)
 }
 
-/// The slug, faded while inactive, its marks, and under All skills on a wide page its folder.
+/// The slug, its marks, and under All skills, where it fits, its folder; the slug and folder
+/// fade while the skill is inactive.
 fn title(listing: &Listing, skill: &Skill, faded: bool, k: &Kit) -> El {
+    let fade = if faded { opacity::INACTIVE } else { 1.0 };
     let slug = text(skill.id.to_string())
         .font(style::TITLE_SM)
         .color(k.c.text_base)
         .truncate()
         .min_w(0.0)
-        .opacity(if faded { opacity::INACTIVE } else { 1.0 });
+        .opacity(fade);
     let folder = skill.folder_id.as_ref().and_then(|id| {
         let folders = &listing.library.library.folders;
         folders.iter().find(|folder| &folder.id == id)
     });
     let tag = folder
-        .filter(|_| listing.tab.is_none() && !listing.narrow)
+        .filter(|_| listing.tab.is_none() && listing.tags)
         .map(|folder| {
             let name = ChipTone::Neutral.label(folder.name.as_str(), k).key("tag");
-            chip(ChipTone::Neutral, [name], k)
+            chip(ChipTone::Neutral, [name], k).opacity(fade)
         });
     row()
         .min_w(0.0)

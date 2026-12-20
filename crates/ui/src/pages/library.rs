@@ -26,7 +26,7 @@ use crate::snapshot_query::{LibraryFilter, Places, Query, filter_counts, library
 use crate::state::State;
 use rune::{Cx, El, PointerPress, TextEdit, col, text};
 use rune_kit::Kit;
-use skillbinder_design::library::{FOLD_SEGMENTS, NARROW_LIST};
+use skillbinder_design::library::FOLD_SEGMENTS;
 use skillbinder_design::{page, tokens::text as style};
 use skillbinder_proto::{AppSnapshot, FolderId, LibraryView, SkillId};
 
@@ -142,6 +142,8 @@ pub(crate) fn view(
     let width = cx
         .layout_size("library")
         .map_or(page::COLUMN, |[width, _]| width);
+    let layout = shown.layout(&s.snapshot);
+    let (narrow, tags) = list::Listing::fit(layout, width);
     let listing = list::Listing {
         s,
         shown,
@@ -149,8 +151,9 @@ pub(crate) fn view(
         places: &places,
         active,
         tab,
-        narrow: width < NARROW_LIST,
-        layout: shown.layout(&s.snapshot),
+        narrow,
+        tags,
+        layout,
     };
     let bar = toolbar::Bar {
         shown,

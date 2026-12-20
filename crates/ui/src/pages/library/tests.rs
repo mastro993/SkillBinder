@@ -2,6 +2,7 @@ mod rows;
 
 use crate::snapshot_query::fixture::{Fixture, agents};
 use crate::testing::World;
+use skillbinder_design::tokens::opacity;
 use skillbinder_proto::{AppSnapshot, UpdateCheck};
 
 /// Claude Code is yours; pdf is active for it and filed in Work, sql and zip are inactive, and
@@ -166,6 +167,18 @@ fn a_folder_tag_shows_under_all_skills_only() {
 }
 
 #[test]
+fn an_inactive_skills_folder_tag_fades_with_its_slug() {
+    let filed = Fixture::new()
+        .folder("work", "Work")
+        .skill("sql", "Write SQL.", Some("work"))
+        .build();
+    let world = World::showing(filed);
+    let elements = world.rt.elements();
+    let tag = elements.iter().find(|e| e.key.as_deref() == Some("tag"));
+    assert_eq!(tag.map(|tag| tag.opacity), Some(opacity::INACTIVE));
+}
+
+#[test]
 fn a_narrow_window_folds_the_segments_into_a_menu_and_drops_the_folder_tag() {
     let mut world = World::showing(library());
     world.rt.set_viewport((560.0, 728.0), 1.0);
@@ -244,4 +257,32 @@ fn on_a_wide_window_the_toolbar_lines_up_with_the_list() {
     };
     assert!(left("skill-list").is_some_and(|x| x > 0.0));
     assert_eq!(left("skill-list-toolbar"), left("skill-list"));
+}
+
+#[test]
+fn a_tile_narrows_by_its_own_width_and_keeps_its_folder_tag() {
+    use super::list::Listing;
+    use skillbinder_proto::LibraryView::{Grid, List};
+    assert_eq!(Listing::fit(List, 300.0), (true, false));
+    assert_eq!(
+        Listing::fit(Grid, 300.0),
+        (false, true),
+        "one 300-point tile"
+    );
+    assert_eq!(
+        Listing::fit(Grid, 380.0),
+        (true, true),
+        "two 184-point tiles"
+    );
+    assert_eq!(Listing::fit(List, 600.0), (false, true));
+    let mut world = World::showing(library());
+    world.rt.set_viewport((560.0, 728.0), 1.0);
+    world.frame();
+    world.rt.click("skill-list-view-grid");
+    world.frame();
+    world.frame();
+    assert!(
+        !world.keys("tag").is_empty(),
+        "a tile wider than the list's limit keeps its folder tag"
+    );
 }
