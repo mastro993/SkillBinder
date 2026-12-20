@@ -155,6 +155,20 @@ fn move_to_folder_checks_the_skills_folder_and_files_it_as_short_work() {
         .as_ref()
         .map(|w| w.pages.library.menu.is_some());
     assert_eq!(menu, Some(false), "the menu closed");
+    let mut moved = library();
+    if let Some(library) = &mut moved.library
+        && let Some(pdf) = library.library.skills.first_mut()
+    {
+        pdf.folder_id = None;
+    }
+    world.rt.update(|s, _| s.gate.attempt = None);
+    world.publish(moved);
+    menu_at(&mut world, "pdf");
+    assert!(
+        world.has_state("move-folder-none", "checked"),
+        "the menu checks where the library files it now"
+    );
+    assert!(!world.has_state("move-folder-work", "checked"));
 }
 
 #[test]

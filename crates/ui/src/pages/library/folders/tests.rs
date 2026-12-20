@@ -2,6 +2,7 @@
 //! too.
 
 use super::tab_key;
+use crate::snapshot_query::fixture::Fixture;
 use crate::state::State;
 use crate::testing::World;
 use rune::{Key, Runtime};
@@ -58,6 +59,18 @@ fn name_field(world: &mut World, name: &str) {
             field.focus = name.len();
         }
     });
+    world.frame();
+}
+
+/// Opens the tab's menu with a secondary click and picks Delete….
+fn open_delete(world: &mut World, tab: &str) {
+    let Some((x, y)) = world.rt.find(tab) else {
+        panic!("{tab} shows");
+    };
+    world.rt.secondary_down(x, y);
+    world.rt.secondary_up(x, y);
+    world.frame();
+    world.rt.click("folder-delete");
     world.frame();
 }
 
@@ -188,20 +201,8 @@ fn a_drag_while_a_tab_is_renamed_saves_nothing() {
 fn a_tabs_menu_deletes_its_folder_after_asking() {
     let mut world = World::live();
     create(&mut world, "Work");
-    let id = id_of(&world, "Work");
-    let revision = world
-        .rt
-        .state
-        .snapshot
-        .library
-        .as_ref()
-        .map(|l| l.revision.clone());
-    world.rt.update(move |s, _| {
-        if let Some(revision) = revision.clone() {
-            super::ask_delete(s, id.clone(), revision);
-        }
-    });
-    world.frame();
+    let work = tab_key(Some(&id_of(&world, "Work")));
+    open_delete(&mut world, &work);
     assert!(world.shows_text("Delete Work? Its 0 skills stay in the library."));
     world.rt.click("folder-delete-confirm");
     world.frame();
@@ -213,4 +214,18 @@ fn a_tabs_menu_deletes_its_folder_after_asking() {
     assert!(stored(&world.rt).is_empty());
     world.frame();
     assert!(tabs(&world).iter().all(|key| key == "folder-all"));
+}
+
+#[test]
+fn deleting_a_folder_counts_the_skills_filed_in_it() {
+    let library = Fixture::new()
+        .folder("work", "Work")
+        .folder("docs", "Docs")
+        .skill("pdf", "Read PDFs.", Some("work"))
+        .skill("sql", "Write SQL.", Some("work"))
+        .skill("zip", "Zip files.", Some("docs"))
+        .build();
+    let mut world = World::showing(library);
+    open_delete(&mut world, &tab_key(Some(&FolderId("work".to_owned()))));
+    assert!(world.shows_text("Delete Work? Its 2 skills stay in the library."));
 }
