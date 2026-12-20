@@ -38,3 +38,18 @@ pub const NARROW_TILE: f32 = 200.0;
 pub const POPOVER_WIDTH: f32 = 360.0;
 /// Tallest the placement popover's workspaces list grows before it scrolls.
 pub const POPOVER_LIST_MAX_HEIGHT: f32 = 320.0;
+/// Visible diameter of an avatar in a stack of logos.
+pub const AVATAR_SIZE: f32 = 18.0;
+/// The ring around an avatar, a border in the fill behind the stack.
+pub const AVATAR_RING: f32 = 2.0;
+/// How far each avatar overlaps the one before it.
+pub const AVATAR_OVERLAP: f32 = 5.0;
+/// Avatars a stack shows before the rest collapse into `+N`.
+pub const AVATAR_LIMIT: usize = 4;
+/// Length of a dash in the outline of a choice that is not applied yet.
+pub const DASH: f32 = 3.0;
+/// Gap between two dashes of that outline.
+pub const DASH_GAP: f32 = 3.0;
+/// Opacity of the text color in a dashed outline: as faint as `border`, yet visible on the page
+/// fill.
+pub const DASHED_INK: f32 = 0.24;

@@ -3,6 +3,7 @@
 //! `native-test` app mounts them; `--playground "<story>" --snap <path>` captures one with no
 //! window.
 
+mod components;
 #[cfg(test)]
 mod tests;
 
@@ -16,10 +17,18 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 5] = [
+const STORIES: [Stateless; 13] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
+    ("Atoms/Logo", components::logos),
+    ("Molecules/AvatarStack", components::avatars),
+    ("Atoms/Chip", components::chips),
+    ("Atoms/ToggleChip", components::toggle_chips),
+    ("Atoms/StatusGlyph", components::status_glyphs),
+    ("Molecules/EmptyState", components::empty_states),
+    ("Atoms/SectionHeader", components::section_headers),
+    ("Molecules/SkillCard", components::skill_cards),
     ("Molecules/CardList", cards),
     ("Atoms/Notice", notices),
 ];
