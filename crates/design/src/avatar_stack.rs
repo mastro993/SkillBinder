@@ -1,5 +1,6 @@
 //! Molecule. Logos as avatars in an overlapping stack: the first few as 18-point circles, the
-//! rest as one `+N` circle, each ringed 2 points in the fill behind it so the stack reads as one.
+//! rest as one `+N` circle, each ringed 2 points in the fill behind it so the stack reads as one;
+//! the ring follows that fill while the nearest hover group around the stack is hovered.
 //! A color logo sits on white, clipped to its circle; a monochrome logo or glyph sits on the
 //! muted fill. The `+N` text is a label in the accessibility tree under the key `avatar-more`.
 
@@ -9,8 +10,13 @@ use crate::tokens::{icon as glyph, radius, text as style};
 use rune::{Color, El, el, text};
 use rune_kit::Kit;
 
-/// `logos` in a stack, `ring` the fill behind it, which each avatar's ring takes.
-pub fn avatar_stack(logos: &[Logo], ring: Color, k: &Kit) -> El {
+/// `logos` in a stack, `ring` the fill behind it, which each avatar's ring takes, and `hovered`
+/// the fill behind it while the nearest hover group around it is hovered.
+pub fn avatar_stack(logos: &[Logo], ring: Color, hovered: Color, k: &Kit) -> El {
+    let ring = Ring {
+        rest: ring,
+        hovered,
+    };
     let hidden = logos.len().saturating_sub(AVATAR_LIMIT);
     let shown = logos
         .iter()
@@ -32,18 +38,26 @@ pub fn avatar_stack(logos: &[Logo], ring: Color, k: &Kit) -> El {
     el().w(width).h(AVATAR_SIZE).children(placed)
 }
 
-/// A circle a ring wider on every side than the visible one, ringed in `ring`.
-fn ringed(ring: Color) -> El {
+/// The fill behind the stack at rest and while its hover group is hovered.
+#[derive(Clone, Copy)]
+struct Ring {
+    rest: Color,
+    hovered: Color,
+}
+
+/// A circle a ring wider on every side than the visible one, ringed in the fill behind it.
+fn ringed(ring: Ring) -> El {
     let side = AVATAR_SIZE + 2.0 * AVATAR_RING;
     el().size(side, side)
         .radius(radius::FULL)
-        .border(AVATAR_RING, ring)
+        .border(AVATAR_RING, ring.rest)
+        .group_border(ring.hovered)
         .center()
 }
 
 /// The avatar showing `logo`: a color logo on white, clipped to the circle, else the glyph in
 /// the text color on the muted fill.
-fn avatar(logo: Logo, ring: Color, k: &Kit) -> El {
+fn avatar(logo: Logo, ring: Ring, k: &Kit) -> El {
     match logo {
         Logo::Color(_) => ringed(ring)
             .fill(Color::WHITE)
@@ -56,7 +70,7 @@ fn avatar(logo: Logo, ring: Color, k: &Kit) -> El {
 }
 
 /// The `+N` circle after the shown avatars.
-fn more(count: usize, ring: Color, k: &Kit) -> El {
+fn more(count: usize, ring: Ring, k: &Kit) -> El {
     let label = text(format!("+{count}"))
         .key("avatar-more")
         .font(style::MICRO)
@@ -81,7 +95,7 @@ mod tests {
     const LOGOS: [Logo; 2] = [Logo::Glyph(&LAYERS), Logo::Mono(&SQUARE_TERMINAL)];
 
     fn stacks(k: &Kit) -> rune::El {
-        let ring = k.c.page;
+        let ring = (k.c.page, k.c.hover);
         let six = [
             Logo::Color(&BADGE),
             LOGOS[0],
@@ -91,10 +105,10 @@ mod tests {
             LOGOS[0],
         ];
         row()
-            .child(avatar_stack(&[], ring, k).key("none"))
-            .child(avatar_stack(&LOGOS[..1], ring, k).key("one"))
-            .child(avatar_stack(&six[..4], ring, k).key("four"))
-            .child(avatar_stack(&six, ring, k).key("six"))
+            .child(avatar_stack(&[], ring.0, ring.1, k).key("none"))
+            .child(avatar_stack(&LOGOS[..1], ring.0, ring.1, k).key("one"))
+            .child(avatar_stack(&six[..4], ring.0, ring.1, k).key("four"))
+            .child(avatar_stack(&six, ring.0, ring.1, k).key("six"))
     }
 
     #[test]

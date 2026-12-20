@@ -54,7 +54,7 @@ pub(super) fn avatars(k: &Kit) -> El {
         Logo::Glyph(&LAYERS),
         Logo::Mono(&CLAUDE),
     ];
-    let stack = |count: usize| avatar_stack(&all[..count], k.c.page, k);
+    let stack = |count: usize| avatar_stack(&all[..count], k.c.page, k.c.hover, k);
     story(k, lines([stack(1), stack(3), stack(6)]))
 }
 

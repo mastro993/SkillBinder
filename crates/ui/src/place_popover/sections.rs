@@ -88,7 +88,7 @@ pub(super) fn view(s: &State, places: &SkillPlaces, k: &Kit) -> El {
         }
         list = list.child(block_of(s, places, place, blocked, k));
     }
-    col()
+    let agents = col()
         .w_full()
         .padding(space::MD)
         .gap(space::SM)
@@ -98,10 +98,15 @@ pub(super) fn view(s: &State, places: &SkillPlaces, k: &Kit) -> El {
             preset_chip,
             k,
         ))
-        .child(agents)
-        .child(el().w_full().h(1.0).fill(k.c.border_muted))
-        .child(section_header("workspaces-label", "Workspaces", None, k))
-        .child(list)
+        .child(agents);
+    // The Workspaces section shows while any workspace exists.
+    match places.workspaces.is_empty() {
+        true => agents,
+        false => agents
+            .child(el().w_full().h(1.0).fill(k.c.border_muted))
+            .child(section_header("workspaces-label", "Workspaces", None, k))
+            .child(list),
+    }
 }
 
 /// A workspace's block: its name and why it offers what it does, then its pills.

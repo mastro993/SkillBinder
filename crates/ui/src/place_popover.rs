@@ -9,6 +9,7 @@
 mod sections;
 
 use crate::logos::reader_logo;
+use crate::pages::workspace::targets::NAME_SEPARATOR;
 use crate::snapshot_query::SkillPlaces;
 use crate::state::State;
 use rune::{Cursor, El, el, icon, row};
@@ -50,7 +51,7 @@ pub(crate) fn trigger(
     let blocked = s.gate.blocked(&s.snapshot);
     let (content, label) = match places.is_active() {
         true => (
-            held(places, narrow, k),
+            held(places, open, narrow, k),
             format!("Change where {skill} is on"),
         ),
         false => (turn_on(k), format!("Turn on {skill}")),
@@ -65,9 +66,14 @@ pub(crate) fn trigger(
         .focus_ring
         .unwrap_or_else(|| FocusRingMetrics::kit(k));
     let fill = if open { k.c.hover } else { k.c.page.alpha(0.0) };
+    // An active skill's area has 6-point corners; an inactive one's is the dashed circle.
+    let corners = match places.is_active() {
+        true => radius::SM,
+        false => radius::FULL,
+    };
     let shown = k
         .focus_ring(button.build(), ring.width, ring.offset)
-        .radius(radius::FULL)
+        .radius(corners)
         .fill(fill)
         .cursor(if blocked {
             Cursor::Default
@@ -124,23 +130,27 @@ fn close(s: &mut State) {
     }
 }
 
-/// An active skill's trigger: its agents' logos, its workspaces, and a chevron.
-fn held(places: &SkillPlaces, narrow: bool, k: &Kit) -> El {
+/// An active skill's trigger, `open` or not: its agents' logos, its workspaces, and a chevron.
+fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
     let skill = places.skill;
     let agents: Vec<_> = places.held_agents().collect();
     let logos: Vec<Logo> = agents
         .iter()
         .map(|entry| reader_logo(&entry.row.reader))
         .collect();
-    let tooltip = match places.all_agents() {
+    let names = match places.all_agents() {
         true => "All agents".to_owned(),
         false => {
             let names: Vec<&str> = agents.iter().flat_map(|entry| entry.names()).collect();
-            format!("Your agents\n{}", names.join("\n"))
+            names.join(NAME_SEPARATOR)
         }
     };
+    let tooltip = format!("Your agents\n{names}");
     let stack = (!logos.is_empty()).then(|| {
-        avatar_stack(&logos, k.c.page, k)
+        // The fill behind the stack: the page, or the hover fill while the trigger is open or
+        // its row or tile is hovered.
+        let rest = if open { k.c.hover } else { k.c.page };
+        avatar_stack(&logos, rest, k.c.hover, k)
             .key(format!("place-agents-{skill}"))
             .help(tooltip)
     });
@@ -169,7 +179,7 @@ fn held(places: &SkillPlaces, narrow: bool, k: &Kit) -> El {
     };
     let workspaces = workspaces.map(|chip| chip.key(format!("place-workspaces-{skill}")));
     let divider = (stack.is_some() && workspaces.is_some())
-        .then(|| el().w(1.0).h(space::LG).fill(k.c.border_base));
+        .then(|| el().w(1.0).h(glyph::SM).fill(k.c.border_base));
     row()
         .items_center()
         .gap(space::SM)

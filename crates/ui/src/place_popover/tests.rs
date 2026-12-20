@@ -52,6 +52,40 @@ fn the_trigger_shows_where_a_skill_is_on_or_a_dashed_plus() {
             .any(|element| element.accessible_name.as_deref() == Some(name))
     };
     assert!(named("Change where pdf is on") && named("Turn on sql"));
+    let everywhere = placed()
+        .hold("pdf", "default", skillbinder_proto::Targets::AllAgents)
+        .build();
+    let world = World::showing(everywhere);
+    assert_eq!(
+        world.help_of("place-agents-pdf").as_deref(),
+        Some("Your agents\nAll agents")
+    );
+    let both = placed()
+        .hold("pdf", "default", agents(&["claude-code", "cursor"]))
+        .build();
+    let world = World::showing(both);
+    assert_eq!(
+        world.help_of("place-agents-pdf").as_deref(),
+        Some("Your agents\nClaude Code, Cursor")
+    );
+}
+
+#[test]
+fn with_no_workspace_the_popover_has_no_workspaces_section() {
+    let alone = Fixture::new()
+        .agent(
+            "claude-code",
+            "Claude Code",
+            ".claude/skills",
+            ".claude/skills",
+            true,
+        )
+        .skill("pdf", "Read PDFs.", None)
+        .hold("pdf", "default", agents(&["claude-code"]))
+        .build();
+    let world = opened(alone, "pdf");
+    assert!(world.shows("place-popover") && world.shows("agents-label"));
+    assert!(!world.shows("workspaces-label") && !world.shows("place-workspaces"));
 }
 
 #[test]
@@ -118,6 +152,16 @@ fn a_missing_workspaces_pills_and_a_blocked_app_press_nothing() {
     world.rt.click("place-ws-old-.cursor/skills");
     world.frame();
     assert!(world.rt.state.gate.running().is_none());
+    world.rt.update(|s, _| s.gate.command_change(true));
+    world.frame();
+    world.rt.click("place-agent-cursor");
+    world.frame();
+    assert!(
+        world.rt.state.gate.running().is_none(),
+        "a command's change blocks the pills"
+    );
+    world.rt.update(|s, _| s.gate.command_change(false));
+    world.frame();
     world.rt.click("place-ws-app-.claude/skills");
     world.frame();
     let turning_off = Activity::Placing {
