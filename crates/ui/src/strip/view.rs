@@ -78,12 +78,13 @@ fn pill(k: &Kit) -> El {
 /// edge. Assistive technology reads the label and percent once, through the progress line: a
 /// progress indicator named by the label, with the percent as its value.
 fn working_pill(label: &'static str, percent: u8, tooltip: String, k: &Kit) -> El {
+    // Kit's own label would draw above the line; the name goes on the indicator alone.
     let line = Progress::new(Some(share(percent)))
-        .label(label)
         .height(LINE)
         .color(k.c.bg_accent)
         .track_color(Color::TRANSPARENT)
         .build(k)
+        .label(label)
         .key("activation-strip-progress")
         .pin(Some(0.0), None, Some(0.0), Some(0.0));
     pill(k)

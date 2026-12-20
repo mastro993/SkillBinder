@@ -85,6 +85,22 @@ fn a_change_blocks_input_from_the_click_and_shows_the_strip_after_300_ms() {
         Some("Switching…")
     );
     assert_eq!(read("activation-strip-percent").as_deref(), Some("0%"));
+    let elements = world.rt.elements();
+    let labels = elements
+        .iter()
+        .filter(|e| e.text.as_deref() == Some("Switching…"));
+    assert_eq!(labels.count(), 1, "the label shows once");
+    assert_eq!(
+        world
+            .rt
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some("activation-strip-progress"))
+            .and_then(|e| e.label.clone())
+            .as_deref(),
+        Some("Switching…"),
+        "the line carries the label for assistive technology"
+    );
     returns(&mut world, sent, Ok(Landing::default()));
     world.until("the strip ends", |rt| rt.state.gate.change.is_none());
     assert!(!world.shows("activation-strip-layer"));
