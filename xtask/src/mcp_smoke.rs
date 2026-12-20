@@ -184,7 +184,7 @@ fn smoke(app: &Path, rune: &Path, world: &Path) -> anyhow::Result<()> {
         );
     }
     let deadline = Instant::now() + START_TIMEOUT;
-    while let Err(error) = rpc.call("rune_wait", json!({"key":"library-search","timeout":1}))? {
+    while let Err(error) = rpc.call("rune_wait", json!({"key":"skill-list-search","timeout":1}))? {
         ensure!(
             app.0.try_wait()?.is_none(),
             "The app exited before its inspector answered"
@@ -230,9 +230,9 @@ fn exercise(rpc: &mut Rpc, world: &Path) -> anyhow::Result<()> {
     rpc.input(json!([{"type":"click","key":"nav-sync"}]))?;
     rpc.wait(json!({"text":"Sync is not on this build yet."}))?;
     rpc.input(json!([{"type":"click","key":"nav-library"}]))?;
-    rpc.wait(json!({"key":"library-search"}))?;
-    rpc.input(json!([{"type":"click","key":"library-search"},{"type":"type","text":TYPED}]))?;
-    rpc.wait(json!({"text":"No skills match the search."}))?;
+    rpc.wait(json!({"key":"skill-list-search"}))?;
+    rpc.input(json!([{"type":"click","key":"skill-list-search"},{"type":"type","text":TYPED}]))?;
+    rpc.wait(json!({"text":"No skills match"}))?;
     ensure!(
         search(&rpc.tool("rune_tree", json!({}))?) == Some((TYPED, true)),
         "The search does not show the typed text with focus"
@@ -317,7 +317,7 @@ fn search(tree: &Value) -> Option<(&str, bool)> {
     let field = elements.iter().find(|element| {
         element["path"]
             .as_str()
-            .is_some_and(|path| path.contains("/library-search/"))
+            .is_some_and(|path| path.contains("/skill-list-search/"))
             && element["text"].is_string()
     })?;
     Some((field["text"].as_str()?, field["focused"] == true))

@@ -108,7 +108,11 @@ pub(crate) fn parse_launch(
         data != resolved_path(&platform.data_dir)?,
         "--data-dir cannot use the platform data directory"
     );
-    let home = resolved_path(&home.unwrap_or_else(|| data.join("fixture-home")))?;
+    // Beside the data directory, not in it: the engine writes no copy inside its own storage.
+    let home = match home {
+        Some(home) => resolved_path(&home)?,
+        None => beside(&data, "home")?,
+    };
     ensure!(
         home != resolved_path(&platform.home)?,
         "--home cannot use the real home"
@@ -152,6 +156,16 @@ pub(crate) fn parse_launch(
         config.placement.appimage = Some(resolved_path(&appimage)?);
     }
     Ok((config, mode, rune))
+}
+
+/// `<path>-<suffix>`, the folder beside `path`.
+fn beside(path: &Path, suffix: &str) -> anyhow::Result<PathBuf> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("Invalid native test path"))?;
+    let mut sibling = name.to_owned();
+    sibling.push(format!("-{suffix}"));
+    Ok(path.with_file_name(sibling))
 }
 
 /// The value after `flag`, which may not be another flag.
@@ -236,6 +250,11 @@ mod tests {
                 .app_version
                 .to_string(),
             "0.1.1-beta.12"
+        );
+        assert_eq!(
+            parse(&["--data-dir", fixture])?.0.home,
+            resolved_path(Path::new(&format!("{fixture}-home")))?,
+            "the default home is beside the data directory, outside the engine's storage"
         );
         assert_eq!(parse(&["--data-dir", fixture])?.0.app_update, None);
         assert_eq!(parse(&["--data-dir", fixture])?.0.placement.bundle, None);
