@@ -286,6 +286,7 @@ fn open_field(s: &mut State, edit: Edit, name: String, tx: &mut Tx) {
         page.folders.edit = Some(edit);
         page.folders.name = TextEdit::new(name);
         tx.focus("folder-name-field", true);
+        tx.scroll_into_view("folder-name-field");
     }
 }
 
@@ -303,6 +304,7 @@ fn save(s: &mut State, tx: &mut Tx) {
     if name.is_empty() {
         folders.end_edit();
         tx.focus(edit.returns_to(), true);
+        tx.scroll_into_view(edit.returns_to());
         return;
     }
     let change = match &edit {
@@ -325,6 +327,7 @@ fn save(s: &mut State, tx: &mut Tx) {
         folders.edit = None;
         folders.creating = (edit == Edit::Create).then_some(name);
         tx.focus(edit.returns_to(), true);
+        tx.scroll_into_view(edit.returns_to());
     }
 }
 

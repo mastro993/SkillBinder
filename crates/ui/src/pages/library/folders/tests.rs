@@ -264,8 +264,19 @@ fn many_tabs_scroll_sideways_inside_the_header_and_add_folder_stays_reachable() 
         "the wheel brings Add folder into view"
     );
     world.rt.click("folder-create");
-    world.frame();
-    assert!(world.shows("folder-name-field"));
+    world.pass(1.0);
+    let field = rect(&world, "folder-name-field");
+    assert!(
+        field[0] + field[2] <= strip[0] + strip[2] + 0.5,
+        "the name field opens in view"
+    );
+    world.press(Key::Escape);
+    world.pass(1.0);
+    let add = rect(&world, "folder-create");
+    assert!(
+        add[0] + add[2] <= strip[0] + strip[2] + 0.5,
+        "Add folder, focused again, is in view"
+    );
 }
 
 #[test]

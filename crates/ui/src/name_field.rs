@@ -1,7 +1,8 @@
 //! An inline field naming something in place of it: a folder's tab while it is added or renamed,
 //! and a sidebar row next (#332). Whatever opens it focuses it by its key. Enter saves the name;
 //! Escape or leaving the field cancels. Saving an empty name is the caller's to refuse. Escape
-//! hands keyboard focus back to what the field names; a save that closes the field does the same.
+//! hands keyboard focus back to what the field names and brings it into view; a save that closes
+//! the field does the same.
 
 use rune::{El, Key, TextEdit, Tx};
 use rune_kit::{Kit, TextInput};
@@ -46,6 +47,7 @@ impl<S: 'static> NameField<S> {
                 if escape {
                     cancel(s);
                     tx.focus(&returns_to, true);
+                    tx.scroll_into_view(returns_to.clone());
                 }
                 escape
             })
