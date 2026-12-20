@@ -38,7 +38,7 @@ Decisions:
 ### Import skills dialog
 
 1. Title "Import skills". A search field sits above the list and stays in view while the list scrolls (decision 5).
-2. Rows are grouped by place: "Your agents" first, then each workspace in sidebar order, each group with a tri-state checkbox and a count; a skill found in several places is listed once, under its first location's place (design D3). Each row has a checkbox labelled with the slug and the chosen version's description, then, for one version, its locations as "path · readers", "N files · B bytes", and validation messages; for several versions, the "N versions" disclosure that opens one Kit Radio per version, as in Discovery today. Each row also lists "Replaces the copy in <place>." for each replacement its version makes.
+2. Rows are grouped by place: "Your agents" first, then each workspace in sidebar order, each group with a tri-state checkbox and a count; a skill found in several places is listed once, under its first location's place (design D3). Each row has a checkbox labelled with the slug and the chosen version's description, then, for one version, its locations as "path · readers", "N files · B bytes", and validation messages; for several versions, the "N versions" disclosure that opens one radio per version. Each row also lists "Replaces the copy in <place>." for each replacement its version makes.
 3. Blocked skills and skills whose versions all lack files are listed with a disabled checkbox. Invalid skills start unticked; ticking one shows the acknowledgement checkbox, and Import stays inactive until it is checked.
 4. Select all ticks every importable skill, up to 500. With more than 500 found, the rows after the first 500 importable ones start unticked, and ticking past 500 shows "Import at most 500 at a time." and disables Import.
 5. Choosing another version prepares the plan again and keeps every tick; the row shows that version's replacements.
@@ -69,6 +69,8 @@ Surfaces: Library header (Scan for skills replaces Import), Library empty state,
 
 ## Design
 
+This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says how the Rune port realizes it.
+
 ```mermaid
 flowchart LR
   A[Library: Scan for skills] --> P
@@ -91,6 +93,18 @@ flowchart LR
 - Module layout: `crates/ui/src/native_view/import_dialog.rs` with an `import_dialog/` folder for rows (from `discovery.rs`), versions (from `discovery_versions.rs`), and review lines (from `import_review.rs`); onboarding renders the same list component. Each stays under the `cccc` limits and the 5,000-token hook.
 
 Docs each slice updates: `docs/features/native/discovery-and-imports.md` (becomes "Scanning and imports", and the file is renamed `imports.md` with its links), `setup-and-shell.md`, `application-shell-continued.md`, `library-and-organization.md`, `workspaces-and-scanning.md`, `workspace-activation.md`, `acceptance-evidence-ui.md`, `docs/architecture/native.md`, `README.md`, the `fixtures/contracts/ui-copy.md` "Superseded" notes, the root `AGENTS.md` approved scope, and the glossary markers that point here.
+
+## The Rune build
+
+Library's Scan for skills, its empty state, and the Import skills dialog are on Rune. The engine calls are unchanged.
+
+- **Module layout.** The dialog is `crates/ui/src/dialogs/import_skills.rs`, a `DialogState::ImportSkills` that holds its own ticks, version choices, open disclosures, acknowledgement, and search from open to close. Its `import_skills/` folder holds `entry.rs` (Scan for skills and the empty state's button), `view.rs` (the frame, each phase, and the footer), `rows.rs` (Select all, group heads, and rows), `versions.rs` (the disclosure, the radios, locations, and replacement lines), `ignore.rs` (the calls to `Engine::set_ignored`), and `ignored.rs` (the ignore controls and the Ignored group).
+- **One rule.** `crates/ui/src/pages/import/list.rs` keeps the groups, the default ticks, the counts, the 500 cap, the acknowledgement rule, the button label, and the count on Scan for skills; the command line's `scan` and `import --all` read the same functions.
+- **Flow.** Opening shows "Scanning…" at once and runs `prepare_found_import` off the frame. Each landing carries the attempt that asked for it, so a late one is dropped. A failed scan reads "Couldn't scan: <reason>" with Retry and Close. A version choice re-plans that skill, and a stale plan prepares the list again.
+- **Import.** A plan past its expiry is prepared again instead of applied. Otherwise the dialog closes and the import runs on the progress strip as a blocking change, which ends "Imported N skills". A plan refused as changed reopens the dialog with its ticks, prepares it again, and says "The list changed since the scan. Check it and import again."
+- **Ignore** ([ignore-found-skills](ignore-found-skills.md)). Ignore is a ghost small button revealed on row hover or keyboard focus, and Ignore all ends each group head. Ignoring unticks the rows at once; a refusal keeps them listed and shows its message in the window's error line. The Ignored group is a ghost disclosure with the chevron, its count, and the muted hint, and a search that matches an ignored row shows it with the group closed. Its rows end in an outline "Stop ignoring", which ticks the row again while the 500 cap allows. A moved row's new place, or the Ignored head, plays the design system's `flash` atom once, an accent-soft cover that fades out over 280 ms.
+- **Not yet on Rune:** the dialog opened for some skills only, from a place page's Import…, comes with the place pages (#335); onboarding's Review list and its Done come with onboarding (#336).
+- **Tests.** Headless runtime tests in `crates/ui` (`dialogs/import_skills/tests/`) cover each acceptance item the dialog owns, ignoring included ([ADR 0046](../adr/0046-native-checks-run-on-runes-headless-runtime-and-inspector.md)), and `pages/import/list/tests.rs` covers the rule. The native smoke opens Scan for skills on its world and closes the dialog with Escape.
 
 ## Assumptions
 

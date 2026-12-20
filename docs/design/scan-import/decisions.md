@@ -7,7 +7,7 @@ Ignoring found skills adds I1–I12 in [ignore-skills](../ignore-skills/decision
 ## General
 
 - **G1** Import happens only on onboarding's last step and from Scan for skills in Library. No Discovery page or sidebar row.
-- **G2** Build with GPUI Kit components first (Dialog, Checkbox, Radio, Button, Input, Avatar), styled through their public API. The prototypes are a design reference, not pixel specs (as in [scoped-pages](../scoped-pages/README.md)).
+- **G2** Build with rune-kit components first (Dialog, Checkbox, RadioGroup, Button, TextInput, Badge), styled through their public API. The prototypes are a design reference, not pixel specs (as in [scoped-pages](../scoped-pages/README.md)).
 - **G3** Use the glossary's terms: import, found skill, in library, your agents, workspace, version. Never "Discovery" or "install".
 
 ## Library entry (variant B, "Inline count")

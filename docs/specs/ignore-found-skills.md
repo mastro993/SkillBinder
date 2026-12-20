@@ -87,6 +87,8 @@ The Import skills dialog changes as the prototype shows: [`docs/design/ignore-sk
 
 ## Design
 
+This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says where the Rune port realizes the dialog's part.
+
 ```mermaid
 flowchart LR
   subgraph engine
@@ -127,8 +129,12 @@ flowchart LR
 - **MCP** (decision 14; ADR 0025):
   - `ignore_skills` goes in `apps/cli/src/mcp/explore.rs`, with its input in `mcp/inputs/explore.rs`, annotated idempotent and not destructive.
   - `find_skills` results gain `ignored`.
-  - `docs/specs/mcp-server.md`'s tool table gains the row, and the server's tool tests (`apps/cli/src/mcp/tests`) cover the new tool. `xtask mcp-smoke` drives the window through the GPUI MCP bridge, not this server.
+  - `docs/specs/mcp-server.md`'s tool table gains the row, and the server's tool tests (`apps/cli/src/mcp/tests`) cover the new tool. `xtask mcp-smoke` drives the window through Rune's inspector, not this server.
 - **Rollout**: one additive migration, with no data to carry over. Older builds never read the table. No feature flag.
+
+## The Rune build
+
+The ignore controls are ported with the Import skills dialog; [scan-and-import](scan-and-import.md#the-rune-build) says how. Storage, the engine, the snapshot, the command line, and the MCP server are unchanged.
 
 ## Assumptions
 
