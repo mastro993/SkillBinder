@@ -53,7 +53,7 @@ The Undo toasts on the workspace and agent pages follow from Kit first ([decisio
 | Toasts | `Toast` in a `ToastRegion` |
 | Spinner | `Spinner` with the `loading` glyph; on Rune `Loader` |
 | Progress line | `Progress`, as a 2 px line with no track, clipped to the pill |
-| Strip's error notice | `Callout::danger` |
+| Strip's error notice | `Callout::danger`, in the toasts' `ToastRegion` above any toast |
 
 ## Frosted wash instead of blur
 
