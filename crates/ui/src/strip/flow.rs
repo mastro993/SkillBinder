@@ -90,7 +90,6 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
         return;
     };
     strip.follow(s.snapshot.activation.as_ref());
-    strip.recount(copies);
     let drawn = strip.drawn.clone();
     let mut resolved = false;
     match strip.tick(now, held, copies) {

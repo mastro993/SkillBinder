@@ -150,20 +150,16 @@ impl Strip {
         self.stage = Stage::Failed;
     }
 
-    /// Follows the library's `copies` while the Done pill shows, so it counts the copies Review
-    /// would list now.
-    fn recount(&mut self, copies: &[ManagedCopy]) {
-        if let Stage::Done(shown) = &mut self.stage {
-            *shown = Review::of(copies).len();
-        }
-    }
-
     /// Runs the frame at `now`: the strip takes its start, shows once 300 ms have passed since,
     /// and, once the change has returned and the strip has shown long enough, ends unless `held`.
-    /// The library's `copies` then decide how.
+    /// The library's `copies` then decide how. While the Done pill shows, it follows the count of
+    /// the copies Review would list now and ends by itself once none waits.
     fn tick(&mut self, now: f64, held: bool, copies: &[ManagedCopy]) -> Tick {
-        if matches!(self.stage, Stage::Done(_)) && Review::of(copies).is_empty() {
-            return Tick::Ends(Finish::Resolved);
+        if let Stage::Done(shown) = &mut self.stage {
+            match Review::of(copies).len() {
+                0 => return Tick::Ends(Finish::Resolved),
+                waiting => *shown = waiting,
+            }
         }
         let started = *self.started.get_or_insert(now);
         let due = started + REVEAL_AFTER.as_secs_f64();
