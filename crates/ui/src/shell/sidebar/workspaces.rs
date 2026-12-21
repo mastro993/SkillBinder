@@ -15,10 +15,15 @@ use crate::state::{Route, State};
 use rune::{Cx, Drag, El, FileDialogOptions, FileDialogResult, Tx};
 use rune_kit::shell::RowStatus;
 use rune_kit::{IconButton, IconButtonVariant, Kit, SidebarRow, SidebarSection};
+use skillbinder_client::Client;
 use skillbinder_design::icons::{ALERT_CIRCLE, PLUS};
 use skillbinder_design::sidebar::FIELD_INSET;
 use skillbinder_design::status_glyph::{Status, status_glyph};
-use skillbinder_proto::{AppError, SidebarSection as Section, Workspace, WorkspaceId};
+use skillbinder_proto::{
+    AppError, AppResult, ErrorCategory, SidebarSection as Section, Workspace, WorkspaceId,
+};
+use std::future::Future;
+use std::path::PathBuf;
 
 pub(super) const FIELD: &str = "workspace-name-field";
 const ADD: &str = "workspace-add";
@@ -90,12 +95,13 @@ pub(super) fn section(
         .rows(drawn)
 }
 
-/// The workspace's image, once it is ready, or its glyph in its color.
+/// The workspace's image on its color, once it is ready, or its glyph in its color.
 pub(super) fn row_icon(s: &State, workspace: &Workspace, selected: bool, k: &Kit) -> El {
+    let tile = workspace.color.map(|color| preset_ink(Some(color), k));
     let image = workspace
         .image
         .as_deref()
-        .and_then(|path| s.images.icon(path));
+        .and_then(|path| s.images.icon(path, tile));
     image.unwrap_or_else(|| {
         let ink = match (workspace.color, selected) {
             (Some(color), _) => preset_ink(Some(color), k),
@@ -241,20 +247,44 @@ fn add_workspace(s: &mut State, tx: &mut Tx) {
 /// The folder picker answered: a picked folder is granted, and its projects become workspaces,
 /// which a scan then covers.
 fn picked(s: &mut State, answer: FileDialogResult, _: &mut Tx) {
-    let folder = match answer {
-        Ok(Some(folder)) => folder,
+    run_picked(
+        s,
+        answer,
+        "Couldn't add the workspace while other work runs.",
+        |client, folder| async move {
+            let grant = client.grant_directory(folder).await?;
+            client.add_workspaces(grant.id).await
+        },
+    );
+}
+
+/// Runs `work` on what a system picker answered. A cancelled pick does nothing, and a picker
+/// that failed shows the storage notice. Work that the gate refuses because something started
+/// while the picker was open shows `refused` in the error notice, so the pick is never dropped
+/// silently.
+pub(super) fn run_picked<T, F>(
+    s: &mut State,
+    answer: FileDialogResult,
+    refused: &str,
+    work: impl FnOnce(Client, PathBuf) -> F,
+) where
+    T: Send + 'static,
+    F: Future<Output = AppResult<T>> + Send + 'static,
+{
+    let path = match answer {
+        Ok(Some(path)) => path,
         Ok(None) => return,
-        Err(_) => {
-            if let Some(window) = &mut s.window {
-                window.error = Some(AppError::storage());
-            }
-            return;
-        }
+        Err(_) => return show(s, AppError::storage()),
     };
     let client = s.svc.client.clone();
-    let adding = async move {
-        let grant = client.grant_directory(folder).await?;
-        client.add_workspaces(grant.id).await
-    };
-    short_work::run(s, adding, |_, _| {});
+    if !short_work::run(s, work(client, path), |_, _| {}) {
+        let busy = AppError::new(ErrorCategory::Busy, refused, "Try again when it finishes.");
+        show(s, busy);
+    }
+}
+
+fn show(s: &mut State, error: AppError) {
+    if let Some(window) = &mut s.window {
+        window.error = Some(error);
+    }
 }

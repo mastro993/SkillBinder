@@ -116,6 +116,17 @@ pub(crate) fn reader_logo(reader: &Reader) -> Logo {
     }
 }
 
+/// The layers glyph for Universal, otherwise the reading agent's monochrome logo, else the
+/// square terminal glyph: the sidebar's rows tint it like their other glyphs.
+pub(crate) fn mono_reader_logo(reader: &Reader) -> Logo {
+    match reader {
+        Reader::Universal(_) => Logo::Glyph(&LAYERS),
+        Reader::Agent(id) => find(MONO, id)
+            .map(Logo::Mono)
+            .unwrap_or(Logo::Glyph(&SQUARE_TERMINAL)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +138,16 @@ mod tests {
         assert_eq!(agent_logo("unknown"), Logo::Glyph(&SQUARE_TERMINAL));
         let universal = Reader::Universal(Vec::new());
         assert_eq!(reader_logo(&universal), Logo::Glyph(&LAYERS));
+    }
+
+    #[test]
+    fn the_sidebar_draws_only_monochrome_logos() {
+        let agent = |id: &str| mono_reader_logo(&Reader::Agent(id.to_owned()));
+        assert!(matches!(agent("claude-code"), Logo::Mono(_)));
+        assert!(matches!(agent("cursor"), Logo::Mono(_)));
+        assert_eq!(agent("unknown"), Logo::Glyph(&SQUARE_TERMINAL));
+        let universal = Reader::Universal(Vec::new());
+        assert_eq!(mono_reader_logo(&universal), Logo::Glyph(&LAYERS));
     }
 
     /// The tables hold exactly the inventoried logos, so a new logo is drawn and none is drawn

@@ -1,5 +1,6 @@
 //! The sidebar on a live engine: what its rows show is what the library and the workspaces store.
 
+mod agents;
 mod chrome;
 mod preset_menu;
 mod presets;

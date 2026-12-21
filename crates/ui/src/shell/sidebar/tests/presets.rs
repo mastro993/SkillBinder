@@ -77,6 +77,18 @@ fn add_names_a_preset_after_default_and_a_refused_name_removes_its_row() {
 }
 
 #[test]
+fn renaming_a_preset_to_its_own_name_saves_nothing() {
+    let mut world = World::live();
+    let work = create_preset(&mut world, "Work");
+    rename(&mut world, &row_key(&work), "preset-rename");
+    type_into(&mut world, preset_field, " Work ");
+    world.press(Key::Enter);
+    assert!(!world.shows("preset-name-field"), "the field closes");
+    assert!(world.rt.state.gate.attempt.is_none(), "nothing saves");
+    assert!(world.shows(&row_key(&work)));
+}
+
+#[test]
 fn rename_in_the_menu_names_a_preset_in_place() {
     let mut world = World::live();
     let work = create_preset(&mut world, "Work");

@@ -7,7 +7,7 @@ use super::{
 use crate::snapshot_query::fixture::Fixture;
 use crate::testing::World;
 use rune::{FileDialogKind, Key};
-use skillbinder_proto::{PresetColor, PresetIcon, WorkspaceId};
+use skillbinder_proto::{ErrorCategory, PresetColor, PresetIcon, WorkspaceId};
 use std::path::PathBuf;
 
 fn folder() -> tempfile::TempDir {
@@ -46,7 +46,28 @@ fn add_picks_a_folder_in_the_folder_picker_and_its_row_shows_its_count() {
     let id = workspaces(&world.rt)[0].id.clone();
     let row = workspace_key(&id);
     assert!(world.shows(&row));
-    assert!(world.shows_text("0"), "the row shows its count");
+    assert!(row_shows(&world, &row, "0"), "the row shows its count");
+}
+
+#[test]
+fn a_folder_picked_after_other_work_started_shows_why_it_was_not_added() {
+    let mut world = World::live();
+    let picked = folder();
+    pick(&mut world, "workspace-add");
+    world
+        .rt
+        .update(|s, _| s.gate.attempt = Some(s.attempts.next()));
+    let answered = world
+        .rt
+        .resolve_file_dialog(Some(picked.path().to_path_buf()));
+    assert!(answered.is_ok());
+    world.frame();
+    let error = world.rt.state.window.as_ref().and_then(|w| w.error.clone());
+    let Some(error) = error else {
+        panic!("the error notice says why the folder was not added");
+    };
+    assert_eq!(error.category, ErrorCategory::Busy);
+    assert!(world.rt.state.snapshot.workspaces.is_empty());
 }
 
 #[test]

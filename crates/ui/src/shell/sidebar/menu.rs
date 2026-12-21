@@ -80,8 +80,9 @@ pub(super) fn show_sub(s: &mut State, sub: Sub, open: bool) {
     }
 }
 
-/// Saves `look` for `row`, unless anything blocks it.
-pub(super) fn apply(s: &mut State, row: &MenuRow, look: Look) -> bool {
+/// Saves `look` for `row`, unless anything blocks it, and returns whether the save started.
+/// `landed` runs once it lands, whatever the outcome.
+pub(super) fn apply(s: &mut State, row: &MenuRow, look: Look, landed: fn(&mut State)) -> bool {
     let client = s.svc.client.clone();
     match (row.clone(), look) {
         (MenuRow::Preset(id), Look::Color(color)) => {
@@ -89,7 +90,7 @@ pub(super) fn apply(s: &mut State, row: &MenuRow, look: Look) -> bool {
             short_work::run(
                 s,
                 async move { client.change_organization(change).await },
-                |_, _| {},
+                move |s, _| landed(s),
             )
         }
         (MenuRow::Preset(id), Look::Icon(icon)) => {
@@ -98,18 +99,18 @@ pub(super) fn apply(s: &mut State, row: &MenuRow, look: Look) -> bool {
             short_work::run(
                 s,
                 async move { client.change_organization(change).await },
-                |_, _| {},
+                move |s, _| landed(s),
             )
         }
         (MenuRow::Workspace(id), Look::Color(color)) => short_work::run(
             s,
             async move { client.set_workspace_color(id, color).await },
-            |_, _| {},
+            move |s, _| landed(s),
         ),
         (MenuRow::Workspace(id), Look::Icon(icon)) => short_work::run(
             s,
             async move { client.set_workspace_icon(id, icon).await },
-            |_, _| {},
+            move |s, _| landed(s),
         ),
     }
 }
@@ -125,5 +126,5 @@ pub(super) fn pick(s: &mut State, look: Look, _: &mut Tx) {
         return;
     };
     close(s);
-    apply(s, &row, look);
+    apply(s, &row, look, |_| {});
 }

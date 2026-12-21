@@ -2,10 +2,13 @@
 
 use super::{active, create_preset, default_id, open_menu, preset_names, row_key, settled};
 use crate::activity::Activity;
+use crate::presets::preset_ink;
 use crate::shell::sidebar::preset_menu::copy_name;
 use crate::state::Change;
 use crate::testing::World;
-use skillbinder_proto::{PresetColor, PresetIcon};
+use rune_kit::Hsv;
+use skillbinder_design::kit::kit;
+use skillbinder_proto::{PresetColor, PresetIcon, Rgb};
 
 fn pick(world: &mut World, key: &str) {
     world.rt.click(key);
@@ -94,6 +97,30 @@ fn a_custom_color_is_saved_each_time_the_picker_commits_one() {
     });
     settled(&mut world);
     assert!(world.shows("custom-color"), "the menu stays open");
+}
+
+#[test]
+fn a_custom_color_committed_while_one_saves_is_saved_after_it() {
+    let mut world = World::live();
+    let work = create_preset(&mut world, "Work");
+    open_menu(&mut world, &row_key(&work));
+    pick(&mut world, "menu-color");
+    pick(&mut world, "color-custom");
+    // Two commits before the first save lands: the second waits, then saves.
+    world.rt.click("swatch0");
+    world.rt.click("swatch2");
+    world.frame();
+    let [red, green, blue] =
+        Hsv::from_color(preset_ink(Some(PresetColor::ALL[2]), &kit(false))).to_srgb8();
+    let last = Some(PresetColor::Custom(Rgb::from_rgb(red, green, blue)));
+    world.until("the last committed color is stored", |rt| {
+        super::presets(rt).iter().any(|p| p.color == last)
+    });
+    settled(&mut world);
+    assert!(
+        super::presets(&world.rt).iter().any(|p| p.color == last),
+        "nothing older lands after it"
+    );
 }
 
 #[test]

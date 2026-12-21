@@ -29,8 +29,8 @@ use rune_kit::{
 use skillbinder_design::icons::{COMPASS, GIT_BRANCH, LIBRARIES, SETTINGS};
 use skillbinder_design::sidebar::{MAX_WIDTH, MIN_WIDTH};
 use skillbinder_proto::{
-    AppSnapshot, Preferences, PresetId, SidebarSection as Section, SyncSnapshot, SyncState,
-    WorkspaceId,
+    AppSnapshot, Preferences, PresetColor, PresetId, SidebarSection as Section, SyncSnapshot,
+    SyncState, WorkspaceId,
 };
 use std::collections::BTreeSet;
 
@@ -47,6 +47,10 @@ pub(crate) struct Layout {
 struct Custom {
     picked: Hsv,
     hex: TextEdit,
+    /// Whether a committed custom color is saving.
+    saving: bool,
+    /// The newest color committed while one was saving, and its row: it saves once that lands.
+    waiting: Option<(menu::MenuRow, Option<PresetColor>)>,
 }
 
 impl Custom {

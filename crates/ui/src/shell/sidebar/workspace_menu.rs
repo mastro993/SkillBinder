@@ -7,12 +7,11 @@ use super::menu::{self, Look, MenuRow};
 use super::workspaces::{self, ordered};
 use crate::dialogs::remove_workspace;
 use crate::presets::{preset_ink, workspace_glyph};
-use crate::short_work;
 use crate::state::State;
 use rune::{El, FileDialogOptions, FileDialogResult, PointerPress, Tx};
 use rune_kit::{Hsv, Kit, MenuEntry, MenuItem, context_menu};
 use skillbinder_design::icons::{ARROW_DOWN, ARROW_UP, DELETE, IMAGE, PENCIL_EDIT};
-use skillbinder_proto::{AppError, PresetIcon, Workspace, WorkspaceId};
+use skillbinder_proto::{PresetIcon, Workspace, WorkspaceId};
 
 /// `row` inside the menu of `workspace`, the one at `index` of `len`.
 pub(super) fn wrap(
@@ -145,19 +144,12 @@ fn choose_image(s: &mut State, id: WorkspaceId, tx: &mut Tx) {
     tx.open_file(
         options,
         move |s: &mut State, answer: FileDialogResult, _: &mut Tx| {
-            let image = match answer {
-                Ok(Some(image)) => image,
-                Ok(None) => return,
-                Err(_) => {
-                    if let Some(window) = &mut s.window {
-                        window.error = Some(AppError::storage());
-                    }
-                    return;
-                }
-            };
-            let client = s.svc.client.clone();
-            let saving = async move { client.set_workspace_image(id, image).await };
-            short_work::run(s, saving, |_, _| {});
+            workspaces::run_picked(
+                s,
+                answer,
+                "Couldn't change the icon while other work runs.",
+                |client, image| async move { client.set_workspace_image(id, image).await },
+            );
         },
     );
 }

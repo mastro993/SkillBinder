@@ -2,7 +2,7 @@
 //! handle for every image the snapshot's workspaces name, so each decodes once. Until one is
 //! ready, or if it cannot be decoded, the row shows its glyph.
 
-use rune::{El, Image, ImageCache, SurfaceFit, Waker, el};
+use rune::{Color, El, Image, ImageCache, SurfaceFit, Waker, el};
 use skillbinder_design::tokens::{icon as glyph, radius};
 use skillbinder_proto::AppSnapshot;
 use std::collections::BTreeMap;
@@ -39,14 +39,19 @@ impl Images {
         }
     }
 
-    /// The image at `path`, drawn as a row's icon, once it is ready.
-    pub(super) fn icon(&self, path: &str) -> Option<El> {
+    /// The image at `path`, drawn as a row's icon once it is ready, on `tile` where a
+    /// transparent image shows it: the workspace's color.
+    pub(super) fn icon(&self, path: &str, tile: Option<Color>) -> Option<El> {
         let image = self.held.get(path);
         let image = image.filter(|image| image.is_ready() && image.error().is_none())?;
         let icon = el()
             .size(glyph::MD, glyph::MD)
             .clip_rounded(radius::XS)
             .pixels_fit(image.pixels(), SurfaceFit::Fill);
+        let icon = match tile {
+            Some(color) => icon.fill(color),
+            None => icon,
+        };
         Some(icon)
     }
 }

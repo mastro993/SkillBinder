@@ -277,8 +277,14 @@ fn save(s: &mut State, tx: &mut Tx) {
         Edit::Rename(id) => key(id),
     };
     let name = rows_now.name.text.trim().to_owned();
-    if name.is_empty() {
-        rows_now.edit = None;
+    let unchanged = match &edit {
+        Edit::Rename(id) => stored_name(s, id) == Some(name.as_str()),
+        Edit::Create => false,
+    };
+    if name.is_empty() || unchanged {
+        if let Some(rows) = rows(s) {
+            rows.edit = None;
+        }
         tx.focus(&returns_to, true);
         return;
     }
@@ -306,6 +312,12 @@ fn save(s: &mut State, tx: &mut Tx) {
         }
         tx.focus(&returns_to, true);
     }
+}
+
+fn stored_name<'a>(s: &'a State, id: &PresetId) -> Option<&'a str> {
+    let library = s.snapshot.library.as_ref()?;
+    let preset = library.library.presets.iter().find(|p| &p.id == id)?;
+    Some(preset.name.as_str())
 }
 
 /// Clones preset `id`: the copy shows faded after it, by the name the engine gives it, until the

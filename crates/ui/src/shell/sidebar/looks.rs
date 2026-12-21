@@ -4,7 +4,7 @@
 //! choice is marked; picking another saves it and closes the menu. A Custom color saves each
 //! time the picker commits one, and the menu stays open.
 
-use super::menu::{self, Look, Sub};
+use super::menu::{self, Look, MenuRow, Sub};
 use crate::presets::{color_name, glyph, glyph_name, preset_ink, workspace_glyph};
 use crate::state::State;
 use rune::{El, FocusGroupAxis, Tx, col, el, icon, row};
@@ -137,7 +137,9 @@ fn ring(k: &Kit) -> El {
     )
 }
 
-/// The picker committed `hsv`: the row takes it as its custom color.
+/// The picker committed `hsv`: the row takes it as its custom color. A commit that comes while
+/// an earlier one saves waits, and the newest waiting one saves once that lands, so the stored
+/// color ends as the picker shows it.
 fn commit(s: &mut State, hsv: Hsv, _: &mut Tx) {
     s.sidebar.custom.picked = hsv;
     let [red, green, blue] = hsv.to_srgb8();
@@ -147,7 +149,22 @@ fn commit(s: &mut State, hsv: Hsv, _: &mut Tx) {
         .as_ref()
         .and_then(|w| w.sidebar.menu.as_ref())
         .map(|m| m.row.clone());
-    if let Some(row) = row {
-        menu::apply(s, &row, Look::Color(color));
+    let Some(row) = row else {
+        return;
+    };
+    match s.sidebar.custom.saving {
+        true => s.sidebar.custom.waiting = Some((row, color)),
+        false => save_custom(s, &row, color),
+    }
+}
+
+fn save_custom(s: &mut State, row: &MenuRow, color: Option<PresetColor>) {
+    s.sidebar.custom.saving = menu::apply(s, row, Look::Color(color), custom_saved);
+}
+
+fn custom_saved(s: &mut State) {
+    s.sidebar.custom.saving = false;
+    if let Some((row, color)) = s.sidebar.custom.waiting.take() {
+        save_custom(s, &row, color);
     }
 }

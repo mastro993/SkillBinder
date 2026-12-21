@@ -1,9 +1,10 @@
 //! The Agents section: Universal first, then your other agents by name (scoped pages, General 4
-//! and D5), each with its logo and the number of library skills the active preset holds for it.
+//! and D5), each with its monochrome logo and the number of library skills the active preset holds
+//! for it.
 //! A click opens its page. Without agents, the section does not show.
 
 use super::{go, section as titled};
-use crate::logos::reader_logo;
+use crate::logos::mono_reader_logo;
 use crate::pages::library::copies::{AgentRow, Reader, agent_rows};
 use crate::presets::resolved_active;
 use crate::snapshot_query::agent_skills;
@@ -43,7 +44,7 @@ fn agent_row(
         false => k.c.icon_muted,
     };
     SidebarRow::new(row.name.as_str())
-        .avatar(reader_logo(&row.reader).el(glyph::MD, ink, false))
+        .avatar(mono_reader_logo(&row.reader).el(glyph::MD, ink, false))
         .detail(super::rows::count(count(snapshot, row, rows)))
         .selected(selected)
         .on_select(go(target))
