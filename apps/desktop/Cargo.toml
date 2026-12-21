@@ -11,7 +11,8 @@ publish.workspace = true
 native-test = ["skillbinder-ui/native-test", "rune/tooling"]
 
 [dependencies]
-rune.workspace = true
+# The system's Open and folder pickers: Add workspace and Choose Image….
+rune = { workspace = true, features = ["native-file-dialog"] }
 anyhow.workspace = true
 log = { workspace = true, features = ["std"] }
 skillbinder-engine.workspace = true
