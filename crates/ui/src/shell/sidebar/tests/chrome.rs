@@ -1,13 +1,12 @@
 //! The sidebar's toggle, Back and Forward, folding sections, and its width.
 
 use super::{create_preset, row_key, settled};
-use crate::shell::sidebar::{go_back, go_forward, toggle};
-use crate::state::{Route, State};
+use crate::state::{Route, State, menu};
 use crate::testing::World;
-use rune::{Key, Runtime};
+use rune::{Key, MenuItem, Runtime, Shortcut};
+use skillbinder_proto::SidebarSection;
 
 const TOGGLE: &str = "sidebar-toggle-button";
-use skillbinder_proto::SidebarSection;
 
 fn route(rt: &Runtime<State>) -> Option<Route> {
     rt.state
@@ -18,6 +17,24 @@ fn route(rt: &Runtime<State>) -> Option<Route> {
 
 fn open(world: &World) -> bool {
     world.rt.state.sidebar.pane.is_open()
+}
+
+/// The app menu's item titled `title`.
+fn menu_item(title: &str) -> MenuItem<State> {
+    let found = menu().into_iter().find(|item| item.title() == title);
+    let Some(item) = found else {
+        panic!("the app menu holds {title}");
+    };
+    item
+}
+
+/// Chooses the app menu's item titled `title`, as its shortcut does.
+fn choose(world: &mut World, title: &str) {
+    let item = menu_item(title);
+    world
+        .rt
+        .update(move |s, tx| assert!(item.invoke(s, tx), "{title} runs"));
+    world.frame();
 }
 
 /// Clicks the middle of the element keyed `key` whose path holds `within`.
@@ -53,7 +70,7 @@ fn the_toggle_hides_the_sidebar_moves_its_controls_to_the_page_and_saves_it() {
         rt.state.snapshot.preferences.sidebar_collapsed
     });
     // ⌘B, and View > Toggle Sidebar, bring it back.
-    world.rt.update(toggle);
+    choose(&mut world, "Toggle Sidebar");
     world.pass(1.0);
     assert!(open(&world));
     assert!(!world.shows("page-controls"));
@@ -110,15 +127,13 @@ fn the_toggle_waits_while_the_strip_shows() {
     world.frame();
     assert!(world.shows("activation-strip-layer"));
     assert!(world.disabled("sidebar-toggle-button"));
-    world.rt.update(toggle);
-    world.frame();
+    choose(&mut world, "Toggle Sidebar");
     assert!(open(&world), "⌘B is refused while the strip shows");
     settled(&mut world);
     world.until("the strip ends", |rt| {
         rt.state.window.as_ref().is_some_and(|w| w.strip.is_none())
     });
-    world.rt.update(toggle);
-    world.frame();
+    choose(&mut world, "Toggle Sidebar");
     assert!(!open(&world), "⌘B works once the strip ends");
 }
 
@@ -137,12 +152,28 @@ fn back_and_forward_follow_the_history_and_wait_without_it() {
     assert_eq!(route(&world.rt), start);
     assert!(!world.disabled("go-forward"));
     // ⌘] and ⌘[.
-    world.rt.update(go_forward);
-    world.frame();
+    choose(&mut world, "Forward");
     assert_eq!(route(&world.rt), Some(Route::Settings));
-    world.rt.update(go_back);
-    world.frame();
+    choose(&mut world, "Back");
     assert_eq!(route(&world.rt), start);
+}
+
+#[test]
+fn the_app_menu_answers_the_sidebar_shortcuts() {
+    for (title, keys) in [
+        ("Toggle Sidebar", "mod+b"),
+        ("Back", "mod+["),
+        ("Forward", "mod+]"),
+    ] {
+        let Ok(shortcut) = keys.parse::<Shortcut>() else {
+            panic!("{keys} is a shortcut");
+        };
+        assert_eq!(
+            menu_item(title).key_equivalent_shortcut(),
+            Some(&shortcut),
+            "{title} answers {keys}"
+        );
+    }
 }
 
 #[test]

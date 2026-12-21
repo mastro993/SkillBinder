@@ -165,7 +165,8 @@ pub(crate) fn app_on(
     app.with_state(state)
 }
 
-fn menu() -> [MenuItem<State>; 3] {
+/// The app menu's items: View > Toggle Sidebar (⌘B), Go > Back (⌘[) and Go > Forward (⌘]).
+pub(crate) fn menu() -> [MenuItem<State>; 3] {
     let item = |menu: &str, title: &str, shortcut: &str, action: fn(&mut State, &mut Tx)| {
         let item = MenuItem::new(title, action).menu(menu);
         match shortcut.parse() {
