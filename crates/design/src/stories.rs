@@ -8,8 +8,9 @@ mod components;
 mod tests;
 
 use crate::card_list::card_list;
+use crate::flash::flash;
 use crate::kit::kit;
-use crate::notice::warning_notice;
+use crate::notice::{danger_notice, warning_notice};
 use crate::tokens::{radius, space, text as style};
 use rune::{El, Playground, Story, col, el, text};
 use rune_kit::{Kit, ListRow};
@@ -17,7 +18,7 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 13] = [
+const STORIES: [Stateless; 14] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
@@ -31,6 +32,7 @@ const STORIES: [Stateless; 13] = [
     ("Molecules/SkillCard", components::skill_cards),
     ("Molecules/CardList", cards),
     ("Atoms/Notice", notices),
+    ("Atoms/Flash", flashes),
 ];
 
 /// Every story, for a playground on any app state `S`.
@@ -74,9 +76,19 @@ fn cards(k: &Kit) -> El {
     story(k, card_list(rows, k))
 }
 
-/// The warning notice under a list row's title.
+/// The warning and the danger notice under a list row's title.
 fn notices(k: &Kit) -> El {
-    story(k, warning_notice("notice", "Different copy there", k))
+    let notices = col()
+        .gap(space::XS)
+        .child(warning_notice("notice", "Different copy there", k))
+        .child(danger_notice("blocked", "Its name has a path separator", k));
+    story(k, notices)
+}
+
+/// A list row as its flash starts.
+fn flashes(k: &Kit) -> El {
+    let row = ListRow::new("sql-review").build(k).child(flash("flash", k));
+    story(k, card_list([row], k))
 }
 
 /// A story's sample on the page.

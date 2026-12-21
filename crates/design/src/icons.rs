@@ -116,6 +116,11 @@ hugeicon!(
     "CodeFolderIcon"
 );
 hugeicon!(
+    /// A robot: your agents, as a place found skills are in.
+    ROBOT,
+    "Robot01Icon"
+);
+hugeicon!(
     /// A pencil: rename.
     PENCIL_EDIT,
     "PencilEdit02Icon"

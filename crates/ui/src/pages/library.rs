@@ -1,9 +1,9 @@
 //! Library (ADR 0042): the library's skills under the folder tabs in the header, narrowed by the
 //! toolbar's search and filters, as rows or grid tiles. A row's place trigger opens the place
 //! popover, its warning glyph the review of its copies, and its menu turns it on in the active
-//! preset or files it in a folder. The header checks for and runs skill updates. The Plugins
-//! tab, the Add menu, a row's Update, and an empty library's Scan for skills come with their
-//! pages (#338, #335, #333, #334).
+//! preset or files it in a folder. The header checks for and runs skill updates, and its Scan for
+//! skills, like an empty library's, opens the Import skills dialog. The Plugins tab, the Add
+//! menu, and a row's Update come with their pages (#338, #335, #333).
 
 pub(crate) mod copies;
 pub(crate) mod dates;
@@ -19,7 +19,7 @@ pub(crate) mod updates;
 
 pub(crate) use folders::tab_key;
 
-use crate::dialogs::{DeleteFolder, DialogState};
+use crate::dialogs::{DeleteFolder, DialogState, import_skills};
 use crate::presets::resolved_active;
 use crate::shell::Page;
 use crate::snapshot_query::{LibraryFilter, Places, Query, filter_counts, library_skills};
@@ -169,7 +169,7 @@ pub(crate) fn view(
         .child(list::view(&listing, &skills, k, layer));
     Page {
         title: Some(folders::tabs(s, library, tab, shown, k, cx, layer)),
-        actions: vec![updates::control(s, k)],
+        actions: vec![updates::control(s, k), import_skills::scan_button(s, k)],
         toolbar: Some(toolbar::view(&bar, k, layer)),
         body,
     }

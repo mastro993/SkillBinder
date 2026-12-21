@@ -1,6 +1,6 @@
 # Ignore found skills: design reference
 
-This folder holds the prototype the user approved on 2026-11-25 for [the ignore-found-skills spec](../../specs/ignore-found-skills.md) ([ADR 0033](../../adr/0033-ignored-skills-are-remembered-per-slug.md)). It extends the approved Import skills dialog, variant C "Grouped by place" ([scan-import](../scan-import/README.md)). Build the same layout, copy, states, and behavior with GPUI Kit and the design system's components first; small visual differences from Kit are fine. The rules are in [decisions.md](decisions.md), and where the prototype and decisions.md disagree, decisions.md holds.
+This folder holds the prototype the user approved on 2026-11-25 for [the ignore-found-skills spec](../../specs/ignore-found-skills.md) ([ADR 0033](../../adr/0033-ignored-skills-are-remembered-per-slug.md)). It extends the approved Import skills dialog, variant C "Grouped by place" ([scan-import](../scan-import/README.md)). Build the same layout, copy, states, and behavior with rune-kit and the design system's components first; the Rune build is in [the spec](../../specs/ignore-found-skills.md#the-rune-build). Small visual differences from the kit are fine. The rules are in [decisions.md](decisions.md), and where the prototype and decisions.md disagree, decisions.md holds.
 
 ## Chosen variant
 

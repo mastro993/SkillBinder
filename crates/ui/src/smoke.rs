@@ -4,6 +4,7 @@
 //! yet fails the run, unless `--allow-unported` skips it while pages are ported (ADR 0044).
 
 mod driver;
+mod import;
 mod library;
 mod strip;
 

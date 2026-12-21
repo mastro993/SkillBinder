@@ -1,11 +1,11 @@
 //! The Import skills dialog's list (design D3 to D8, I5 to I8): each found skill not in library
-//! and not ignored once, grouped under Your agents and each workspace, with the plan item that
-//! imports it, and the ticks over them by key.
+//! once, the offered ones grouped under Your agents and each workspace and the ignored ones apart,
+//! with the plan item that imports it, and the ticks over the offered ones by key.
 
 use super::found::{FoundSkill, found_skills};
 use skillbinder_proto::{
-    Candidate, CandidateId, FoundImport, ImportItem, MAX_IMPORT, ValidationStatus, Workspace,
-    WorkspaceId,
+    AppSnapshot, Candidate, CandidateId, FoundImport, ImportItem, MAX_IMPORT, ValidationStatus,
+    Workspace, WorkspaceId,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -64,6 +64,15 @@ impl<'a> Row<'a> {
         self.item
             .is_some_and(|item| item.validation == ValidationStatus::Invalid)
     }
+
+    /// Whether `search`, lowercase and trimmed, matches the slug or the description.
+    pub(crate) fn matches(&self, search: &str) -> bool {
+        search.is_empty()
+            || self.shown().is_some_and(|version| {
+                version.slug.to_lowercase().contains(search)
+                    || version.description.to_lowercase().contains(search)
+            })
+    }
 }
 
 pub(crate) struct Group<'a> {
@@ -121,6 +130,16 @@ pub(crate) fn groups<'a>(
     groups
 }
 
+/// The rows of `found` whose keys are `ignored`, in scan order (I5).
+pub(crate) fn ignored_rows<'a>(
+    found: &'a FoundImport,
+    ignored: &BTreeMap<String, String>,
+) -> Vec<Row<'a>> {
+    found_rows(found)
+        .filter(|row| ignored.contains_key(row.key()))
+        .collect()
+}
+
 fn place(skill: &FoundSkill<'_>) -> Place {
     let first = skill
         .versions
@@ -149,6 +168,56 @@ pub(crate) fn default_ticks(groups: &[Group<'_>]) -> BTreeSet<String> {
         .collect()
 }
 
+/// The keys of the importable rows of `rows`, in order.
+pub(crate) fn tickable<'r, 'a: 'r>(rows: impl IntoIterator<Item = &'r Row<'a>>) -> Vec<String> {
+    rows.into_iter()
+        .filter(|row| row.tickable())
+        .map(|row| row.key().to_owned())
+        .collect()
+}
+
+/// Ticks the skills `keys` in order until `MAX_IMPORT` are ticked, or unticks them all.
+pub(crate) fn tick_all(ticked: &mut BTreeSet<String>, keys: &[String], on: bool) {
+    for key in keys {
+        if !on {
+            ticked.remove(key);
+        } else if ticked.len() < MAX_IMPORT {
+            ticked.insert(key.clone());
+        }
+    }
+}
+
+/// How a set of rows reads against the ticks: how many importable ones there are and how many of
+/// them are ticked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Count {
+    pub ticked: usize,
+    pub able: usize,
+}
+
+impl Count {
+    pub(crate) fn of<'r, 'a: 'r>(
+        ticked: &BTreeSet<String>,
+        rows: impl IntoIterator<Item = &'r Row<'a>>,
+    ) -> Self {
+        let able: Vec<_> = rows.into_iter().filter(|row| row.tickable()).collect();
+        Self {
+            ticked: able.iter().filter(|row| ticked.contains(row.key())).count(),
+            able: able.len(),
+        }
+    }
+
+    /// Whether a checkbox over these rows reads ticked: as many are ticked as one import takes.
+    pub(crate) fn full(self) -> bool {
+        self.ticked > 0 && self.ticked >= self.able.min(MAX_IMPORT)
+    }
+
+    /// Whether the checkbox reads partly ticked: some are ticked, but not one import's worth.
+    pub(crate) fn partial(self) -> bool {
+        self.ticked > 0 && !self.full()
+    }
+}
+
 /// What Import takes: the ticked importable skills' planned versions, and whether one is invalid.
 pub(crate) fn selection(groups: &[Group<'_>], ticked: &BTreeSet<String>) -> Selection {
     let chosen: Vec<&Row<'_>> = rows(groups)
@@ -172,6 +241,33 @@ impl Selection {
     pub(crate) fn over(&self) -> bool {
         self.ids.len() > MAX_IMPORT
     }
+
+    /// Whether Import can run, with the invalid metadata acknowledged or not.
+    pub(crate) fn ready(&self, acknowledged: bool) -> bool {
+        !self.ids.is_empty() && !self.over() && (acknowledged || !self.invalid)
+    }
+}
+
+/// The Import button's label for `count` ticked skills (D10).
+pub(crate) fn import_label(count: usize) -> String {
+    match count {
+        0 => "Import skills".to_owned(),
+        1 => "Import 1 skill".to_owned(),
+        count => format!("Import {count} skills"),
+    }
+}
+
+/// How many found skills the latest completed scan offers: not in library and not ignored,
+/// counting a skill with several versions once (L2, I8).
+pub(crate) fn found_count(snapshot: &AppSnapshot) -> usize {
+    let offered: Vec<&Candidate> = snapshot.scan.as_ref().map_or_else(Vec::new, |scan| {
+        scan.candidates
+            .iter()
+            .filter(|candidate| candidate.in_library().is_none())
+            .filter(|candidate| !snapshot.ignored.contains_key(&candidate.key))
+            .collect()
+    });
+    found_skills(&offered).len()
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 
 use super::marks::{marks, unsettled};
 use super::{LibraryPage, page, skill_menu};
+use crate::dialogs::import_skills;
 use crate::place_popover;
 use crate::skill_updates::summary;
 use crate::snapshot_query::{LibraryFilter, Places};
@@ -156,7 +157,7 @@ fn nothing(listing: &Listing, k: &Kit) -> El {
             "library-empty",
             &FOLDER_SEARCH,
             "No skills in your library yet",
-            None,
+            Some(import_skills::scan_action(listing.s, k)),
             k,
         ),
     }

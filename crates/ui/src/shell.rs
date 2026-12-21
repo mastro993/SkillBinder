@@ -28,7 +28,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let route = window.nav.route();
     let shown = page(s, window, route, &k, cx, &mut layer);
     let has_toolbar = shown.toolbar.is_some();
-    dialogs::view(s, &window.dialog, &k, &mut layer);
+    dialogs::view(s, &window.dialog, cx.window_size(), &k, &mut layer);
     layer.extend(notices(s, window, &k));
     layer.extend(top(s, window, &k));
     let column = col()

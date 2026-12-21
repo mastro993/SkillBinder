@@ -43,7 +43,7 @@ const PALETTE: &[(&str, &str)] = &[
     ("std_icon_strong", "foreground"),
     ("bg_contrast", "foreground"),
     ("bg_inverse", "foreground"),
-    ("bg_icon_button_contrast", "foreground"),
+    ("bg_icon_button_contrast", "primary"),
     ("surface_float", "foreground"),
     ("text_muted", "muted-foreground"),
     ("text_weak", "muted-foreground"),
@@ -135,7 +135,7 @@ const HEADER: &str = "\
 
 use crate::tokens::{radius, text};
 use rune::{Color, Shadow};
-use rune_kit::{Elevation, Kit, KitExt, Palette, Radius, StateColors, Type};
+use rune_kit::{CheckboxColors, Elevation, Kit, KitExt, Palette, Radius, StateColors, Type};
 
 /// `light` or `night` in the mode.
 fn rgb(dark: bool, light: u32, night: u32) -> Color {
@@ -175,7 +175,7 @@ pub fn render(spec: &Spec) -> anyhow::Result<String> {
     out.push_str("            ..base.c\n        },\n        elevation: elevation(dark, base.elevation.clone()),\n");
     radii(&mut out, spec)?;
     types(&mut out, spec)?;
-    out.push_str("        glyph: crate::glyphs::glyphs(base.glyph),\n        ..base\n    };\n    kit.set_ext(Extra::new(dark));\n    kit\n}\n");
+    out.push_str("        glyph: crate::glyphs::glyphs(base.glyph),\n        ..base\n    };\n    // A selected checkbox is primary with its foreground mark (DESIGN.md § Colors).\n    let (fill, mark) = (kit.c.bg_accent, kit.c.submit_fg);\n    kit.metrics.checkbox = Some(CheckboxColors { fill, border: fill, mark, ..CheckboxColors::kit(&kit) });\n    kit.set_ext(Extra::new(dark));\n    kit\n}\n");
     elevation(&mut out, spec)?;
     extra(&mut out, spec)?;
     Ok(out)

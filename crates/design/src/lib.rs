@@ -4,10 +4,13 @@
 pub mod avatar_stack;
 pub mod card_list;
 pub mod chip;
+pub mod dialog;
 pub mod empty_state;
 pub mod explore;
+pub mod flash;
 pub mod glyphs;
 pub mod icons;
+pub mod import;
 pub mod kit;
 pub mod library;
 pub mod logo;
@@ -52,6 +55,19 @@ mod tests {
         assert_eq!(dark.c.bg_deep, Color::srgb(0x0D0F12));
         assert_eq!(light.radius.sm, 6.0);
         assert_eq!(dark.radius.lg, 10.0);
+    }
+
+    #[test]
+    fn the_primary_button_and_a_ticked_checkbox_are_white_on_the_accent_in_both_modes() {
+        use rune_kit::{ButtonSkin, ButtonVariant};
+        let (accent, white) = (Color::srgb(0x0077B6), Color::srgb(0xFFFFFF));
+        for dark in [false, true] {
+            let k = kit(dark);
+            let skin = ButtonSkin::for_variant(&k, ButtonVariant::Submit);
+            assert_eq!((skin.fill, skin.ink), (accent, white), "dark: {dark}");
+            let checkbox = k.metrics.checkbox.map(|c| (c.fill, c.mark));
+            assert_eq!(checkbox, Some((accent, white)), "dark: {dark}");
+        }
     }
 
     #[test]
