@@ -152,3 +152,243 @@ mod tests {
         }
     }
 }
+hugeicon!(
+    /// A bold check mark: the active preset.
+    CHECK_BOLD,
+    "Tick02Icon-stroke-2"
+);
+hugeicon!(
+    /// Two books: clone a preset.
+    BOOK_COPY,
+    "BookCopyIcon"
+);
+hugeicon!(
+    /// A paint board: a preset's or workspace's color.
+    PAINT_BOARD,
+    "PaintBoardIcon"
+);
+hugeicon!(
+    /// A picture: an image, and a workspace's image icon.
+    IMAGE,
+    "Image01Icon"
+);
+hugeicon!(
+    /// A chevron left: go back.
+    ARROW_LEFT,
+    "ArrowLeft01Icon"
+);
+hugeicon!(
+    /// A window with its sidebar: hide the sidebar.
+    PANEL_LEFT_CLOSE,
+    "LayoutLeftIcon"
+);
+hugeicon!(
+    /// A window with its sidebar folded: show the sidebar.
+    PANEL_LEFT_OPEN,
+    "LayoutAlignLeftIcon"
+);
+hugeicon!(
+    /// A compass: Explore.
+    COMPASS,
+    "Compass01Icon"
+);
+hugeicon!(
+    /// Books on a shelf: Library.
+    LIBRARIES,
+    "LibrariesIcon"
+);
+hugeicon!(
+    /// A branching line: Sync.
+    GIT_BRANCH,
+    "GitBranchIcon"
+);
+hugeicon!(
+    /// A gear: Settings.
+    SETTINGS,
+    "Settings01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a star.
+    STAR,
+    "StarIcon"
+);
+hugeicon!(
+    /// A preset glyph: a heart.
+    HEART,
+    "FavouriteIcon"
+);
+hugeicon!(
+    /// A preset glyph: a bookmark.
+    BOOKMARK,
+    "Bookmark02Icon"
+);
+hugeicon!(
+    /// A preset glyph: a flag.
+    FLAG,
+    "Flag02Icon"
+);
+hugeicon!(
+    /// A preset glyph: a tag.
+    TAG,
+    "Tag01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a target.
+    TARGET,
+    "Target01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a flame.
+    FIRE,
+    "FireIcon"
+);
+hugeicon!(
+    /// A preset glyph: a rocket.
+    ROCKET,
+    "Rocket01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a globe.
+    GLOBE,
+    "Globe02Icon"
+);
+hugeicon!(
+    /// A preset glyph: code.
+    SOURCE_CODE,
+    "SourceCodeIcon"
+);
+hugeicon!(
+    /// A preset glyph: a terminal.
+    COMMAND_LINE,
+    "CommandLineIcon"
+);
+hugeicon!(
+    /// A preset glyph: a bug.
+    BUG,
+    "Bug01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a database.
+    DATABASE,
+    "Database01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a server.
+    SERVER,
+    "ServerStack01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a cloud.
+    CLOUD,
+    "CloudIcon"
+);
+hugeicon!(
+    /// A preset glyph: an API.
+    API,
+    "ApiIcon"
+);
+hugeicon!(
+    /// A preset glyph: a chip.
+    CHIP,
+    "ChipIcon"
+);
+hugeicon!(
+    /// A preset glyph: a package.
+    PACKAGE,
+    "PackageIcon"
+);
+hugeicon!(
+    /// A preset glyph: a puzzle piece.
+    PUZZLE,
+    "PuzzleIcon"
+);
+hugeicon!(
+    /// A preset glyph: a wrench.
+    WRENCH,
+    "Wrench01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a shield.
+    SHIELD,
+    "Shield01Icon"
+);
+hugeicon!(
+    /// A preset glyph: sparkles.
+    SPARKLES,
+    "SparklesIcon"
+);
+hugeicon!(
+    /// A preset glyph: a brain.
+    BRAIN,
+    "AiBrain01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a magic wand.
+    MAGIC_WAND,
+    "MagicWand01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a light bulb.
+    IDEA,
+    "Idea01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a book.
+    BOOK,
+    "Book02Icon"
+);
+hugeicon!(
+    /// A preset glyph: a note.
+    NOTE,
+    "Note01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a quill.
+    QUILL,
+    "QuillWrite01Icon"
+);
+hugeicon!(
+    /// A preset glyph: translation.
+    TRANSLATE,
+    "TranslateIcon"
+);
+hugeicon!(
+    /// A preset glyph: a brush.
+    BRUSH,
+    "PaintBrush01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a video camera.
+    VIDEO,
+    "Video01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a music note.
+    MUSIC,
+    "MusicNote01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a chart.
+    CHART,
+    "Analytics01Icon"
+);
+hugeicon!(
+    /// A preset glyph: a calendar.
+    CALENDAR,
+    "Calendar03Icon"
+);
+hugeicon!(
+    /// A preset glyph: a chat bubble.
+    CHAT,
+    "BubbleChatIcon"
+);
+hugeicon!(
+    /// A preset glyph: people.
+    PEOPLE,
+    "UserGroupIcon"
+);
+hugeicon!(
+    /// A preset glyph: a briefcase.
+    BRIEFCASE,
+    "Briefcase01Icon"
+);

@@ -66,6 +66,16 @@ impl Nav {
         true
     }
 
+    /// Whether there is a page to go back to.
+    pub(crate) fn can_go_back(&self) -> bool {
+        !self.history.back.is_empty()
+    }
+
+    /// Whether there is a page to go forward to.
+    pub(crate) fn can_go_forward(&self) -> bool {
+        !self.history.forward.is_empty()
+    }
+
     /// Goes back a page, returning whether there was one.
     pub(crate) fn back(&mut self) -> bool {
         let back = self.history.back(self.route.clone());

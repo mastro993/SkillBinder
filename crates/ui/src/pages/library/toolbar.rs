@@ -5,6 +5,7 @@
 //! saved to preferences.
 
 use super::{LibraryPage, Menu, close_menu, page};
+use crate::preferences;
 use crate::snapshot_query::{ActiveFilter, FilterCounts};
 use crate::state::State;
 use rune::{El, Tx, el, icon, row, text};
@@ -199,27 +200,21 @@ fn toggle_updates(s: &mut State) {
 /// layout shown, so switching back before an earlier save lands still stores the last pick. A
 /// refused save shows in the error notice, and the layout saved before shows again.
 fn pick_layout(s: &mut State, layout: LibraryView) {
-    let mut preferences = s.snapshot.preferences.clone();
+    let stored = s.snapshot.preferences.library_view;
     let Some(page) = page(s) else {
         return;
     };
-    let shown = page.layout.unwrap_or(preferences.library_view);
+    let shown = page.layout.unwrap_or(stored);
     page.layout = Some(layout);
     page.popover = None;
     page.menu = None;
     if shown == layout {
         return;
     }
-    preferences.library_view = layout;
-    let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
-    s.svc.client.runtime().spawn(async move {
-        if let Err(error) = client.save_preferences(preferences).await {
-            app.update(move |s, _| {
-                if let Some(window) = &mut s.window {
-                    window.pages.library.layout = None;
-                    window.error = Some(error);
-                }
-            });
+    let refused = |s: &mut State| {
+        if let Some(shown) = super::page(s) {
+            shown.layout = None;
         }
-    });
+    };
+    preferences::save(s, |preferences| preferences.library_view = layout, refused);
 }

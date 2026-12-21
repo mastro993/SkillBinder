@@ -4,7 +4,6 @@
 //! `AppHandle::update`, on the UI thread, with or without a window.
 
 mod dispatch;
-#[cfg(feature = "native-test")]
 pub(crate) use dispatch::activate_preset;
 mod icon;
 mod menu;

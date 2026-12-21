@@ -433,7 +433,7 @@ fn matches(skill: &Skill, library: &LibrarySnapshot, query: &str) -> bool {
 }
 
 mod scoped;
-pub(crate) use scoped::workspace_skills;
+pub(crate) use scoped::{agent_skills, workspace_skills};
 
 #[cfg(test)]
 pub(crate) mod fixture;

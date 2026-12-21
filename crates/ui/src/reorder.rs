@@ -2,7 +2,7 @@
 //! passes a neighbour's, the run shows the order a drop would save, and the dragged item follows
 //! the pointer over the slot it would land in. Releasing it saves that order, which shows until
 //! the save lands; a refused save, Escape, or a release where it started goes back to the stored
-//! order. Library's folder tabs use it, and the sidebar's presets and workspaces can (#332).
+//! order. Library's folder tabs and the sidebar's presets and workspaces use it.
 
 /// Where an item lies along the run's axis: where it starts and how long it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,6 +17,14 @@ impl Span {
         Self {
             start: rect[0],
             len: rect[2],
+        }
+    }
+
+    /// The span of `rect`, `[x, y, w, h]`, along the vertical axis.
+    pub(crate) fn down(rect: [f32; 4]) -> Self {
+        Self {
+            start: rect[1],
+            len: rect[3],
         }
     }
 

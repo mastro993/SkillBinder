@@ -3,7 +3,7 @@
 //! content that scrolls under it, at most [`page::COLUMN`] wide. Every route is matched here; one
 //! not ported to Rune yet shows a view naming its page (ADR 0044).
 
-mod sidebar;
+pub(crate) mod sidebar;
 #[cfg(test)]
 mod tests;
 
@@ -12,7 +12,7 @@ use crate::pages::library;
 use crate::state::{Route, State, WindowState};
 use crate::{dialogs, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
-use rune_kit::{Callout, Kit, ToastRegion};
+use rune_kit::{Callout, Kit, SplitView, ToastRegion};
 use skillbinder_design::kit::kit;
 use skillbinder_design::tokens::text as style;
 use skillbinder_design::{HEADER_HEIGHT, page};
@@ -27,7 +27,14 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let mut layer = Vec::new();
     let route = window.nav.route();
     let shown = page(s, window, route, &k, cx, &mut layer);
+    let controls = sidebar::page_controls(s, &k, cx);
     let has_toolbar = shown.toolbar.is_some();
+    let Page {
+        title,
+        actions,
+        toolbar,
+        body: content,
+    } = shown;
     dialogs::view(s, &window.dialog, cx.window_size(), &k, &mut layer);
     layer.extend(notices(s, window, &k));
     layer.extend(top(s, window, &k));
@@ -37,11 +44,9 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .min_w(0.0)
         .fill(k.c.page)
-        .child(header(s, route, shown.title, shown.actions, caption, &k))
+        .child(header(s, route, (title, actions), controls, caption, &k))
         .children(
-            shown
-                .toolbar
-                .map(|toolbar| centered(col().key("page-toolbar").pt(page::GUTTER), toolbar)),
+            toolbar.map(|toolbar| centered(col().key("page-toolbar").pt(page::GUTTER), toolbar)),
         )
         .child(centered(
             col()
@@ -51,13 +56,18 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .pt(if has_toolbar { page::GAP } else { page::GUTTER })
                 .pb(page::GUTTER)
                 .scroll(ScrollSpec::default()),
-            shown.body,
+            content,
         ));
-    let body = row()
-        .w_full()
-        .h_full()
-        .child(sidebar::view(s, route, &k))
-        .child(column);
+    let side = sidebar::view(s, route, &k, cx, &mut layer);
+    let body = SplitView::new(column)
+        .sidebar(&s.sidebar.pane, |s: &mut State| &mut s.sidebar.pane, side)
+        .titlebar(false)
+        .hide_sidebar_toggle()
+        .flat_main(true)
+        .grip_tab_stop(true)
+        .reduced_motion(cx.is_reduced_motion())
+        .on_sidebar_width_change(sidebar::resized)
+        .build(&k);
     rune_kit::root(body, layer)
 }
 
@@ -172,13 +182,14 @@ fn unported(name: &str, k: &Kit) -> El {
         .color(k.c.text_muted)
 }
 
-/// The page's header: its title slot, the page's name unless the page fills it, then its
-/// actions at the end, clear of the `caption` buttons drawn over its trailing end.
+/// The page's header: while the sidebar is hidden, its toggle, Back, and Forward; then its title
+/// slot, the page's name unless the page fills it, then its actions at the end, clear of the
+/// `caption` buttons drawn over its trailing end.
 fn header(
     s: &State,
     route: &Route,
-    slot: Option<El>,
-    actions: Vec<El>,
+    (slot, actions): (Option<El>, Vec<El>),
+    controls: Option<(El, f32)>,
     caption: f32,
     k: &Kit,
 ) -> El {
@@ -188,16 +199,21 @@ fn header(
             .color(k.c.text_base)
             .truncate()
     });
+    let (controls, lead) = match controls {
+        Some((controls, lead)) => (Some(controls), lead),
+        None => (None, page::GUTTER),
+    };
     row()
         .key("header")
         .w_full()
         .h(HEADER_HEIGHT)
-        .pl(page::GUTTER)
+        .pl(lead)
         .pr(page::GUTTER + caption)
         .gap(page::GAP)
         .items_center()
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .window_drag()
+        .children(controls)
         .child(row().grow(1.0).min_w(0.0).items_center().child(slot))
         .children(actions)
 }
