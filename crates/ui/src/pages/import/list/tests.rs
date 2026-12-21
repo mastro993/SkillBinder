@@ -1,4 +1,8 @@
-use super::{Place, default_ticks, groups, rows, selection};
+use super::{
+    Count, Place, default_ticks, found_count, groups, ignored_rows, import_label, rows, selection,
+    tick_all, tickable,
+};
+use crate::snapshot_query::fixture::Fixture;
 use skillbinder_proto::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -129,7 +133,7 @@ fn rows_group_under_your_agents_then_each_workspace_in_sidebar_order() {
 }
 
 #[test]
-fn ignored_skills_are_never_grouped_ticked_or_imported() {
+fn ignored_skills_are_listed_apart_and_never_grouped_ticked_counted_or_imported() {
     let review = version("review", "/h/.agents/skills/review", true, "");
     let storybook = version("storybook", "/w/web/.agents/skills/storybook", false, "web");
     let tdd = version("tdd", "/w/web/.agents/skills/tdd", false, "web");
@@ -140,19 +144,33 @@ fn ignored_skills_are_never_grouped_ticked_or_imported() {
         .to_vec();
     let found = found(vec![review, storybook, tdd, held], items);
     let workspaces = [workspace("web", 0)];
+    let none = BTreeMap::new();
     let ignored = ignoring(&["storybook"]);
 
     let offered = groups(&found, &workspaces, &ignored);
     let listed: Vec<&str> = rows(&offered).map(|row| row.key()).collect();
     assert_eq!(listed, ["review", "tdd"]);
     assert_eq!(keys(&default_ticks(&offered)), ["review", "tdd"]);
+    let apart: Vec<&str> = ignored_rows(&found, &ignored)
+        .iter()
+        .map(|row| row.key())
+        .collect();
+    assert_eq!(apart, ["storybook"]);
+    assert!(ignored_rows(&found, &none).is_empty());
     let stale = ["storybook".to_owned()].into();
     assert!(
         selection(&offered, &stale).ids.is_empty(),
         "a tick never imports it"
     );
-    let every = ignoring(&["review", "storybook", "tdd", "gone"]);
-    assert!(groups(&found, &workspaces, &every).is_empty());
+
+    let mut snapshot = Fixture::new().build();
+    snapshot.scan = Some(found.scan.clone());
+    assert_eq!(found_count(&snapshot), 3);
+    snapshot.ignored = ignored;
+    assert_eq!(found_count(&snapshot), 2);
+    snapshot.ignored = ignoring(&["review", "storybook", "tdd", "gone"]);
+    assert_eq!(found_count(&snapshot), 0, "every found skill ignored");
+    assert!(groups(&found, &workspaces, &snapshot.ignored).is_empty());
 }
 
 #[test]
@@ -171,7 +189,7 @@ fn every_importable_valid_skill_starts_ticked_and_others_start_unticked() {
 }
 
 #[test]
-fn ticks_start_at_one_import_and_a_selection_over_it_is_refused() {
+fn ticks_stop_at_one_import_and_import_needs_one_to_500_with_invalid_acknowledged() {
     let candidates: Vec<Candidate> = (0..502)
         .map(|n| version(&format!("s{n:03}"), &format!("/h/s{n:03}"), true, ""))
         .collect();
@@ -186,10 +204,62 @@ fn ticks_start_at_one_import_and_a_selection_over_it_is_refused() {
     let mut ticked = default_ticks(&groups);
     assert_eq!(ticked.len(), 500, "the first 500 valid ones");
     assert!(!ticked.contains("s000") && ticked.contains("s500"));
-    let selected = selection(&groups, &ticked);
-    assert!(!selected.over() && !selected.invalid);
+    assert!(Count::of(&ticked, rows(&groups)).full());
+    assert!(selection(&groups, &ticked).ready(false));
 
     ticked.insert("s000".to_owned());
     let over = selection(&groups, &ticked);
-    assert!(over.over() && over.invalid);
+    assert!(over.over() && !over.ready(true));
+
+    let keys = tickable(rows(&groups));
+    tick_all(&mut ticked, &keys, false);
+    assert!(ticked.is_empty());
+    assert!(!selection(&groups, &ticked).ready(true));
+    tick_all(&mut ticked, &keys, true);
+    assert_eq!(ticked.len(), 500, "Select all ticks up to one import");
+    assert!(ticked.contains("s000"), "including invalid ones");
+    let invalid = selection(&groups, &ticked);
+    assert!(!invalid.ready(false) && invalid.ready(true));
+}
+
+#[test]
+fn a_checkbox_over_rows_reads_partly_ticked_until_one_import_is_ticked() {
+    let candidates: Vec<Candidate> = ["a", "b"]
+        .iter()
+        .map(|slug| version(slug, &format!("/h/{slug}"), true, ""))
+        .collect();
+    let items = candidates
+        .iter()
+        .map(|candidate| item(candidate, ValidationStatus::Valid))
+        .collect();
+    let found = found(candidates, items);
+    let groups = groups(&found, &[], &BTreeMap::new());
+    let count = |ticked: &[&str]| {
+        let ticked = ticked.iter().map(|key| (*key).to_owned()).collect();
+        Count::of(&ticked, rows(&groups))
+    };
+
+    assert!(!count(&[]).partial() && !count(&[]).full());
+    assert!(count(&["a"]).partial() && !count(&["a"]).full());
+    assert!(!count(&["a", "b"]).partial() && count(&["a", "b"]).full());
+}
+
+#[test]
+fn search_matches_the_slug_or_the_description() {
+    let review = version("code-review", "/h/.agents/skills/code-review", true, "");
+    let found = found(vec![review], Vec::new());
+    let groups = groups(&found, &[], &BTreeMap::new());
+    let row = &groups[0].rows[0];
+
+    assert!(row.matches("review") && row.matches("about") && row.matches(""));
+    assert!(!row.matches("lint"));
+}
+
+#[test]
+fn import_counts_the_ticked_skills() {
+    let labels: Vec<String> = [0, 1, 12].into_iter().map(import_label).collect();
+    assert_eq!(
+        labels,
+        ["Import skills", "Import 1 skill", "Import 12 skills"]
+    );
 }

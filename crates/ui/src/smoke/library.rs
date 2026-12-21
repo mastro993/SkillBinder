@@ -1,6 +1,7 @@
 //! Library on the seeded world: a row's place popover opens from the keyboard, keeps Tab inside,
 //! and gives focus back on Escape; a folder's tab says the folder is empty; the search narrows
-//! the list with Unicode text; and the Delete folder dialog refuses Return.
+//! the list with Unicode text; the Delete folder dialog refuses Return; and Scan for skills opens
+//! the Import skills dialog.
 
 use super::FOLDER;
 use super::driver::{Driver, ensure};
@@ -21,7 +22,8 @@ const SEARCH: &str = "skill-list-search";
 pub(super) fn steps(driver: &Driver) -> Result<(), String> {
     popover(driver)?;
     folder_tab(driver)?;
-    search_and_delete(driver)
+    search_and_delete(driver)?;
+    super::import::steps(driver)
 }
 
 /// The first row's place popover: Space opens it on your agents and each workspace, Tab stays

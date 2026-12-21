@@ -23,7 +23,8 @@ Components are rebuilt on Rune as pages are ported. Each rebuilt component adds 
 | `Atoms/SectionHeader` | atom | `section_header` (`src/section_header.rs`): a `caption-sm` muted label with an optional trailing action, such as the placement popover's "Your agents". | `key`, `title`, `action` |
 | `Molecules/SkillCard` | molecule | `skill_card` (`src/skill_card.rs`): a skill's grid tile: the caller's title line, a description in at most two `caption` muted lines (keyed `description`), and a footer at the foot, on the `library` tile metrics. `faded` draws the description at `opacity::INACTIVE`. The caller keys the card, makes it pressable, and sets its hover fill. | `title`, `description`, `footer`, `faded` |
 | `Molecules/CardList` | molecule | `card_list` (`src/card_list.rs`): a flat card of rows, `border` outline rounded `lg`, its rows inside the rounded corners and parted by Kit's `Divider` in `hairline`, inset by the rows' padding. | `rows`, the caller's `key` |
-| `Atoms/Notice` | atom | `warning_notice` (`src/notice.rs`): the `alert-circle` glyph at `sm` and a `caption` line in the warning tone, on no fill, saying why something needs the user. Its text carries the key. | `key`, `message` |
+| `Atoms/Notice` | atom | `warning_notice` and `danger_notice` (`src/notice.rs`): the `alert-circle` glyph at `sm` and a `caption` line in a status tone, on no fill: the warning tone says why something needs the user, the danger tone why something cannot go ahead. Its text carries the key. | `key`, `message` |
+| `Atoms/Flash` | atom | `flash` (`src/flash.rs`): an `accent-soft` fill pinned over its parent that fades from `opacity::INACTIVE` to nothing over `FADE` (0.28 s), drawing the eye to something that just moved there. The parent adds it last; a new key plays it again. Assistive technology does not read it. | `key` |
 
 ## Tokens
 
@@ -36,7 +37,8 @@ Components are rebuilt on Rune as pages are ported. Each rebuilt component adds 
 | `tokens::text` | Type levels `title-lg`…`mono-sm` as Rune `TextStyle`: size, weight (medium is 520), line height in points; `mono-sm` takes Rune's mono family. | `typography` |
 | `tokens::icon` | Icon sizes 12, 14, 16, 20. | Layout prose |
 | `tokens::opacity` | `INACTIVE` 0.5, `DISABLED` 0.4, `WASH` 0.7. | Components prose |
-| `page`, `sidebar`, `library`, `explore`, `sync` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype. `page` is the page column's gutter and block gap, shared by every page. | the scales |
+| `dialog::window_sized(window)` | A picker or long list dialog's size: 92% of the window's width and 90% of its height. | Layout prose |
+| `page`, `sidebar`, `library`, `explore`, `import`, `sync` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype. `page` is the page column's gutter and block gap, shared by every page. | the scales |
 | `glyphs::glyphs(base)` | The glyphs rune-kit's components draw, which `kit(dark)` sets: retained Hugeicons artwork, apart from the eye glyphs only a password field draws. | `assets/hugeicons` |
 | `FONT_FAMILIES` | `("system-ui", "ui-monospace")`, for Rune's `AppSpec::families`. | Typography prose |
 
