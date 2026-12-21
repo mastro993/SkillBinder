@@ -146,8 +146,11 @@ fn rename(world: &mut World, row: &str, item: &str) {
     world.frame();
 }
 
-/// Drags the row keyed `from` past the middle of the row keyed `past`.
+/// Drags the row keyed `from` past the middle of the row keyed `past`, once the rows are at rest:
+/// a row an earlier drag released slides back to its place over a few frames, and a press
+/// meant for the row it passes would land on it.
 fn drag(world: &mut World, from: &str, past: &str) {
+    world.pass(1.0);
     let (Some((x, y)), Some((_, to))) = (world.rt.find(from), world.rt.find(past)) else {
         panic!("the rows are not on screen");
     };
