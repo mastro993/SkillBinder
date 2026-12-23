@@ -96,15 +96,9 @@ fn close(s: &mut State) {
     }
 }
 
-/// A dialog's footer: its two buttons at the trailing edge.
+/// A dialog's footer, whose band Kit pads and aligns: its two buttons.
 fn footer(secondary: El, primary: El) -> El {
-    row()
-        .w_full()
-        .padding(space::XL)
-        .gap(space::MD)
-        .justify_end()
-        .child(secondary)
-        .child(primary)
+    row().gap(space::MD).child(secondary).child(primary)
 }
 
 /// Workspace `id`'s name, as a question about it reads it.

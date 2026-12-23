@@ -7,7 +7,7 @@ use super::{Listing, ignoring};
 use crate::dialogs::import_skills;
 use crate::pages::workspace::targets::NAME_SEPARATOR;
 use crate::place::Resolved;
-use crate::skill_list::item::{description, lines, slug};
+use crate::skill_list::item::{description, lines, title};
 use crate::skill_list::validation;
 use crate::snapshot_query::FoundRow;
 use crate::state::State;
@@ -31,13 +31,13 @@ pub(super) fn view(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
         &shown.messages,
         k,
     );
-    let title = row()
-        .min_w(0.0)
-        .gap(space::SM)
-        .items_center()
-        .child(slug(&shown.slug, found.ignored, k))
-        .children(glyph)
-        .child(chip(tone, [tone.label(label, k).key("tag")], k));
+    let status = chip(tone, [tone.label(label, k).key("tag")], k);
+    let title = title(
+        &shown.slug,
+        found.ignored,
+        glyph.into_iter().chain([status]),
+        k,
+    );
     let about = match shown.description.as_str() {
         "" => "No description",
         about => about,

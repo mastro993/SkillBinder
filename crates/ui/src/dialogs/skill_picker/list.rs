@@ -6,7 +6,7 @@ use super::{SkillPicker, edit, open_in};
 use crate::dialogs::tick_row::tick_row;
 use crate::place::Resolved;
 use crate::presets::active_preset;
-use crate::skill_list::item::{description, lines, slug};
+use crate::skill_list::item::{description, lines, title};
 use crate::skill_list::update_mark;
 use crate::snapshot_query::{library_folders, searched};
 use crate::state::State;
@@ -135,12 +135,8 @@ fn listed(
         .on_toggle(pick(id.clone()))
         .build(k)
         .key(format!("picker-check-{id}"));
-    let title = row()
-        .min_w(0.0)
-        .gap(space::SM)
-        .items_center()
-        .child(slug(id.as_str(), false, k))
-        .children(update_mark(s, id, format!("picker-update-{id}"), k));
+    let update = update_mark(s, id, format!("picker-update-{id}"), k);
+    let title = title(id.as_str(), false, update, k);
     let about = library.details.get(id);
     let about = about.map_or("", |details| details.description.as_str());
     let words = lines([title, description(about, false, k)]).grow(1.0);

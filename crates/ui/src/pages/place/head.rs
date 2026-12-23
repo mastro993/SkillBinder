@@ -34,9 +34,11 @@ pub(super) fn title(s: &State, place: &Resolved, k: &Kit) -> El {
         .font(style::MONO_SM)
         .color(k.c.text_muted)
         .truncate()
+        .shrink()
         .min_w(0.0);
     row()
         .key("page-head")
+        .shrink()
         .min_w(0.0)
         .gap(space::MD)
         .items_center()

@@ -6,10 +6,10 @@ mod head;
 mod ignoring;
 mod questions;
 
-use crate::snapshot_query::fixture::{Fixture, HOME, agents, id, places, preset_id};
+use crate::snapshot_query::fixture::{At, Fixture, HOME, agents, id, places, preset_id};
 use crate::state::Route;
 use crate::testing::World;
-use rune::Key;
+use rune::{ElementInfo, Key};
 use skillbinder_proto::{
     AppSnapshot, CopyState, ManagedCopy, Overlap, Targets, WorkspaceId, WorkspaceTargets,
 };
@@ -155,6 +155,23 @@ fn list_and_grid_show_the_same_entries_on_every_page() {
     );
     go(&mut world, UNIVERSAL);
     assert_eq!(entries(&world), ["skill-card-api-design"]);
+}
+
+#[test]
+fn a_long_slug_gives_way_to_its_chip_inside_the_tile() {
+    let slug = "component-patterns-for-every-page";
+    let at = [At::Workspace("atlas-web", ".claude/skills")];
+    let mut world = on(places().found(slug, "", &at).build(), ATLAS);
+    click(&mut world, "skill-list-view-grid");
+    let shown = world.rt.elements();
+    let tile = format!("found-tile-{slug}");
+    let Some(tile) = shown.iter().find(|e| e.key.as_ref() == Some(&tile)) else {
+        panic!("{slug} has a tile");
+    };
+    let right = |e: &ElementInfo| e.rect[0] + e.rect[2];
+    let inside = shown.iter().filter(|e| e.path.starts_with(&tile.path));
+    let furthest = inside.map(right).fold(0.0, f32::max);
+    assert!(furthest <= right(tile), "{furthest} > {}", right(tile));
 }
 
 #[test]

@@ -174,6 +174,24 @@ fn a_removal_that_leaves_an_edited_copy_asks_keep_or_remove_and_offers_no_undo()
 }
 
 #[test]
+fn the_question_wraps_a_place_longer_than_the_dialog() {
+    let height = |name: &str| {
+        let held = yours().ws_hold("app", "review", dirs(&[".claude/skills"]));
+        let (mut held, mut after) = (held.build(), left(false));
+        for snapshot in [&mut held, &mut after] {
+            snapshot.workspaces[0].name = name.to_owned();
+        }
+        let mut world = on(held, "nav-workspace-app");
+        delete(&mut world, &app(), after);
+        let shown = world.rt.elements().into_iter();
+        let mut detail = shown.filter(|e| e.key.as_deref() == Some("changed-detail"));
+        detail.next().map_or(0.0, |e| e.rect[3])
+    };
+    let long = "a workspace whose name is long ".repeat(6);
+    assert!(height(&long) > height("app"));
+}
+
+#[test]
 fn an_edited_copy_left_unanswered_does_not_ask_again_by_itself() {
     let mut world = delete_edited(left(false));
     world.press(Key::Escape);

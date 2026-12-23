@@ -34,3 +34,17 @@ fn a_shared_directorys_head_stacks_the_agents_that_read_it() {
     let others = world.help_of("agent-members");
     assert_eq!(others.as_deref(), Some("Shared with Amp, Codex"));
 }
+
+#[test]
+fn a_long_path_ends_before_the_headers_actions() {
+    let mut snapshot = places().build();
+    snapshot.workspaces[0].path = format!("/srv/{}", "checkouts/".repeat(40));
+    let world = on(snapshot, ATLAS);
+    let shown = world.rt.elements();
+    let rect = |key: &str| {
+        let found = shown.iter().find(|e| e.key.as_deref() == Some(key));
+        found.map_or_else(|| panic!("{key} shows"), |e| e.rect)
+    };
+    let [left, _, width, _] = rect("page-path");
+    assert!(left + width <= rect("add-skill")[0], "{left} + {width}");
+}

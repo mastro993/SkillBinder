@@ -2,10 +2,10 @@
 //! description, and the logos of the agents that have the plugin. It is read-only, and opens
 //! nothing until plugin pages are on this build (#338).
 
-use super::item::{description, lines, slug};
+use super::item::{description, lines, title};
 use crate::logos::agent_logo;
 use crate::snapshot_query::PluginEntry;
-use rune::{El, icon, row};
+use rune::{El, icon};
 use rune_kit::{Kit, ListRow};
 use skillbinder_design::avatar_stack::avatar_stack;
 use skillbinder_design::chip::{ChipTone, chip};
@@ -13,7 +13,7 @@ use skillbinder_design::icons::PUZZLE;
 use skillbinder_design::library::AVATAR_LIMIT;
 use skillbinder_design::logo::Logo;
 use skillbinder_design::skill_card::skill_card;
-use skillbinder_design::tokens::{icon as glyph, space};
+use skillbinder_design::tokens::icon as glyph;
 use skillbinder_proto::{LibraryView, Plugin};
 
 pub(crate) fn view(entry: &PluginEntry, layout: LibraryView, k: &Kit) -> El {
@@ -29,12 +29,7 @@ pub(crate) fn view(entry: &PluginEntry, layout: LibraryView, k: &Kit) -> El {
     let mark = chip(ChipTone::Neutral, mark, k)
         .key(format!("plugin-chip-{name}"))
         .help(managed.as_str());
-    let title = row()
-        .min_w(0.0)
-        .gap(space::SM)
-        .items_center()
-        .child(slug(&skill.slug, false, k))
-        .child(mark);
+    let title = title(&skill.slug, false, [mark], k);
     match layout {
         LibraryView::List => {
             let lines = lines([title, description(&skill.description, false, k)]);

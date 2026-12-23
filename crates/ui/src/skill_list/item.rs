@@ -51,7 +51,8 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit) -> El {
         folder,
         end,
     } = item;
-    let title = title(s, skill, faded, marks, folder, k);
+    let marks = all_marks(s, skill, faded, marks, folder, k);
+    let title = title(skill.id.as_str(), faded, marks, k);
     let details = s
         .snapshot
         .library
@@ -90,14 +91,23 @@ pub(crate) fn lines(lines: impl IntoIterator<Item = El>) -> El {
     col().min_w(0.0).gap(space::XXS).children(lines)
 }
 
-/// A row's or tile's slug, dimmed while `faded`.
-pub(crate) fn slug(slug: &str, faded: bool, k: &Kit) -> El {
-    text(slug.to_owned())
+/// A row's or tile's title line: the slug, dimmed while `faded` and cut short where the line is
+/// too narrow, then its `marks`.
+pub(crate) fn title(slug: &str, faded: bool, marks: impl IntoIterator<Item = El>, k: &Kit) -> El {
+    let slug = text(slug.to_owned())
         .font(style::TITLE_SM)
         .color(k.c.text_base)
         .truncate()
+        .shrink()
         .min_w(0.0)
-        .opacity(fade(faded))
+        .opacity(fade(faded));
+    row()
+        .shrink()
+        .min_w(0.0)
+        .gap(space::SM)
+        .items_center()
+        .child(slug)
+        .children(marks)
 }
 
 /// A row's one-line description, dimmed while `faded`.
@@ -117,19 +127,18 @@ fn fade(faded: bool) -> f32 {
     }
 }
 
-/// The slug, its marks, then the page's `own`, and its folder; the slug and folder fade while the
-/// skill is on nowhere.
-fn title(s: &State, skill: &Skill, faded: bool, own: Vec<El>, folder: Option<&str>, k: &Kit) -> El {
+/// The skill's marks, then the page's `own`, and its folder, which fades with the slug.
+fn all_marks(
+    s: &State,
+    skill: &Skill,
+    faded: bool,
+    own: Vec<El>,
+    folder: Option<&str>,
+    k: &Kit,
+) -> impl Iterator<Item = El> {
     let tag = folder.map(|folder| {
         let name = ChipTone::Neutral.label(folder, k).key("tag");
         chip(ChipTone::Neutral, [name], k).opacity(fade(faded))
     });
-    row()
-        .min_w(0.0)
-        .gap(space::SM)
-        .items_center()
-        .child(slug(skill.id.as_str(), faded, k))
-        .children(marks(s, skill, k))
-        .children(own)
-        .children(tag)
+    marks(s, skill, k).into_iter().chain(own).chain(tag)
 }

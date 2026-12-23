@@ -41,7 +41,8 @@ pub(super) fn view(s: &State, dialog: &CopyChanged, k: &Kit, layer: &mut Vec<El>
     let detail = text(dialog.detail.as_str())
         .key("changed-detail")
         .font(style::BODY_SM)
-        .color(k.c.text_muted);
+        .color(k.c.text_muted)
+        .wrap();
     Dialog::new("copy-changed", "You changed this skill here")
         .open(true)
         .fit()
