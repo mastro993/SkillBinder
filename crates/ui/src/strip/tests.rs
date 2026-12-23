@@ -71,11 +71,10 @@ fn copies_that_wait_end_it_in_the_done_pill_which_follows_their_count() {
         copy.skill = SkillId("sql".into());
         copy
     }));
-    strip.recount(&two);
+    assert_eq!(strip.tick(5.5, false, &two), Tick::Stays(None));
     assert_eq!(strip.shown(), Shown::Done(2));
-    // Once none waits, it keeps its count.
-    strip.recount(&[]);
-    assert_eq!(strip.shown(), Shown::Done(2));
+    // Once none waits, the pill ends by itself.
+    assert_eq!(strip.tick(6.0, false, &[]), Tick::Ends(Finish::Resolved));
 }
 
 #[test]
