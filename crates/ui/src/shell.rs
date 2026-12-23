@@ -8,7 +8,8 @@ pub(crate) mod sidebar;
 mod tests;
 
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
-use crate::pages::{library, skill};
+use crate::pages::{library, place, skill};
+use crate::place::Place;
 use crate::state::{Route, State, WindowState};
 use crate::{dialogs, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
@@ -91,6 +92,14 @@ impl Page {
             body,
         }
     }
+
+    /// A page of skills until the library loads.
+    pub(crate) fn loading(k: &Kit) -> Self {
+        let loading = text("Loading the library…")
+            .font(style::BODY_MD)
+            .color(k.c.text_muted);
+        Self::plain(loading)
+    }
 }
 
 fn page(
@@ -104,12 +113,12 @@ fn page(
     match route {
         Route::Library => library::view(s, window, k, cx, layer),
         Route::Skill(id) => skill::view(s, window, id, k, layer),
-        Route::Explore
-        | Route::Workspace(_)
-        | Route::Agent(_)
-        | Route::Universal
-        | Route::Sync
-        | Route::Settings => Page::plain(unported(&title(s, route), k)),
+        Route::Workspace(id) => place::view(s, window, &Place::Workspace(id.clone()), k, cx, layer),
+        Route::Agent(id) => place::view(s, window, &Place::Agent(id.clone()), k, cx, layer),
+        Route::Universal => place::view(s, window, &Place::Universal, k, cx, layer),
+        Route::Explore | Route::Sync | Route::Settings => {
+            Page::plain(unported(&title(s, route), k))
+        }
     }
 }
 

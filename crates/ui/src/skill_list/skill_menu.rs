@@ -8,7 +8,7 @@ use super::item::key;
 use crate::activity::{Activity, Landing};
 use crate::dialogs::update_review;
 use crate::pages::{Menu, close_menu, open_menu};
-use crate::presets::resolved_active;
+use crate::presets::active_preset;
 use crate::short_work;
 use crate::skill_updates::has_update;
 use crate::state::State;
@@ -19,7 +19,7 @@ use skillbinder_design::icons::{FOLDER, REFRESH};
 use skillbinder_proto::{FolderId, LibraryView, OrganizationChange, Skill, SkillId};
 
 /// `drawn`, the skill's row or tile in `layout`, inside its menu.
-pub(super) fn wrap(
+pub(crate) fn wrap(
     s: &State,
     skill: &Skill,
     layout: LibraryView,
@@ -44,7 +44,7 @@ pub(super) fn wrap(
         _ => (None, false),
     };
     let library = s.snapshot.library.as_ref().map(|library| &library.library);
-    let active = library.and_then(|l| resolved_active(&l.presets, &l.active_preset));
+    let active = active_preset(&s.snapshot);
     let folders = library.map_or(&[][..], |library| &library.folders);
     let blocked = s.gate.blocked(&s.snapshot);
     let mut menu = context_menu(format!("skill-menu-{id}"), drawn, at);

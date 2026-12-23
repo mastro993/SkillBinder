@@ -8,6 +8,7 @@ mod dialogs;
 mod logos;
 mod name_field;
 mod pages;
+mod place;
 mod place_popover;
 mod preferences;
 mod presets;
@@ -27,6 +28,7 @@ mod test_controls;
 mod testing;
 mod toasts;
 mod tray;
+mod workspace_icon;
 
 pub use commands::{Commands, Connection, Session};
 pub use state::{Launch, OnQuit, Services, State, app};

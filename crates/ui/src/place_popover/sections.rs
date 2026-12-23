@@ -7,38 +7,24 @@ use super::place_name;
 use crate::activity::{Activity, Landing};
 use crate::logos::reader_logo;
 use crate::pages::library::copies::Reader;
-use crate::presets::{preset_ink, resolved_active};
+use crate::presets::{active_preset, preset_chip};
 use crate::snapshot_query::{Entry, Held, SkillPlaces, WorkspacePlace};
 use crate::state::State;
 use crate::strip::block;
 use rune::{El, ScrollSpec, col, el, icon, row, text};
 use rune_kit::Kit;
-use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::icons::CODE_FOLDER;
 use skillbinder_design::library::POPOVER_LIST_MAX_HEIGHT;
 use skillbinder_design::section_header::section_header;
 use skillbinder_design::toggle_chip::ToggleChip;
-use skillbinder_design::tokens::{icon as glyph, opacity, radius, space, text as style};
+use skillbinder_design::tokens::{icon as glyph, opacity, space, text as style};
 use skillbinder_proto::{AppResult, OrganizationChange};
 use std::future::Future;
 
 pub(super) fn view(s: &State, places: &SkillPlaces, k: &Kit) -> El {
     let blocked = s.gate.blocked(&s.snapshot);
-    let library = s.snapshot.library.as_ref();
-    let preset = library.and_then(|library| {
-        let library = &library.library;
-        resolved_active(&library.presets, &library.active_preset)
-    });
-    let preset_chip = preset.map(|preset| {
-        let dot = el()
-            .size(space::SM, space::SM)
-            .radius(radius::FULL)
-            .fill(preset_ink(preset.color, k));
-        let name = ChipTone::Outline.label(preset.name.as_str(), k);
-        chip(ChipTone::Outline, [dot, name], k)
-            .key("place-preset")
-            .help(format!("Saved to {}", preset.name))
-    });
+    let preset = active_preset(&s.snapshot);
+    let preset_chip = preset.map(|preset| preset_chip("place-preset", preset, k));
     let skill = places.skill;
     let agents = places.agents.iter().map(|held| {
         let save = preset.map(|preset| {

@@ -151,6 +151,18 @@ pub(crate) fn offered_folders(
     )
 }
 
+/// The folders a workspace holds skills in: the directories it uses, `.agents/skills` first, then
+/// by name, those that resolve to one folder sharing an entry, which keeps the first one's name
+/// and logo.
+pub(crate) fn folders(agents: &[AgentOption], workspace: &Workspace, home: &str) -> Vec<Entry> {
+    Entry::grouped(
+        dir_rows(agents, workspace, home)
+            .into_iter()
+            .filter(|row| workspace.dirs.contains(&row.dir))
+            .map(|row| (row.row, vec![row.dir])),
+    )
+}
+
 /// Whether `targets` hold the skill in any of `group`, among the directories the workspace
 /// `uses`.
 pub(crate) fn held(

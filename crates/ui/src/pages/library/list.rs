@@ -5,19 +5,16 @@
 use super::clear_filters;
 use crate::dialogs::import_skills;
 use crate::place_popover;
-use crate::skill_list::item::{self, Item};
-use crate::skill_list::{self, Fit, unsettled};
-use crate::skill_updates::summary;
+use crate::skill_list::item::{self, Item, folder_name};
+use crate::skill_list::{self, Fit, skill_menu, unsettled};
 use crate::snapshot_query::Places;
 use crate::state::State;
-use rune::{El, row, text};
+use rune::{El, row};
 use rune_kit::Kit;
 use skillbinder_design::empty_state::EmptyState;
 use skillbinder_design::icons::{FOLDER, FOLDER_SEARCH};
-use skillbinder_design::tokens::{space, text as style};
-use skillbinder_proto::{
-    Folder, FolderId, LibrarySnapshot, LibraryView, Preset, PresetId, Skill, SkillId,
-};
+use skillbinder_design::tokens::space;
+use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Preset, PresetId, Skill, SkillId};
 
 /// What the list shows, worked out once per frame.
 pub(super) struct Listing<'a> {
@@ -33,12 +30,7 @@ pub(super) struct Listing<'a> {
     pub narrowed: bool,
 }
 
-impl<'a> Listing<'a> {
-    fn folder(&self, id: Option<&FolderId>) -> Option<&'a Folder> {
-        let folders = &self.library.library.folders;
-        folders.iter().find(|folder| Some(&folder.id) == id)
-    }
-
+impl Listing<'_> {
     fn active_id(&self) -> &PresetId {
         self.active
             .map_or(&self.library.library.active_preset, |preset| &preset.id)
@@ -48,12 +40,6 @@ impl<'a> Listing<'a> {
 /// The notes above the list: the active preset holds no skill, and the last Update all's
 /// outcome until the page changes.
 pub(super) fn notes(listing: &Listing, k: &Kit) -> Vec<El> {
-    let note = |key: &str, line: String| {
-        text(line)
-            .key(key.to_owned())
-            .font(style::BODY_MD)
-            .color(k.c.text_muted)
-    };
     let skills = &listing.library.library.skills;
     let empty = listing.active.filter(|preset| {
         !skills.is_empty()
@@ -62,14 +48,10 @@ pub(super) fn notes(listing: &Listing, k: &Kit) -> Vec<El> {
                 .any(|skill| skill.presets.contains_key(&preset.id))
     });
     let none_active = empty.map(|preset| {
-        note(
-            "library-none-active",
-            format!("No skills active in {}", preset.name),
-        )
+        let line = format!("No skills active in {}", preset.name);
+        skill_list::note("library-none-active", line, k)
     });
-    let window = listing.s.window.as_ref();
-    let outcome = window.and_then(|window| window.update_outcome.as_ref());
-    let outcome = outcome.map(|outcome| note("library-update-outcome", summary(outcome)));
+    let outcome = skill_list::update_outcome(listing.s, k);
     none_active.into_iter().chain(outcome).collect()
 }
 
@@ -86,9 +68,9 @@ fn nothing(listing: &Listing, k: &Kit) -> El {
     if listing.narrowed {
         return skill_list::no_match(clear_filters, k);
     }
-    let empty = match listing.folder(listing.tab) {
+    let empty = match folder_name(listing.library, listing.tab) {
         Some(folder) => {
-            let title = format!("No skills in {}", folder.name);
+            let title = format!("No skills in {folder}");
             EmptyState::icon("library-empty", &FOLDER, title)
         }
         None => EmptyState::icon(
@@ -118,14 +100,15 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
         .min_w(0.0)
         .children(unsettled(s, &skill.id, k))
         .child(trigger);
-    let folder = listing
-        .folder(skill.folder_id.as_ref())
+    let folder = folder_name(listing.library, skill.folder_id.as_ref())
         .filter(|_| listing.tab.is_none() && fit.tags);
     let shown = Item {
         skill,
         faded: !places.is_active(),
-        folder: folder.map(|folder| folder.name.as_str()),
+        marks: Vec::new(),
+        folder,
         end,
     };
-    item::view(s, shown, fit, k, layer)
+    let drawn = item::view(s, shown, fit, k);
+    skill_menu::wrap(s, skill, fit.layout, drawn, k, layer)
 }

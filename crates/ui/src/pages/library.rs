@@ -17,7 +17,7 @@ pub(crate) mod updates;
 pub(crate) use folders::tab_key;
 
 use crate::dialogs::{DeleteFolder, DialogState, import_skills};
-use crate::presets::resolved_active;
+use crate::presets::active_preset;
 use crate::shell::Page;
 use crate::skill_list::toolbar::{self, Filters, Segment};
 use crate::skill_list::{self, Fit};
@@ -25,9 +25,9 @@ use crate::snapshot_query::{
     ActiveFilter, FilterCounts, LibraryFilter, Places, Query, filter_counts, library_skills,
 };
 use crate::state::{State, WindowState};
-use rune::{Cx, El, col, text};
+use rune::{Cx, El, col};
 use rune_kit::Kit;
-use skillbinder_design::{page, tokens::text as style};
+use skillbinder_design::page;
 use skillbinder_proto::FolderId;
 
 /// The key of the page's column.
@@ -78,13 +78,9 @@ pub(crate) fn view(
 ) -> Page {
     let shown = &window.pages.library;
     let Some(library) = &s.snapshot.library else {
-        let loading = text("Loading the library…")
-            .font(style::BODY_MD)
-            .color(k.c.text_muted);
-        return Page::plain(loading);
+        return Page::loading(k);
     };
-    let presets = &library.library.presets;
-    let active = resolved_active(presets, &library.library.active_preset);
+    let active = active_preset(&s.snapshot);
     let active_id = active.map_or(&library.library.active_preset, |preset| &preset.id);
     let folders = &library.library.folders;
     let tab = (shown.tab.as_ref()).filter(|id| folders.iter().any(|folder| &folder.id == *id));

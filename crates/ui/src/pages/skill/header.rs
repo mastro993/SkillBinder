@@ -4,7 +4,7 @@
 
 use crate::dialogs::update_review;
 use crate::place_popover::{self, Fit};
-use crate::presets::resolved_active;
+use crate::presets::active_preset;
 use crate::short_work;
 use crate::skill_updates::{CHECK_NEEDS_GIT, has_update};
 use crate::snapshot_query::{Places, library_skill};
@@ -53,8 +53,7 @@ fn place(
     k: &Kit,
     layer: &mut Vec<El>,
 ) -> Option<El> {
-    let library = &s.snapshot.library.as_ref()?.library;
-    let active = resolved_active(&library.presets, &library.active_preset)?;
+    let active = active_preset(&s.snapshot)?;
     let skill = library_skill(&s.snapshot, id)?;
     let places = Places::new(&s.snapshot);
     let open = window.pages.popover.as_ref() == Some(id);

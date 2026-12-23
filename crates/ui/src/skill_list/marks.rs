@@ -9,7 +9,7 @@ use rune_kit::Kit;
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::icons::{ALERT_CIRCLE, UPLOAD_CIRCLE};
 use skillbinder_design::status_glyph::{Status, status_glyph};
-use skillbinder_proto::{Skill, SkillDetails, SkillId, ValidationStatus};
+use skillbinder_proto::{Skill, SkillId, ValidationMessage, ValidationStatus};
 
 pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
     let id = &skill.id;
@@ -45,7 +45,10 @@ pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
         )
     });
     let details = s.snapshot.library.as_ref().and_then(|l| l.details.get(id));
-    let validation = details.and_then(|details| validation(id, details, k));
+    let validation = details.and_then(|details| {
+        let key = format!("validation-{id}");
+        validation(key, details.validation, &details.messages, k)
+    });
     [update, new, drift, validation]
         .into_iter()
         .flatten()
@@ -54,18 +57,22 @@ pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
 
 /// The validation glyph of a skill that passes with warnings, fails, or is blocked, its
 /// tooltip listing each finding on its own line.
-fn validation(id: &SkillId, details: &SkillDetails, k: &Kit) -> Option<El> {
-    let (status, heading) = match details.validation {
+pub(crate) fn validation(
+    key: String,
+    validation: ValidationStatus,
+    messages: &[ValidationMessage],
+    k: &Kit,
+) -> Option<El> {
+    let (status, heading) = match validation {
         ValidationStatus::Valid => return None,
         ValidationStatus::Warning => (Status::Warning, "Passes validation with warnings"),
         ValidationStatus::Invalid => (Status::Danger, "Fails validation"),
         ValidationStatus::Blocked => (Status::Danger, "Blocked: this skill can't safely be copied"),
     };
     let tooltip = std::iter::once(heading)
-        .chain(details.messages.iter().map(|found| found.message.as_str()))
+        .chain(messages.iter().map(|found| found.message.as_str()))
         .collect::<Vec<_>>()
         .join("\n");
-    let key = format!("validation-{id}");
     Some(status_glyph(key, status, &ALERT_CIRCLE, tooltip, k))
 }
 

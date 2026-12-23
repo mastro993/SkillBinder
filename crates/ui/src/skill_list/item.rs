@@ -1,7 +1,7 @@
 //! A library skill's row or grid tile, which opens the skill's page: its slug and marks, its
-//! folder, its description, and what the page ends it in, inside the skill's menu.
+//! folder, its description, and what the page ends it in.
 
-use super::{Fit, marks::marks, skill_menu};
+use super::{Fit, marks::marks};
 use crate::place_popover::tile_group;
 use crate::state::{Route, State};
 use rune::{Cursor, El, col, row, text};
@@ -9,13 +9,15 @@ use rune_kit::{Kit, ListRow};
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{opacity, space, text as style};
-use skillbinder_proto::{LibraryView, Skill, SkillId};
+use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Skill, SkillId};
 
 /// A library skill as one page lists it.
 pub(crate) struct Item<'a> {
     pub skill: &'a Skill,
     /// Its slug, folder, and description fade: it is on nowhere.
     pub faded: bool,
+    /// The page's own marks, after the ones every page shows.
+    pub marks: Vec<El>,
     /// Its folder's name, where the page shows it.
     pub folder: Option<&'a str>,
     /// What it ends in.
@@ -30,15 +32,26 @@ pub(crate) fn key(layout: LibraryView, skill: &SkillId) -> String {
     }
 }
 
-/// `item`'s row or tile, inside the skill's menu.
-pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit, layer: &mut Vec<El>) -> El {
-    let title = title(s, &item, k);
+/// The name of folder `id`, while the library has it.
+pub(crate) fn folder_name<'a>(
+    library: &'a LibrarySnapshot,
+    id: Option<&FolderId>,
+) -> Option<&'a str> {
+    let mut folders = library.library.folders.iter();
+    let folder = folders.find(|folder| Some(&folder.id) == id)?;
+    Some(&folder.name)
+}
+
+/// `item`'s row or tile.
+pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit) -> El {
     let Item {
         skill,
         faded,
-        folder: _,
+        marks,
+        folder,
         end,
     } = item;
+    let title = title(s, skill, faded, marks, folder, k);
     let details = s
         .snapshot
         .library
@@ -48,20 +61,10 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit, layer: &mut Vec<El>
     let key = key(fit.layout, &skill.id);
     let id = skill.id.clone();
     let open = move |s: &mut State| s.navigate(|nav| nav.go(Route::Skill(id.clone())));
-    let drawn = match fit.layout {
+    match fit.layout {
         LibraryView::List => {
-            let description = text(description.to_owned())
-                .key(format!("desc-{}", skill.id))
-                .font(style::CAPTION)
-                .color(k.c.text_muted)
-                .truncate()
-                .min_w(0.0)
-                .opacity(fade(faded));
-            let lines = col()
-                .min_w(0.0)
-                .gap(space::XXS)
-                .child(title)
-                .child(description);
+            let description = self::description(description, faded, k);
+            let lines = lines([title, description.key(format!("desc-{}", skill.id))]);
             ListRow::new(skill.id.as_str())
                 .key(key)
                 .title_with(move |_, _| lines)
@@ -79,8 +82,32 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit, layer: &mut Vec<El>
             .hover_fill(k.c.hover)
             .hover_group_shared(tile_group(&skill.id))
             .on_press(open),
-    };
-    skill_menu::wrap(s, skill, fit.layout, drawn, k, layer)
+    }
+}
+
+/// A row's lines, one under the other.
+pub(crate) fn lines(lines: impl IntoIterator<Item = El>) -> El {
+    col().min_w(0.0).gap(space::XXS).children(lines)
+}
+
+/// A row's or tile's slug, dimmed while `faded`.
+pub(crate) fn slug(slug: &str, faded: bool, k: &Kit) -> El {
+    text(slug.to_owned())
+        .font(style::TITLE_SM)
+        .color(k.c.text_base)
+        .truncate()
+        .min_w(0.0)
+        .opacity(fade(faded))
+}
+
+/// A row's one-line description, dimmed while `faded`.
+pub(crate) fn description(line: &str, faded: bool, k: &Kit) -> El {
+    text(line.to_owned())
+        .font(style::CAPTION)
+        .color(k.c.text_muted)
+        .truncate()
+        .min_w(0.0)
+        .opacity(fade(faded))
 }
 
 fn fade(faded: bool) -> f32 {
@@ -90,24 +117,19 @@ fn fade(faded: bool) -> f32 {
     }
 }
 
-/// The slug, its marks, and its folder; the slug and folder fade while the skill is on nowhere.
-fn title(s: &State, item: &Item, k: &Kit) -> El {
-    let fade = fade(item.faded);
-    let slug = text(item.skill.id.to_string())
-        .font(style::TITLE_SM)
-        .color(k.c.text_base)
-        .truncate()
-        .min_w(0.0)
-        .opacity(fade);
-    let tag = item.folder.map(|folder| {
+/// The slug, its marks, then the page's `own`, and its folder; the slug and folder fade while the
+/// skill is on nowhere.
+fn title(s: &State, skill: &Skill, faded: bool, own: Vec<El>, folder: Option<&str>, k: &Kit) -> El {
+    let tag = folder.map(|folder| {
         let name = ChipTone::Neutral.label(folder, k).key("tag");
-        chip(ChipTone::Neutral, [name], k).opacity(fade)
+        chip(ChipTone::Neutral, [name], k).opacity(fade(faded))
     });
     row()
         .min_w(0.0)
         .gap(space::SM)
         .items_center()
-        .child(slug)
-        .children(marks(s, item.skill, k))
+        .child(slug(skill.id.as_str(), faded, k))
+        .children(marks(s, skill, k))
+        .children(own)
         .children(tag)
 }

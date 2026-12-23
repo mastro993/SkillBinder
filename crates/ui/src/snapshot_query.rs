@@ -439,7 +439,15 @@ fn matches(skill: &Skill, library: &LibrarySnapshot, query: &str) -> bool {
             .is_some_and(|details| details.description.to_lowercase().contains(query))
 }
 
+mod found_here;
+mod place_list;
+mod plugins;
 mod scoped;
+pub(crate) use found_here::FoundRow;
+pub(crate) use place_list::{
+    Blank, PlaceCounts, PlaceEntry, PlaceFilter, PlaceList, PlaceStatus, place_list,
+};
+pub(crate) use plugins::PluginEntry;
 pub(crate) use scoped::{agent_skills, workspace_skills};
 
 #[cfg(test)]

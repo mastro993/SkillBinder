@@ -13,6 +13,7 @@ use crate::dialogs::DialogState;
 use crate::pages::Pages;
 use crate::shell::sidebar;
 use crate::tray::{self, ShowIcon, TrayState};
+use crate::workspace_icon::Images;
 use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
 use rune_kit::diff::DiffState;
@@ -62,7 +63,7 @@ pub struct State {
     /// The preferences asked for and not yet saved.
     pub(crate) prefs: crate::preferences::Writes,
     /// Workspace image icons, decoded off the UI thread.
-    pub(crate) images: crate::shell::sidebar::Images,
+    pub(crate) images: Images,
     /// The changes the update review shows, or showed last.
     pub(crate) diff: DiffState,
     /// Commands connected now, and requests still running (ADR 0022).
@@ -157,7 +158,7 @@ pub(crate) fn app_on(
         attempts: Seq::new(),
         sidebar,
         prefs: crate::preferences::Writes::default(),
-        images: crate::shell::sidebar::Images::default(),
+        images: Images::default(),
         diff: DiffState::default(),
         connected: 0,
         open_failed: None,

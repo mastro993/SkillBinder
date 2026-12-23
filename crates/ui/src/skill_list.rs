@@ -5,13 +5,15 @@
 
 pub(crate) mod item;
 mod marks;
-mod skill_menu;
+pub(crate) mod plugin_item;
+pub(crate) mod skill_menu;
 pub(crate) mod toolbar;
 
-pub(crate) use marks::unsettled;
+pub(crate) use marks::{unsettled, validation};
 
+use crate::skill_updates::summary;
 use crate::state::State;
-use rune::{Cx, El, TextEdit, col, el, row};
+use rune::{Cx, El, TextEdit, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use skillbinder_design::empty_state::EmptyState;
 use skillbinder_design::icons::SEARCH;
@@ -19,7 +21,7 @@ use skillbinder_design::library::{
     DIVIDER_INSET, FOLD_SEGMENTS, GRID_GAP, GRID_MIN, NARROW_LIST, NARROW_TILE,
 };
 use skillbinder_design::page;
-use skillbinder_design::tokens::radius;
+use skillbinder_design::tokens::{radius, text as style};
 use skillbinder_proto::{AppSnapshot, LibraryView};
 
 /// The search and the layout, which every page that lists skills shares for the session.
@@ -136,6 +138,20 @@ fn card(rows: Vec<El>, k: &Kit) -> El {
         card = card.child(drawn);
     }
     card
+}
+
+/// A muted line over the list, keyed `key`.
+pub(crate) fn note(key: &str, line: String, k: &Kit) -> El {
+    text(line)
+        .key(key.to_owned())
+        .font(style::BODY_MD)
+        .color(k.c.text_muted)
+}
+
+/// The last Update all's outcome, until the page changes.
+pub(crate) fn update_outcome(s: &State, k: &Kit) -> Option<El> {
+    let outcome = s.window.as_ref()?.update_outcome.as_ref()?;
+    Some(note("library-update-outcome", summary(outcome), k))
 }
 
 /// "No skills match" with Clear filters, which runs `clear`: what narrows the list keeps nothing.

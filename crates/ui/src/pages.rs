@@ -5,6 +5,7 @@ pub(crate) mod agents;
 pub(crate) mod explore;
 pub(crate) mod import;
 pub(crate) mod library;
+pub(crate) mod place;
 pub(crate) mod skill;
 pub(crate) mod sync;
 pub(crate) mod workspace;
@@ -21,6 +22,7 @@ pub(crate) struct Pages {
     pub(crate) list: SkillList,
     pub(crate) menu: Option<Menu>,
     pub(crate) library: library::LibraryPage,
+    pub(crate) place: place::PlacePage,
     pub(crate) skill: skill::SkillPage,
     /// The skill whose place popover is open, on whichever page shows its trigger.
     pub(crate) popover: Option<SkillId>,

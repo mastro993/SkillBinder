@@ -2,14 +2,17 @@
 //! skills with presets and folders, workspaces, and update checks. It builds proto values field by
 //! field, so a new proto field fails to compile here until the fixture handles it.
 
+use crate::place::{Place, Resolved};
 use std::collections::{BTreeMap, BTreeSet};
 
 use skillbinder_proto::{
     AgentDir, AgentOption, AppSnapshot, AppUpdateSnapshot, AppUpdateState, AppVersion, Bootstrap,
-    Channel, DirRole, Drift, ExploreSnapshot, FolderId, GitInstall, Library, LibrarySnapshot,
-    Onboarding, OnboardingStep, PluginsSnapshot, Preferences, Preset, PresetIcon, PresetId,
-    SameSlug, Skill, SkillDetails, SkillId, SkillUpdate, StepStatus, SyncSnapshot, Targets,
-    UpdateCheck, Workspace, WorkspaceId, WorkspaceTargets,
+    Candidate, CandidateId, CandidateLocation, Channel, DirRole, Drift, ExploreSnapshot, FolderId,
+    GitInstall, Library, LibrarySnapshot, Onboarding, OnboardingStep, Plugin, PluginAgent,
+    PluginId, PluginInstall, PluginSkill, PluginSource, PluginsSnapshot, Preferences, Preset,
+    PresetIcon, PresetId, SameSlug, ScanSnapshot, Skill, SkillDetails, SkillId, SkillUpdate,
+    StepStatus, SyncSnapshot, Targets, UpdateCheck, ValidationStatus, Workspace, WorkspaceId,
+    WorkspaceTargets,
 };
 
 /// The fixture's home folder.
@@ -308,8 +311,199 @@ impl Fixture {
         self
     }
 
+    /// The last completed scan found a version of `slug`, with `description`, at each of `at`.
+    /// Each call adds a version, so calling it twice for one slug adds a second one.
+    pub(crate) fn found(mut self, slug: &str, description: &str, at: &[At<'_>]) -> Self {
+        let scan = self.snapshot.scan.get_or_insert_with(|| ScanSnapshot {
+            candidates: Vec::new(),
+            error: None,
+        });
+        let version = scan.candidates.len();
+        scan.candidates.push(Candidate {
+            id: CandidateId(format!("{slug}@{version}")),
+            key: slug.to_lowercase(),
+            preferred: !scan
+                .candidates
+                .iter()
+                .any(|found| found.key == slug.to_lowercase()),
+            matches_source: false,
+            modified: None,
+            skill_id: None,
+            held: None,
+            slug: slug.to_owned(),
+            description: description.to_owned(),
+            locations: at.iter().map(|at| at.location(slug)).collect(),
+            validation: ValidationStatus::Valid,
+            messages: Vec::new(),
+            total_bytes: 1,
+            file_count: 1,
+        });
+        self
+    }
+
+    /// The last found version's library skill holding its slug.
+    pub(crate) fn held(mut self) -> Self {
+        if let Some(found) = self
+            .snapshot
+            .scan
+            .as_mut()
+            .and_then(|scan| scan.candidates.last_mut())
+        {
+            found.held = Some(id(&found.slug));
+        }
+        self
+    }
+
+    /// The user ignored `slug`.
+    pub(crate) fn ignore(mut self, slug: &str) -> Self {
+        self.snapshot
+            .ignored
+            .insert(slug.to_lowercase(), slug.to_owned());
+        self
+    }
+
+    /// A plugin installed in Claude Code, turned off there when `off`, shipping `skills` with
+    /// a description each. Plugins list by name, as a read lists them.
+    pub(crate) fn plugin(mut self, name: &str, skills: &[&str], off: bool) -> Self {
+        let plugins = &mut self.snapshot.plugins;
+        plugins.reading = false;
+        plugins.plugins.push(Plugin {
+            id: PluginId(name.to_owned()),
+            name: name.to_owned(),
+            description: String::new(),
+            source: PluginSource::Local,
+            skills: skills
+                .iter()
+                .map(|slug| PluginSkill {
+                    slug: (*slug).to_owned(),
+                    key: slug.to_lowercase(),
+                    description: format!("The {slug} skill of {name}."),
+                })
+                .collect(),
+            installs: vec![PluginInstall {
+                agent: PluginAgent::ClaudeCode,
+                version: None,
+                off,
+            }],
+            no_source: Vec::new(),
+            cant_use: Vec::new(),
+            pinned: Vec::new(),
+        });
+        plugins.plugins.sort_by(|a, b| a.name.cmp(&b.name));
+        self
+    }
+
     pub(crate) fn build(self) -> AppSnapshot {
         self.snapshot
+    }
+}
+
+/// The development world's places in small, for the skill list. Your agents are Codex, reading
+/// the universal `~/.agents/skills`, Claude Code, and Cursor. atlas-web uses Claude Code's
+/// directory, holds `release-notes`, and finds `component-patterns` and the ignored
+/// `legacy-lint`; orbit-api uses the universal directory and finds `db-migrations`; docs-site uses
+/// no agent and holds nothing. The Default preset holds `commit-messages`, `release-notes`, and
+/// `sql-review` for Claude Code, `sql-review` for Cursor too, and `api-design` for Codex; the
+/// Frontend preset holds `ui-copy-tone` for Cursor, so it is on nowhere. Claude Code's directory
+/// finds `broken-frontmatter`. `api-design` has an update, and the Web folder files
+/// `release-notes` and `ui-copy-tone`.
+pub(crate) fn places() -> Fixture {
+    let claude: &[&str] = &["claude-code"];
+    Fixture::new()
+        .agent("codex", "Codex", ".agents/skills", ".agents/skills", true)
+        .agent(
+            "claude-code",
+            "Claude Code",
+            ".claude/skills",
+            ".claude/skills",
+            true,
+        )
+        .agent("cursor", "Cursor", ".cursor/skills", ".cursor/skills", true)
+        .preset("frontend", "Frontend")
+        .folder("web", "Web")
+        .workspace("atlas-web", &[".claude/skills"])
+        .workspace("orbit-api", &[".agents/skills"])
+        .workspace("docs-site", &[])
+        .skill("api-design", "Designs HTTP APIs.", None)
+        .skill("commit-messages", "Writes commit messages.", None)
+        .skill("release-notes", "Drafts release notes.", Some("web"))
+        .skill("sql-review", "Reviews SQL migrations.", None)
+        .skill("ui-copy-tone", "Rewrites interface copy.", Some("web"))
+        .hold("api-design", "default", agents(&["codex"]))
+        .hold("commit-messages", "default", agents(claude))
+        .hold("release-notes", "default", agents(claude))
+        .hold("sql-review", "default", agents(&["claude-code", "cursor"]))
+        .hold("ui-copy-tone", "frontend", agents(&["cursor"]))
+        .ws_hold("atlas-web", "release-notes", WorkspaceTargets::AllAgents)
+        .update("api-design", UpdateCheck::Available)
+        .found(
+            "component-patterns",
+            "Describes React components.",
+            &[At::Workspace("atlas-web", ".claude/skills")],
+        )
+        .found(
+            "legacy-lint",
+            "Old lint rules.",
+            &[At::Workspace("atlas-web", ".claude/skills")],
+        )
+        .ignore("legacy-lint")
+        .found(
+            "db-migrations",
+            "Guides schema changes.",
+            &[At::Workspace("orbit-api", ".agents/skills")],
+        )
+        .found(
+            "broken-frontmatter",
+            "",
+            &[At::Global(".claude/skills", claude)],
+        )
+}
+
+/// The workspace named `name`.
+pub(crate) fn workspace<'a>(snapshot: &'a AppSnapshot, name: &str) -> Resolved<'a> {
+    resolved(snapshot, &Place::Workspace(WorkspaceId(name.to_owned())))
+}
+
+/// The place whose page agent `id` has.
+pub(crate) fn agent<'a>(snapshot: &'a AppSnapshot, id: &str) -> Resolved<'a> {
+    resolved(snapshot, &Place::Agent(id.to_owned()))
+}
+
+pub(crate) fn universal(snapshot: &AppSnapshot) -> Resolved<'_> {
+    resolved(snapshot, &Place::Universal)
+}
+
+fn resolved<'a>(snapshot: &'a AppSnapshot, place: &Place) -> Resolved<'a> {
+    Resolved::of(snapshot, place).unwrap_or_else(|| unreachable!("no {place:?}"))
+}
+
+/// Where a fixture's found skill sits.
+#[derive(Clone, Copy)]
+pub(crate) enum At<'a> {
+    /// The global skill directory `dir` under home, the own one of the agents `agents`.
+    Global(&'a str, &'a [&'a str]),
+    /// The directory `dir` in the workspace named `name`.
+    Workspace(&'a str, &'a str),
+}
+
+impl At<'_> {
+    fn location(self, slug: &str) -> CandidateLocation {
+        let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+        let (directory, global_agents, workspaces) = match self {
+            Self::Global(dir, agents) => (format!("{HOME}/{dir}"), owned(agents), Vec::new()),
+            Self::Workspace(name, dir) => (
+                format!("{HOME}/code/{name}/{dir}"),
+                Vec::new(),
+                vec![WorkspaceId(name.to_owned())],
+            ),
+        };
+        CandidateLocation {
+            display_path: format!("{directory}/{slug}"),
+            readers: Vec::new(),
+            agents: Vec::new(),
+            global_agents,
+            workspaces,
+        }
     }
 }
 
