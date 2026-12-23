@@ -1,21 +1,26 @@
 //! Organism. A patch's files in one scrolling list, unified, over rune-kit's `DiffView`: each
 //! file under a sticky header with a fold chevron, its mark (A added, M changed, D removed), its
-//! path, its change of mode, such as a script made executable, and its figures. A line shows its
-//! old and new numbers, a `+` or `−`, and the kit's change background; long lines wrap, and a long
-//! unchanged stretch folds into one row that unfolds on a press. The window's state keeps the
-//! [`DiffState`], and [`changed_files`] reads the patch into one off the UI thread.
+//! path, its change of mode, such as a script made executable, how many of its changed lines are
+//! too long to show in full, and its figures. A line shows its old and new numbers, a `+` or `−`,
+//! and the kit's change background. Long lines scroll sideways under the numbers, while the
+//! headers, the notes, and the fold rows' words stay in sight, and a long unchanged stretch folds
+//! into one row that unfolds on a press. The window's state keeps the [`DiffState`], and
+//! [`changed_files`] reads the patch into one off the UI thread.
 
 use crate::icons::{ARROW_DOWN, ARROW_RIGHT};
 use crate::tokens::{icon as glyph, radius, space, text as style};
 use rune::{Color, El, Tx, col, icon, row, text};
 use rune_kit::diff::{
-    self, DiffMode, DiffRowKind, DiffRowMeta, DiffState, DiffView, Expand, FileDiff, FileStatus,
+    self, DiffRowKind, DiffRowMeta, DiffState, DiffView, Expand, FileDiff, FileStatus, LineKind,
     PreparedDiff,
 };
 use rune_kit::{IconButton, IconButtonVariant, Kit};
 
 /// Unchanged lines kept around each change.
 const CONTEXT: u32 = 3;
+/// The bytes of a line the kit draws, its tabs widened to at most [`TAB`] spaces.
+const DRAWN: usize = 4096;
+const TAB: usize = 4;
 const HEADER_HEIGHT: f32 = space::CONTROL_MD + space::MD;
 
 /// `patch`'s files, ready to show. The patch is text from an author the app does not trust, and
@@ -23,7 +28,7 @@ const HEADER_HEIGHT: f32 = space::CONTROL_MD + space::MD;
 /// and hides nothing.
 pub fn changed_files(patch: &str) -> PreparedDiff {
     let files = diff::parse_folded(&patch.replace('\u{1b}', "␛"), CONTEXT);
-    PreparedDiff::with_options(files, DiffMode::Unified, true, None)
+    PreparedDiff::new(files)
 }
 
 /// A window's state that keeps the diff the window shows.
@@ -113,7 +118,10 @@ fn header<S: KeepsDiff>(diff: &DiffState, file: usize, collapsed: bool, k: &Kit)
                 .grow(1.0),
         )
         .children(mode_change(changed).map(|change| mono(change, k.c.text_muted)))
-        .children((added + removed > 0).then(|| figures(added, removed, k)));
+        .children(
+            cut_lines(changed).map(|cut| text(cut).font(style::CAPTION).color(k.c.warning.fg)),
+        )
+        .child(figures(added, removed, k));
     col()
         .w_full()
         .h(HEADER_HEIGHT)
@@ -123,19 +131,17 @@ fn header<S: KeepsDiff>(diff: &DiffState, file: usize, collapsed: bool, k: &Kit)
         .child(line())
 }
 
-/// `+additions −deletions` in their tones, without a figure that is none.
+/// `+additions −deletions` in their tones.
 pub fn figures(additions: usize, deletions: usize, k: &Kit) -> El {
     let figure = |sign: char, count: usize, tone| {
-        (count > 0).then(|| {
-            text(format!("{sign}{count}"))
-                .font(style::MONO_SM)
-                .color(tone)
-        })
+        text(format!("{sign}{count}"))
+            .font(style::MONO_SM)
+            .color(tone)
     };
     row()
         .gap(space::SM)
-        .children(figure('+', additions, k.c.success.fg))
-        .children(figure('−', deletions, k.c.danger.fg))
+        .child(figure('+', additions, k.c.success.fg))
+        .child(figure('−', deletions, k.c.danger.fg))
 }
 
 /// Folds or unfolds `file`, whose header may be the one stuck over the list's top.
@@ -159,7 +165,6 @@ fn unfold<S: KeepsDiff>(diff: &DiffState, file: usize, gap: usize, k: &Kit) -> E
         .w_full()
         .h(space::CONTROL_MD)
         .px(space::LG)
-        .gap(space::MD)
         .items_center()
         .fill(k.c.hover)
         .hover(k.c.pressed)
@@ -168,11 +173,17 @@ fn unfold<S: KeepsDiff>(diff: &DiffState, file: usize, gap: usize, k: &Kit) -> E
         .focusable(true)
         .on_press(move |s: &mut S, _: &mut Tx| s.diff_mut().expand(file, gap, Expand::All))
         .child(
-            icon(&ARROW_RIGHT, glyph::SM)
-                .color(k.c.text_muted)
-                .a11y_hidden(),
-        )
-        .child(text(words).font(style::CAPTION).color(k.c.text_muted));
+            row()
+                .gap(space::MD)
+                .items_center()
+                .sticky_left(space::LG)
+                .child(
+                    icon(&ARROW_RIGHT, glyph::SM)
+                        .color(k.c.text_muted)
+                        .a11y_hidden(),
+                )
+                .child(text(words).font(style::CAPTION).color(k.c.text_muted)),
+        );
     // The list keys the row itself.
     col().w_full().child(button)
 }
@@ -191,13 +202,29 @@ fn signed(line: DiffRowMeta, gutter: f32, el: El, k: &Kit) -> El {
 
 fn note(words: String, k: &Kit) -> El {
     let words = text(words).font(style::CAPTION).color(k.c.text_muted);
-    row().w_full().px(space::LG).py(space::MD).child(words)
+    row()
+        .w_full()
+        .px(space::LG)
+        .py(space::MD)
+        .child(words.sticky_left(space::LG))
 }
 
 /// `mode 100644 → 100755`, when `file` changes its mode.
 fn mode_change(file: &FileDiff) -> Option<String> {
     let (old, new) = (file.old_mode.as_ref()?, file.new_mode.as_ref()?);
     (old != new).then(|| format!("mode {old} → {new}"))
+}
+
+/// How many of `file`'s changed lines the kit cuts, ending them in `…`, if it cuts any.
+fn cut_lines(file: &FileDiff) -> Option<String> {
+    let widest = |line: &str| line.len() + (TAB - 1) * line.matches('\t').count();
+    let changed = file.hunks.iter().flat_map(|hunk| &hunk.lines);
+    let changed = changed.filter(|line| line.kind != LineKind::Context);
+    match changed.filter(|line| widest(&line.text) > DRAWN).count() {
+        0 => None,
+        1 => Some("1 line too long to show in full".to_owned()),
+        count => Some(format!("{count} lines too long to show in full")),
+    }
 }
 
 /// Why `file` has no lines when the caller does not know.
@@ -320,7 +347,7 @@ mod tests {
                 .collect();
             assert_eq!(marks, ["M", "M", "D", "A", "M"]);
             let texts = read(&rt, "text");
-            for shown in ["+2", "−1", "+1", "scripts/fill.py"] {
+            for shown in ["+2", "−1", "+0", "−0", "scripts/fill.py"] {
                 assert!(texts.iter().any(|text| text == shown), "{shown}: {texts:?}");
             }
         }
@@ -360,6 +387,50 @@ mod tests {
         assert!(!read(&rt, "listitem").iter().any(|line| line == last));
         press(&mut rt, "unfold-0-1");
         assert!(read(&rt, "listitem").iter().any(|line| line == last));
+    }
+
+    #[test]
+    fn a_long_line_scrolls_sideways_while_its_file_and_notes_stay() {
+        let long = || {
+            let line = format!("license: MIT{}", " or MIT".repeat(60));
+            changed_files(&SAMPLE.replace("license: MIT", &line)).into_state()
+        };
+        let mut rt = window(long, view, false);
+        let left = |rt: &Runtime<DiffState>, start: &str| {
+            let elements = rt.elements();
+            let shown = elements.iter().find(|e| {
+                e.role == "text"
+                    && e.text
+                        .as_deref()
+                        .is_some_and(|text| text.starts_with(start))
+            });
+            shown.map_or_else(|| panic!("{start} is not drawn"), |e| e.rect[0])
+        };
+        let stays = ["SKILL.md", "5 unchanged lines", "Binary file changed"];
+        let before = stays.map(|text| left(&rt, text));
+        let line = left(&rt, "license");
+        rt.update(|_, tx| tx.scroll_to_x("scroll", 200.0));
+        rt.frame(1.0);
+        assert_eq!(stays.map(|text| left(&rt, text)), before);
+        assert!((left(&rt, "license") - line + 200.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_changed_line_the_kit_cuts_is_said_in_its_files_header() {
+        fn of(length: usize) -> DiffState {
+            let line = "a".repeat(length);
+            changed_files(&SAMPLE.replace("fill()", &line)).into_state()
+        }
+        let drawn = |rt: &Runtime<DiffState>| {
+            let elements = rt.elements().into_iter();
+            let texts: Vec<_> = elements.filter_map(|e| e.text).collect();
+            let has = |end: &str| texts.iter().any(|text| text.ends_with(end));
+            (has("a…"), has("1 line too long to show in full"))
+        };
+        let whole = window(|| of(4096), view, false);
+        assert_eq!(drawn(&whole), (false, false));
+        let cut = window(|| of(4097), view, false);
+        assert_eq!(drawn(&cut), (true, true));
     }
 
     #[test]

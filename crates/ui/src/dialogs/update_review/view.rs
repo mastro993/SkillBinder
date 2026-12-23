@@ -138,7 +138,7 @@ fn moved_text(id: &SkillId, moved: Moved) -> String {
 }
 
 /// "Nothing changes until you update.", then Cancel and Update (R6), which works only on shown
-/// changes and while nothing else runs, and says "Updating…" while it does.
+/// changes and while nothing else runs, and shows a spinner and "Updating…" while it does.
 fn footer(s: &State, dialog: &UpdateReview, k: &Kit) -> El {
     let updating = dialog.updating();
     let (label, variant) = match updating {
@@ -146,6 +146,13 @@ fn footer(s: &State, dialog: &UpdateReview, k: &Kit) -> El {
         false => ("Update", ButtonVariant::Submit),
     };
     let ready = matches!(dialog.phase, Phase::Ready { .. });
+    let mut apply = Button::new(label)
+        .variant(variant)
+        .aria_disabled(!ready || s.gate.refuses_update_all(&s.snapshot))
+        .on_press(update);
+    if updating {
+        apply = apply.leading(Spinner::new().build(k).key("update-review-updating"));
+    }
     row()
         .w_full()
         .gap(space::MD)
@@ -160,12 +167,5 @@ fn footer(s: &State, dialog: &UpdateReview, k: &Kit) -> El {
                 .build(k)
                 .key("update-review-cancel"),
         )
-        .child(
-            Button::new(label)
-                .variant(variant)
-                .aria_disabled(!ready || s.gate.refuses_update_all(&s.snapshot))
-                .on_press(update)
-                .build(k)
-                .key("update-review-update"),
-        )
+        .child(apply.build(k).key("update-review-update"))
 }

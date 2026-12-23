@@ -330,6 +330,7 @@ fn update_holds_the_dialog_until_it_lands_and_the_page_says_how_it_went() {
     });
     press_update(&mut world);
     assert!(world.shows_text("Updating…"));
+    assert!(world.shows("update-review-updating"), "its spinner shows");
     let error = world.rt.state.window.as_ref().and_then(|w| w.error.clone());
     assert!(error.is_none(), "new work clears the last refusal");
     assert!(world.disabled("update-review-update"));
