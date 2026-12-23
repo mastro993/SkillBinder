@@ -219,6 +219,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
                 window.leave_page();
             }
             window.pages.follow(&s.snapshot);
+            window.dialog.follow(&s.snapshot);
         }
         crate::pages::skill::follow(s, &previous);
         if let Some(outcome) = finished {

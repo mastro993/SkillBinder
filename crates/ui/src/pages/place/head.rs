@@ -1,6 +1,6 @@
 //! A place page's head in the header's title slot: the place's icon, its name, for a directory
 //! more of your agents read a stack of their logos, and the directory in the muted mono style;
-//! and the header's actions.
+//! and the active preset's chip among the header's actions.
 
 use crate::logos::{agent_logo, reader_logo};
 use crate::pages::agents::skills::{agent_name, your_agents};
@@ -54,7 +54,7 @@ pub(super) fn title(s: &State, place: &Resolved, k: &Kit) -> El {
 
 /// The place's icon, `size` points square: the workspace's image or glyph, an agent's logo, or
 /// Universal's glyph.
-pub(super) fn icon(s: &State, place: &Resolved, size: f32, k: &Kit) -> El {
+pub(crate) fn icon(s: &State, place: &Resolved, size: f32, k: &Kit) -> El {
     match place {
         Resolved::Workspace(workspace) => workspace_icon(s, workspace, k.c.icon_muted, size, k),
         Resolved::Agents { row, .. } => reader_logo(&row.reader).el(size, k.c.text_base, false),
@@ -80,13 +80,11 @@ fn members(snapshot: &AppSnapshot, row: &AgentRow, ids: &[String], k: &Kit) -> O
     })
 }
 
-/// The header's actions: for your agents, the `active` preset's chip, since every change on the
-/// page is saved to it.
-pub(super) fn actions(place: &Resolved, active: Option<&Preset>, k: &Kit) -> Vec<El> {
+/// For your agents, the `active` preset's chip, since every change on the page is saved to it.
+pub(super) fn preset(place: &Resolved, active: Option<&Preset>, k: &Kit) -> Option<El> {
     let preset = match place {
         Resolved::Workspace(_) => None,
         Resolved::Agents { .. } => active,
     };
-    let chip = preset.map(|preset| preset_chip("agent-preset-chip", preset, k));
-    chip.into_iter().collect()
+    preset.map(|preset| preset_chip("agent-preset-chip", preset, k))
 }

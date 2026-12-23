@@ -41,8 +41,8 @@ Components are rebuilt on Rune as pages are ported. Each rebuilt component adds 
 | `tokens::text` | Type levels `title-lg`…`mono-sm` as Rune `TextStyle`: size, weight (medium is 520), line height in points; `mono-sm` takes Rune's mono family. | `typography` |
 | `tokens::icon` | Icon sizes 12, 14, 16, 20. | Layout prose |
 | `tokens::opacity` | `INACTIVE` 0.5, `DISABLED` 0.4, `WASH` 0.7. | Components prose |
-| `dialog::window_sized(window)` | A picker or long list dialog's size: 92% of the window's width and 90% of its height. | Layout prose |
-| `page`, `sidebar`, `library`, `explore`, `import`, `sync` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype. `page` is the page column's gutter and block gap, shared by every page. | the scales |
+| `dialog` | `window_sized(window)`, a picker or long list dialog's size: 92% of the window's width and 90% of its height; `SEARCH_WIDTH`, its search field's; `selected_width(dialog)`, the skill picker's Selected pane's. | Layout prose |
+| `page`, `sidebar`, `library`, `explore`, `sync` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype. `page` is the page column's gutter and block gap, shared by every page. | the scales |
 | `glyphs::glyphs(base)` | The glyphs rune-kit's components draw, which `kit(dark)` sets: retained Hugeicons artwork, apart from the eye glyphs only a password field draws. | `assets/hugeicons` |
 | `FONT_FAMILIES` | `("system-ui", "ui-monospace")`, for Rune's `AppSpec::families`. | Typography prose |
 

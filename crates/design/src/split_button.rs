@@ -6,7 +6,7 @@
 use crate::icons::ARROW_DOWN;
 use crate::kit::Extra;
 use crate::tokens::{icon as glyph, space};
-use rune::{El, Icon, el, icon, row};
+use rune::{El, Icon, IntoPressHandler, el, icon, row};
 use rune_kit::{Button, ButtonMetrics, ButtonVariant, ControlSize, Kit};
 
 /// An action and its menu, joined, built with [`SplitButton::build`].
@@ -67,16 +67,16 @@ impl SplitButton {
         }
     }
 
-    /// Runs `f` on the app's state `S` when the action is pressed.
-    pub fn on_press<S: 'static>(self, f: impl Fn(&mut S) + 'static) -> Self {
+    /// Runs `f` when the action is pressed.
+    pub fn on_press<M>(self, f: impl IntoPressHandler<M>) -> Self {
         Self {
             action: self.action.on_press(f),
             ..self
         }
     }
 
-    /// Runs `f` on the app's state `S` when the menu half is pressed.
-    pub fn on_menu<S: 'static>(self, f: impl Fn(&mut S) + 'static) -> Self {
+    /// Runs `f`, which opens the menu, when the menu half is pressed.
+    pub fn on_menu<M>(self, f: impl IntoPressHandler<M>) -> Self {
         Self {
             menu: self.menu.on_press(f),
             ..self

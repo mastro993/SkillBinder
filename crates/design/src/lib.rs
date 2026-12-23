@@ -13,7 +13,6 @@ pub mod flash;
 mod frontmatter;
 pub mod glyphs;
 pub mod icons;
-pub mod import;
 pub mod kit;
 pub mod library;
 pub mod logo;

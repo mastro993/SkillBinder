@@ -4,6 +4,7 @@
 //! the place and its folder, and an agent's the preset every change is saved to. With nothing to
 //! list it shows its own empty state.
 
+mod add;
 mod agents_menu;
 mod end;
 mod found;
@@ -12,6 +13,8 @@ mod ignoring;
 mod marks;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use head::icon as place_icon;
 
 use crate::flash::Flash;
 use crate::place::{Place, Resolved};
@@ -118,7 +121,7 @@ pub(crate) fn view(
     let shown = match blank {
         None => entries(&listing, &list, k, layer),
         Some(Blank::NoMatch) => skill_list::no_match(clear_filters, k),
-        Some(Blank::Nothing) => nothing(s, &place, k),
+        Some(Blank::Nothing) => nothing(s, at, &place, k),
     };
     let body = col()
         .key(COLUMN)
@@ -133,9 +136,12 @@ pub(crate) fn view(
         let filters = filters(filter, list.counts);
         toolbar::view(&window.pages.list, fit, &filters, menu, k, layer)
     });
+    let preset = head::preset(&place, active, k);
+    let add = add::split(s, at, &place, k, layer);
+    let actions = preset.into_iter().chain([add]).collect();
     Page {
         title: Some(head::title(s, &place, k)),
-        actions: head::actions(&place, active, k),
+        actions,
         toolbar,
         body,
     }
@@ -240,7 +246,7 @@ fn library_item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) 
 }
 
 /// The place's own empty state: nothing is on or found there.
-fn nothing(s: &State, place: &Resolved, k: &Kit) -> El {
+fn nothing(s: &State, at: &Place, place: &Resolved, k: &Kit) -> El {
     let icon = head::icon(s, place, glyph::LG, k);
     let empty = match place {
         Resolved::Workspace(workspace) => {
@@ -256,5 +262,5 @@ fn nothing(s: &State, place: &Resolved, k: &Kit) -> El {
             EmptyState::media("agent-empty", icon, title)
         }
     };
-    empty.build(k)
+    empty.action(add::button(s, at, place, k)).build(k)
 }

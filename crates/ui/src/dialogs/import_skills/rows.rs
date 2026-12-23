@@ -5,9 +5,10 @@
 
 use super::ignored::{flashing, group as ignored_group, ignore_all_button, ignore_button};
 use super::{ImportSkills, tick_every, toggle, versions};
+use crate::dialogs::tick_row::tick_row;
 use crate::pages::import::list::{Count, Group, Place, Row, groups, ignored_rows, rows, tickable};
 use crate::state::State;
-use rune::{Cursor, El, col, icon, row, text};
+use rune::{El, col, icon, row, text};
 use rune_kit::{Badge, BadgeVariant, Checkbox, Kit, Spinner};
 use skillbinder_design::card_list::card_list;
 use skillbinder_design::empty_state::EmptyState;
@@ -217,24 +218,16 @@ fn offered(
         .child(title)
         .children(description)
         .child(versions::view(s, dialog, found, k));
-    let drawn = row()
-        .key(format!("import-row-{key}"))
-        .w_full()
-        .px(ROW_PADDING_X)
-        .py(ROW_PADDING_Y)
-        .gap(ROW_GAP)
-        .items_start()
-        .hover_group()
-        .child(check)
-        .child(lines)
-        .child(ignore_button(found, k).group_opacity(0.0, 1.0))
-        .children(flashing(dialog, Some(key), k));
-    if !able {
-        return drawn.opacity(opacity::INACTIVE);
-    }
+    let ignore = ignore_button(found, k).group_opacity(0.0, 1.0);
+    let parts = [check, lines, ignore]
+        .into_iter()
+        .chain(flashing(dialog, Some(key), k));
     let pressed = key.to_owned();
-    drawn
-        .cursor(Cursor::Pointer)
-        .hover_fill(k.c.hover)
-        .on_press(move |s: &mut State| toggle(s, &pressed))
+    tick_row(
+        parts,
+        able.then_some(move |s: &mut State| toggle(s, &pressed)),
+        k,
+    )
+    .key(format!("import-row-{key}"))
+    .hover_group()
 }

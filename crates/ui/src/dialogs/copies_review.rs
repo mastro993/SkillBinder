@@ -230,6 +230,7 @@ pub(crate) fn prompt(s: &mut State) -> bool {
         | DialogState::DeletePreset(_)
         | DialogState::RemoveFromWorkspace(_)
         | DialogState::RemoveWorkspace(_)
+        | DialogState::SkillPicker(_)
         | DialogState::UpdateReview(_)
         | DialogState::ImportSkills(_) => false,
     }

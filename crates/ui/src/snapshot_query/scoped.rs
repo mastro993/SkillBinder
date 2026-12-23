@@ -1,5 +1,7 @@
-use super::name_order;
-use skillbinder_proto::{AppSnapshot, PresetId, Skill, Workspace};
+use super::{name_order, scoped};
+use skillbinder_proto::{
+    AppSnapshot, Folder, FolderId, LibrarySnapshot, PresetId, Skill, Workspace,
+};
 
 /// The library skills `workspace` holds, by name.
 pub(crate) fn workspace_skills<'a>(
@@ -20,6 +22,25 @@ pub(crate) fn agent_skills<'a>(
         let targets = skill.presets.get(active);
         targets.is_some_and(|targets| ids.iter().any(|id| targets.includes(id)))
     })
+}
+
+/// The library skills in `folder`, or all of them, that `search`, lowercase, matches, by name.
+pub(crate) fn searched<'a>(
+    snapshot: &'a AppSnapshot,
+    folder: Option<&FolderId>,
+    search: &str,
+) -> Vec<&'a Skill> {
+    let Some(library) = &snapshot.library else {
+        return Vec::new();
+    };
+    sorted(snapshot, |skill| scoped(skill, library, folder, search))
+}
+
+/// The library's folders in the order Library's tabs show them.
+pub(crate) fn library_folders(library: &LibrarySnapshot) -> Vec<&Folder> {
+    let mut folders: Vec<&Folder> = library.library.folders.iter().collect();
+    folders.sort_by_key(|folder| folder.position);
+    folders
 }
 
 fn sorted(snapshot: &AppSnapshot, keep: impl Fn(&Skill) -> bool) -> Vec<&Skill> {

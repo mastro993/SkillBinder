@@ -45,6 +45,8 @@ pub(crate) enum Menu {
         workspace: WorkspaceId,
         skill: SkillId,
     },
+    /// The ways to add a skill on a place's page.
+    Add,
 }
 
 impl Menu {
@@ -56,7 +58,7 @@ impl Menu {
                 let mut workspaces = snapshot.workspaces.iter();
                 !workspaces.any(|w| &w.id == workspace && w.skills.contains_key(skill))
             }
-            Self::Folder(..) | Self::Filters => false,
+            Self::Folder(..) | Self::Filters | Self::Add => false,
         }
     }
 }

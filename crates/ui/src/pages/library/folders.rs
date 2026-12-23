@@ -10,6 +10,7 @@ use crate::pages::{Menu, Pages, close_menu, open_menu};
 use crate::place_popover;
 use crate::reorder::{Reorder, Span};
 use crate::short_work;
+use crate::snapshot_query::library_folders;
 use crate::state::State;
 use rune::{Cx, Drag, El, Phase, TextEdit, Tx, el, row};
 use rune_kit::{
@@ -68,8 +69,7 @@ pub(super) fn tabs(
     cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
-    let mut stored: Vec<&Folder> = library.library.folders.iter().collect();
-    stored.sort_by_key(|folder| folder.position);
+    let stored = library_folders(library);
     let ids: Vec<FolderId> = stored.iter().map(|folder| folder.id.clone()).collect();
     // A drag needs every stored tab's place: while one is a name field, or before the first
     // layout, there is none, and a drag would save an order short of that folder.

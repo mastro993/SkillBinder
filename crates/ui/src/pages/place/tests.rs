@@ -1,5 +1,6 @@
 //! The pages on the development world's places in small ([`places`]).
 
+mod add;
 mod changes;
 mod head;
 mod ignoring;

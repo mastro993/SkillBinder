@@ -5,7 +5,7 @@
 
 use super::place_name;
 use crate::activity::{Activity, Landing};
-use crate::logos::reader_logo;
+use crate::logos::toggled_logo;
 use crate::pages::library::copies::Reader;
 use crate::presets::{active_preset, preset_chip};
 use crate::snapshot_query::{Entry, Held, SkillPlaces, WorkspacePlace};
@@ -172,18 +172,12 @@ where
     let entry: &Entry = held.entry;
     let on = held.held;
     let ink = if on { k.c.text_base } else { k.c.text_muted };
-    let logo = reader_logo(&entry.row.reader);
-    let mark = logo.el(glyph::MD, ink, !on);
-    let mark = match !on && logo.is_color() {
-        true => mark.opacity(opacity::INACTIVE),
-        false => mark,
-    };
     let label = text(entry.label()).font(style::CAPTION).color(ink);
     let mut chip = ToggleChip::new(key, on)
         .dashed(true)
         .inert(inert)
         .label(place_name(entry))
-        .child(mark)
+        .child(toggled_logo(&entry.row.reader, on, k))
         .child(label);
     if let Some(detail) = entry.detail() {
         chip = chip.help(detail);

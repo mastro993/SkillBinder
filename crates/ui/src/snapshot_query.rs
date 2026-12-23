@@ -337,7 +337,7 @@ pub(crate) fn library_skills<'a>(
         .skills
         .iter()
         .filter(|skill| {
-            scoped(skill, library, query)
+            scoped(skill, library, query.folder, query.search)
                 && (query.keep == Some(&skill.id)
                     || filtered(snapshot, places, active, skill, query.filter))
         })
@@ -371,7 +371,8 @@ pub(crate) fn filter_counts(
             .skills
             .iter()
             .filter(|skill| {
-                scoped(skill, library, query) && filtered(snapshot, places, active, skill, filter)
+                scoped(skill, library, query.folder, query.search)
+                    && filtered(snapshot, places, active, skill, filter)
             })
             .count()
     };
@@ -399,12 +400,14 @@ pub(crate) fn library_counts(snapshot: &AppSnapshot, active: &PresetId) -> Filte
     filter_counts(snapshot, &Places::new(snapshot), active, query)
 }
 
-/// The folder tab and the search keep `skill`.
-fn scoped(skill: &Skill, library: &LibrarySnapshot, query: Query<'_>) -> bool {
-    query
-        .folder
-        .is_none_or(|id| skill.folder_id.as_ref() == Some(id))
-        && matches(skill, library, query.search)
+/// `folder`, or any without one, and `search`, lowercase, keep `skill`.
+fn scoped(
+    skill: &Skill,
+    library: &LibrarySnapshot,
+    folder: Option<&FolderId>,
+    search: &str,
+) -> bool {
+    folder.is_none_or(|id| skill.folder_id.as_ref() == Some(id)) && matches(skill, library, search)
 }
 
 /// The segment and Updates keep `skill`.
@@ -448,7 +451,7 @@ pub(crate) use place_list::{
     Blank, PlaceCounts, PlaceEntry, PlaceFilter, PlaceList, PlaceStatus, place_list,
 };
 pub(crate) use plugins::PluginEntry;
-pub(crate) use scoped::{agent_skills, workspace_skills};
+pub(crate) use scoped::{agent_skills, library_folders, searched, workspace_skills};
 
 #[cfg(test)]
 pub(crate) mod fixture;

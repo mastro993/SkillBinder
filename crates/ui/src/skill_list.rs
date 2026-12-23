@@ -10,7 +10,7 @@ pub(crate) mod plugin_item;
 pub(crate) mod skill_menu;
 pub(crate) mod toolbar;
 
-pub(crate) use marks::{unsettled, validation};
+pub(crate) use marks::{unsettled, update_mark, validation};
 
 use crate::skill_updates::summary;
 use crate::state::State;

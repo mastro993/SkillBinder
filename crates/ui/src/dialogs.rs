@@ -5,18 +5,21 @@ pub(crate) mod delete_preset;
 pub(crate) mod import_skills;
 pub(crate) mod remove_from_workspace;
 pub(crate) mod remove_workspace;
+pub(crate) mod skill_picker;
+mod tick_row;
 pub(crate) mod update_review;
 
 pub(crate) use copies_review::Review;
 pub(crate) use delete_folder::DeleteFolder;
 pub(crate) use import_skills::ImportSkills;
+pub(crate) use skill_picker::SkillPicker;
 pub(crate) use update_review::UpdateReview;
 
 use crate::state::State;
 use rune::{El, row};
 use rune_kit::Kit;
 use skillbinder_design::tokens::space;
-use skillbinder_proto::WorkspaceId;
+use skillbinder_proto::{AppSnapshot, WorkspaceId};
 
 #[derive(Default)]
 pub(crate) enum DialogState {
@@ -31,6 +34,7 @@ pub(crate) enum DialogState {
     DeletePreset(delete_preset::DeletePreset),
     RemoveFromWorkspace(remove_from_workspace::RemoveFromWorkspace),
     RemoveWorkspace(remove_workspace::RemoveWorkspace),
+    SkillPicker(Box<SkillPicker>),
     /// The changes one skill's update makes, before it lands (ADR 0037).
     UpdateReview(UpdateReview),
 }
@@ -47,7 +51,17 @@ impl DialogState {
             DialogState::CopiesReview(_)
             | DialogState::CopyChanged(_)
             | DialogState::RemoveFromWorkspace(_)
-            | DialogState::ImportSkills(_) => false,
+            | DialogState::ImportSkills(_)
+            | DialogState::SkillPicker(_) => false,
+        }
+    }
+
+    /// Follows `snapshot`: the skill picker closes once the place it adds to is gone.
+    pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
+        if let DialogState::SkillPicker(picker) = self
+            && picker.is_gone(snapshot)
+        {
+            *self = DialogState::None;
         }
     }
 }
@@ -71,6 +85,7 @@ pub(crate) fn view(
             remove_from_workspace::view(s, dialog, k, layer);
         }
         DialogState::RemoveWorkspace(dialog) => remove_workspace::view(s, dialog, k, layer),
+        DialogState::SkillPicker(picker) => skill_picker::view(s, picker, window, k, layer),
         DialogState::UpdateReview(dialog) => update_review::view(s, dialog, window, k, layer),
     }
 }

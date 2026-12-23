@@ -13,24 +13,7 @@ use skillbinder_proto::{Skill, SkillId, ValidationMessage, ValidationStatus};
 
 pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
     let id = &skill.id;
-    let update = s
-        .snapshot
-        .updates
-        .get(id)
-        .filter(|update| update.available())
-        .map(|update| {
-            let tooltip = match &update.failure {
-                Some(reason) => format!("Update available\nCouldn't update: {reason}"),
-                None => "Update available".to_owned(),
-            };
-            status_glyph(
-                format!("update-{id}"),
-                Status::Info,
-                &UPLOAD_CIRCLE,
-                tooltip,
-                k,
-            )
-        });
+    let update = update_mark(s, id, format!("update-{id}"), k);
     let new = skill.new.then(|| {
         let label = ChipTone::Accent.label("New", k).key(format!("new-{id}"));
         chip(ChipTone::Accent, [label], k)
@@ -53,6 +36,18 @@ pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
         .into_iter()
         .flatten()
         .collect()
+}
+
+/// The glyph of a skill whose source has a newer version, keyed `key`, its tooltip saying why the
+/// last update failed.
+pub(crate) fn update_mark(s: &State, id: &SkillId, key: String, k: &Kit) -> Option<El> {
+    let update = s.snapshot.updates.get(id)?;
+    let tooltip = match &update.failure {
+        Some(reason) => format!("Update available\nCouldn't update: {reason}"),
+        None => "Update available".to_owned(),
+    };
+    let glyph = || status_glyph(key, Status::Info, &UPLOAD_CIRCLE, tooltip, k);
+    update.available().then(glyph)
 }
 
 /// The validation glyph of a skill that passes with warnings, fails, or is blocked, its
