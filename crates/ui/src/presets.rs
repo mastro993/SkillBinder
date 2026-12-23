@@ -1,6 +1,13 @@
+mod looks;
+
+pub(crate) use looks::{color_name, glyph, glyph_name, workspace_glyph};
+
 use rune::Color;
 use rune_kit::Kit;
 use skillbinder_design::kit::Extra;
+use skillbinder_design::sidebar::{
+    PRESET_NEUTRAL_OPACITY, PRESET_TINT_OPACITY, PRESET_TINT_OPACITY_DARK,
+};
 use skillbinder_proto::{Preset, PresetColor, PresetId, PresetSwitch, SkillId};
 
 /// The chosen preset while it exists, otherwise the Default preset.
@@ -27,6 +34,16 @@ pub(crate) fn preset_ink(color: Option<PresetColor>, k: &Kit) -> Color {
         Some(PresetColor::Purple) => extra.preset_purple,
         Some(PresetColor::Pink) => extra.preset_pink,
         Some(PresetColor::Custom(rgb)) => Color::srgb(rgb.get()),
+    }
+}
+
+/// The active preset's row fill: its color, faint, or for a preset with no color the selection
+/// fill, fainter than a selected page's.
+pub(crate) fn active_fill(color: Option<PresetColor>, k: &Kit) -> Color {
+    match color {
+        None => k.c.pressed.alpha(PRESET_NEUTRAL_OPACITY),
+        Some(_) if k.dark => preset_ink(color, k).alpha(PRESET_TINT_OPACITY_DARK),
+        Some(_) => preset_ink(color, k).alpha(PRESET_TINT_OPACITY),
     }
 }
 

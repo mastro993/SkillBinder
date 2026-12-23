@@ -11,6 +11,7 @@ pub(crate) use ui::Ui;
 
 use crate::dialogs::DialogState;
 use crate::pages::Pages;
+use crate::shell::sidebar;
 use crate::tray::{self, ShowIcon, TrayState};
 use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
@@ -55,6 +56,12 @@ pub struct State {
     pub(crate) gate: Gate,
     pub(crate) tray: TrayState,
     pub(crate) attempts: Seq,
+    /// The sidebar's width, whether it shows, and its folded sections.
+    pub(crate) sidebar: crate::shell::sidebar::Layout,
+    /// The preferences asked for and not yet saved.
+    pub(crate) prefs: crate::preferences::Writes,
+    /// Workspace image icons, decoded off the UI thread.
+    pub(crate) images: crate::shell::sidebar::Images,
     /// Commands connected now, and requests still running (ADR 0022).
     pub(crate) connected: usize,
     open_failed: Option<String>,
@@ -75,6 +82,8 @@ pub(crate) struct WindowState {
     /// The progress strip of the blocking change, until it ends (ADR 0007).
     pub(crate) strip: Option<crate::strip::Strip>,
     pub(crate) toast: Option<crate::toasts::Toast>,
+    /// What the sidebar edits: its name fields, drags, and row menu.
+    pub(crate) sidebar: crate::shell::sidebar::Edits,
     /// Why the window's last change did not take effect, until a page or a change replaces it.
     pub(crate) error: Option<AppError>,
     /// The last Update all's outcome, from the window or the menu, until the page changes.
@@ -129,6 +138,7 @@ pub(crate) fn app_on(
         app = app.windowless().accessory();
     }
     let snapshot = snapshots.borrow().clone();
+    let sidebar = crate::shell::sidebar::Layout::new(&snapshot.preferences);
     let mut state = State {
         snapshot,
         svc: Services {
@@ -141,6 +151,9 @@ pub(crate) fn app_on(
         gate: Gate::default(),
         tray: TrayState::default(),
         attempts: Seq::new(),
+        sidebar,
+        prefs: crate::preferences::Writes::default(),
+        images: crate::shell::sidebar::Images::default(),
         connected: 0,
         open_failed: None,
         opening: launch == Launch::Window,
@@ -152,21 +165,24 @@ pub(crate) fn app_on(
     app.with_state(state)
 }
 
-fn menu() -> [MenuItem<State>; 2] {
-    let item = |title: &str, shortcut: &str, action: fn(&mut State, &mut Tx)| {
-        let item = MenuItem::new(title, action).menu("Go");
+/// The app menu's items: View > Toggle Sidebar (⌘B), Go > Back (⌘[) and Go > Forward (⌘]).
+pub(crate) fn menu() -> [MenuItem<State>; 3] {
+    let item = |menu: &str, title: &str, shortcut: &str, action: fn(&mut State, &mut Tx)| {
+        let item = MenuItem::new(title, action).menu(menu);
         match shortcut.parse() {
             Ok(shortcut) => item.key_equivalent(shortcut),
             Err(_) => item,
         }
     };
     [
-        item("Back", "mod+[", |s, _| s.navigate(Nav::back)),
-        item("Forward", "mod+]", |s, _| s.navigate(Nav::forward)),
+        item("View", "Toggle Sidebar", "mod+b", sidebar::toggle),
+        item("Go", "Back", "mod+[", sidebar::go_back),
+        item("Go", "Forward", "mod+]", sidebar::go_forward),
     ]
 }
 
 fn setup(s: &mut State, waker: Waker) {
+    s.images.start(waker.clone(), &s.snapshot);
     let mut snapshots = s.svc.snapshots.clone();
     s.svc.client.runtime().spawn(async move {
         while snapshots.changed().await.is_ok() {
@@ -191,6 +207,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     if changed {
         let finished = crate::pages::library::updates::finished(&s.snapshot, &latest).cloned();
         s.snapshot = latest;
+        s.images.follow(&s.snapshot);
         if let Some(window) = &mut s.window {
             window.nav.follow(&s.snapshot);
             window.update_outcome = finished.or(window.update_outcome.take());

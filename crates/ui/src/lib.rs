@@ -9,6 +9,7 @@ mod logos;
 mod name_field;
 mod pages;
 mod place_popover;
+mod preferences;
 mod presets;
 mod reorder;
 mod shell;

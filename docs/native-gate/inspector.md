@@ -28,6 +28,8 @@ rune inspect --socket <path> call quit '{"confirm":true}'
 - A key event takes its name, `{"type":"key","name":"Escape"}`; typing is `{"type":"type","text":"…"}`.
 - `snap` refuses to overwrite a file, and `quit` needs `confirm: true`.
 - `wait` matches visible text or a key, not an accessible description.
+- With the inspector open, Rune never shows the system's file and folder pickers: Add workspace and Choose Image… wait until `input` answers them with `{"type":"file-dialog","path":"<absolute path>"}` or `{"type":"file-dialog-cancel"}`. Launch without `--mcp` to check the system's own panel.
+- Send typing and the key that confirms it in separate `input` calls; in one batch a name field can save only its first character.
 
 A `native-test` build adds one keyed element, `test-controls`, on every page. Its custom accessibility actions hold a state real timing passes too fast to catch, as [activation progress](../features/native/activation-progress.md#native-test-controls) describes: `hold-strip`, `release-strip`, `hold-toast`, and `release-toast`. Run one with the tree's revision, `rune inspect --socket <path> action --revision <n> --key test-controls --action custom --custom-id hold-toast` (the MCP tool takes `"action":"custom","customId":"hold-toast"`); the element's description then says what is held, as `strip released, toast held`.
 

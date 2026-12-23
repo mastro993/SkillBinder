@@ -2,8 +2,8 @@
 //! `op` of its own. Every line the action writes, on the worker or on the threads its work moves
 //! to, carries that `op`, and its last line says how it ended and logs its error once (ADR 0032).
 
-use super::Engine;
-use crate::logging::{Area, Level};
+use super::{Engine, State};
+use crate::logging::{Area, Level, Logger};
 use skillbinder_proto::{AppResult, ErrorCategory};
 use std::{fmt::Display, future::Future, sync::atomic::Ordering, time::Instant};
 
@@ -173,44 +173,103 @@ impl Engine {
         T: Send + 'static,
         F: Future<Output = AppResult<T>> + Send + 'static,
     {
+        let (engine, lines) = self.begin(action);
+        lines.started(subject);
+        let work = body(engine);
+        async move {
+            let result = work.await;
+            lines.ended(&result);
+            result
+        }
+    }
+
+    /// Runs `operation` on the worker as `action`, queued once this returns, so actions queued
+    /// in turn run in that order. The caller never waits, not even for room in the log: the
+    /// worker writes the lines, so they are there even when a quit drops the returned future.
+    pub(crate) fn queued_action<T, O>(
+        &self,
+        action: Action,
+        operation: O,
+    ) -> impl Future<Output = AppResult<T>> + Send + use<T, O>
+    where
+        T: Send + 'static,
+        O: FnOnce(&mut State) -> AppResult<T> + Send + 'static,
+    {
+        let (engine, lines) = self.begin(action);
+        let written = lines.clone();
+        let work = engine.queue(move |state| {
+            written.started(Vec::new());
+            let result = operation(state);
+            written.ended(&result);
+            Ok(result)
+        });
+        async move {
+            // An outer error means the worker never ran it, so nothing says how it ended yet.
+            work.await.unwrap_or_else(|error| {
+                let result = Err(error);
+                lines.ended(&result);
+                result
+            })
+        }
+    }
+
+    /// An engine under the session's next `op`, and the lines of `action`, which carry it too.
+    fn begin(&self, action: Action) -> (Self, Lines) {
         let op = self.owner.ops.fetch_add(1, Ordering::Relaxed) + 1;
+        let log = self.log.for_op(op);
         let engine = Self {
             owner: self.owner.clone(),
-            log: self.log.for_op(op),
+            log: log.clone(),
         };
-        let log = engine.log.clone();
-        let (area, [started, finished, failed, stopped]) = (action.area(), action.messages());
-        let level = match action.trail() {
+        let begun = Instant::now();
+        (engine, Lines { log, action, begun })
+    }
+}
+
+/// The lines an action writes for itself: that it started, and how it ended.
+#[derive(Clone)]
+struct Lines {
+    log: Logger,
+    action: Action,
+    begun: Instant,
+}
+
+impl Lines {
+    fn level(&self) -> Option<Level> {
+        match self.action.trail() {
             Trail::Change => Some(Level::Info),
             Trail::Detail => Some(Level::Debug),
             Trail::Job => None,
-        };
-        if let Some(level) = level {
-            let mut line = log.event(level, area, started);
+        }
+    }
+
+    fn started(&self, subject: Subject) {
+        let [started, ..] = self.action.messages();
+        if let Some(level) = self.level() {
+            let mut line = self.log.event(level, self.action.area(), started);
             for (name, value) in subject {
                 line = line.field(name, value);
             }
         }
-        let begun = Instant::now();
-        let work = body(engine);
-        async move {
-            let result = work.await;
-            match &result {
-                Ok(_) => {
-                    if let Some(level) = level {
-                        log.event(level, area, finished).took(begun);
-                    }
-                }
-                Err(error) if error.category == ErrorCategory::Cancelled => {
-                    log.event(Level::Debug, area, stopped).took(begun);
-                }
-                Err(error) => {
-                    log.event(Level::Error, area, failed)
-                        .took(begun)
-                        .error(error);
+    }
+
+    fn ended<T>(&self, result: &AppResult<T>) {
+        let (area, [_, finished, failed, stopped]) = (self.action.area(), self.action.messages());
+        match result {
+            Ok(_) => {
+                if let Some(level) = self.level() {
+                    self.log.event(level, area, finished).took(self.begun);
                 }
             }
-            result
+            Err(error) if error.category == ErrorCategory::Cancelled => {
+                self.log.event(Level::Debug, area, stopped).took(self.begun);
+            }
+            Err(error) => {
+                self.log
+                    .event(Level::Error, area, failed)
+                    .took(self.begun)
+                    .error(error);
+            }
         }
     }
 }

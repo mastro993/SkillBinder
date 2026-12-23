@@ -1,5 +1,5 @@
 use super::name_order;
-use skillbinder_proto::{AppSnapshot, Skill, Workspace};
+use skillbinder_proto::{AppSnapshot, PresetId, Skill, Workspace};
 
 /// The library skills `workspace` holds, by name.
 pub(crate) fn workspace_skills<'a>(
@@ -7,6 +7,19 @@ pub(crate) fn workspace_skills<'a>(
     workspace: &Workspace,
 ) -> Vec<&'a Skill> {
     sorted(snapshot, |skill| workspace.skills.contains_key(&skill.id))
+}
+
+/// The library skills the page of your agents `ids` lists: those the `active` preset holds for
+/// any of them, by name. The sidebar counts the same list.
+pub(crate) fn agent_skills<'a>(
+    snapshot: &'a AppSnapshot,
+    active: &PresetId,
+    ids: &[String],
+) -> Vec<&'a Skill> {
+    sorted(snapshot, |skill| {
+        let targets = skill.presets.get(active);
+        targets.is_some_and(|targets| ids.iter().any(|id| targets.includes(id)))
+    })
 }
 
 fn sorted(snapshot: &AppSnapshot, keep: impl Fn(&Skill) -> bool) -> Vec<&Skill> {
