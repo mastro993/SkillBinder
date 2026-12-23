@@ -13,7 +13,7 @@ The user clicks Update on `pdf` and sees, before anything is written, that its u
 ## Scope
 
 In:
-- A review dialog behind Update on one skill: its card, its page header, and its row's context menu.
+- A review dialog behind Update on one skill: its page header, and its row's or tile's context menu in Library.
 - Reloading the review when the source or the library content moved before Update.
 - `skillbinder update <slug>… --diff` and the MCP server's `update_skills` `diff` action, both read-only.
 
@@ -40,7 +40,7 @@ Out:
 - **A5** After Update, the dialog closes and the page shows today's "Updated 1 · 0 failed" or "Couldn't update: <reason>" (R11). *If wrong:* keep the dialog open with the error.
 - **A6** `update <slug>… --diff` prints, for each named skill with an update, a header line (`pdf: github.com/anthropics/skills · skills/pdf · 5 files changed, +29 −8`) and then its patch, in plain text. With `--json` it prints the reviews. A named skill without an update gets "<slug> has no update.". The flag conflicts with `--all`. *If wrong:* other output.
 - **A7** `--diff` and the `diff` action need Git (command line rule 5). They answer while a change runs, and the engine runs them after it.
-- **A8** A file's executable bit is part of its content in the patch (`old mode`, `new mode`), and the dialog shows it as Kit renders extended headers.
+- **A8** A file's executable bit is part of its content in the patch (`old mode`, `new mode`), and the file's header in the dialog shows it as "mode 100644 → 100755".
 
 ## Behavior
 
@@ -52,7 +52,7 @@ Out:
    - When the fetched tree equals the reviewed tree and the library content's digest equals the reviewed digest, it replaces the skill exactly as Update does today: one journal, the new record, managed copies rewritten, and a scan.
    - Otherwise it writes nothing and returns the new review from that checkout. The dialog shows it with the source-moved notice (R9).
 6. **Cancel.** Cancel, Escape, the backdrop, and the close button discard the review. The staging checkout is removed when the review is built, so nothing is left behind.
-7. **Busy.** While a blocking change, an import, Update all, or a Git operation runs, the card's, page's, and menu's Update stay inactive, as today. In an open review, Update is inactive while one of these runs, and it becomes active again when the change ends.
+7. **Busy.** While a blocking change, an import, Update all, or a Git operation runs, the page's and menu's Update stay inactive, as today. In an open review, Update is inactive while one of these runs, and it becomes active again when the change ends.
 8. **Command line.** `update <slug>… --diff` and `update_skills` `diff` build the same reviews and print them (A6). They hold nothing and change nothing.
 
 ## Design
@@ -78,15 +78,16 @@ sequenceDiagram
 - **Engine** (behaviors 1–5): a new `crates/engine/src/sources/review.rs`.
   - `State::review_update(id)` reuses `update_skill`'s fetch, `checkout`, and `refusal`, and returns the review.
   - `State::update_reviewed(reviewed)` refactors `apply.rs`'s `update_skill` so that the checkout is compared with `from` and `to` before `replace`. A mismatch builds the review from the same checkout, with no second fetch.
-  - The patch is built in-process with `similar` (a line diff over lines ending at `\n`, as Kit reads them, each text file's whole text as context so `DiffView` can unfold every stretch it folds past three lines, `diff --git a/<path> b/<path>` headers), and `DiffFile::parse` in Kit reads it. A file with a NUL byte in its first 8,000 bytes, or one that is not UTF-8, is binary, as Git decides. Paths are relative to the skill folder, with `/` separators.
+  - The patch is built in-process with `similar` (a line diff over lines ending at `\n`, as rune-kit reads them, each text file's whole text as context so the dialog can unfold every stretch it folds past three lines, `diff --git a/<path> b/<path>` headers), and rune-kit's `diff::parse_folded` reads it. A file with a NUL byte in its first 8,000 bytes, or one that is not UTF-8, is binary, as Git decides. Paths are relative to the skill folder, with `/` separators.
   - Logs under `Area::Update`: `review built` with slug, files, and bytes, and `review moved`.
-  - Workspace dependency `similar = "2.7"` (already locked through GPUI Kit), added to the engine's row in `xtask/src/graph.rs` (ADR 0037).
-- **Client**: `Client::review_update(id)` and `Client::update_reviewed(reviewed)` on the runtime, like `update_skills`. `update_reviewed` refreshes and scans on `Updated`; the window's `Effect::Reviewed` closes the dialog and shows the outcome, or shows a `Moved` review.
-- **Design system** (R3–R4): a new organism `crates/design/src/diff_view.rs`, `DiffView`. It wraps Kit's `Diff` over a caller-owned `Entity<DiffState>` in `DiffMode::Unified` with line numbers, the change background, folded context, and token colors. It has a test-window test, a gallery entry, and a README catalog row. It is domain-free, so it holds no slug or source.
+  - Workspace dependency `similar = "2.7"`, added to the engine's row in `xtask/src/graph.rs` (ADR 0037).
+- **Client**: `Client::review_update(id)` and `Client::update_reviewed(reviewed)` on the runtime, like `update_skills`. `update_reviewed` refreshes and scans on `Updated`; the dialog then closes and the page shows the outcome, or the dialog shows a `Moved` review.
+- **Design system** (R3–R4): the organism `crates/design/src/diff_view.rs`. `changed_files` reads a patch into rune-kit's `PreparedDiff`, off the UI thread, with an escape character shown as `␛` so that it hides nothing. `diff_view` draws rune-kit's `DiffView`, unified and wrapped, over a `DiffState` the window's state keeps and hands over through the trait `KeepsDiff`; the same trait says why a file shows no lines (R5). The file headers, the "<N> unchanged lines" rows, and the `+` and `−` signs are the crate's own, with the app's icons. It has headless tests, a story, and a README catalog row, and holds no slug or source.
 - **UI** (R1–R13):
-  - `crates/ui/src/native_view/update_review.rs` (with `update_review/` submodules if it grows) adds `DialogState::UpdateReview`, whose state is `Fetching`, `Ready { review, diff: Entity<DiffState>, notice }`, `Failed { message, retry }`, or `Updating`.
-  - `library_updates.rs`'s `update_button` and the context menu's `update-skill` item open it, in place of `update(vec![id])`. `update(...)` stays for Update all's per-skill path, if nothing else calls it.
-  - The footer uses `DialogFooter`, and the notices use `Notice`.
+  - `crates/ui/src/dialogs/update_review.rs` holds the dialog, `DialogState::UpdateReview`. Its phase is `Fetching`, `Ready { review, moved, updating }`, or `Failed` with whether Retry can help. A fetch or an Update carries an attempt, so one that lands after its dialog closed, or after a newer one started, shows nothing.
+  - While Update runs, the gate refuses other work and the dialog holds the page, so only its landing ends it (R11).
+  - Changes whose patch does not hold exactly the listed files, in order, are refused with "These changes could not be shown.", so what the user approves is what the lines show.
+  - A skill page's header (`pages/skill/header.rs`) and a row's or tile's menu in Library (`pages/library/skill_menu.rs`) open it, and get the focus back once it closes.
 - **Command line and MCP** (behavior 8): `update` gains `--diff` (clap `conflicts_with = "all"`), a `Find` request that answers `Output::Reviews(ReviewsOutput { reviews: Vec<UpdateReview>, current })`, `current` naming the skills without an update; JSON names a review's `id` `slug`. `apps/cli/src/mcp/inputs/updates.rs` gains `diff`, with `skill_slugs`, which returns `reviews`.
 - **Rollout**: no stored data, schema, or flag. Update's behavior changes in one release.
 
@@ -110,12 +111,11 @@ Fixture: a local bare repository holds `skills/pdf`. The library's `pdf` records
 ## Slices
 
 1. **Review before Update in the window.**
-   - Delivers: the proto types, `sources/review.rs` with the patch builder, `update_reviewed`, the client calls, the design system's `DiffView`, and the review dialog behind every single-skill Update.
+   - Delivers: the proto types, `sources/review.rs` with the patch builder, `update_reviewed`, the client calls, the design system's diff view, and the review dialog behind every single-skill Update.
    - Checks: 1–10, 12.
    - Tests:
      - engine tests in `crates/engine/tests/updates.rs` against local bare remotes: the files and patch, binary and too-large entries, the cap, the source and library moving, refusals, and no staging left;
-     - patch-builder unit tests that Kit's `DiffFile::parse` reads every shape back;
-     - `DiffView`'s test-window test;
+     - headless tests of the diff view in `crates/design` and of the dialog in `crates/ui/src/dialogs/update_review/tests.rs`;
      - a native check on a development world: open, Update, Cancel, and drift.
    - Docs: `docs/features/native/library-and-organization.md` (Skill updates), `library-rows.md` (the card and menu Update), the glossary's update entry, `docs/architecture/native.md` if state flow changes, and the design system README.
    - Depends on: nothing.
