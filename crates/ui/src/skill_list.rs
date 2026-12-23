@@ -5,6 +5,7 @@
 
 pub(crate) mod item;
 mod marks;
+pub(crate) mod opener;
 pub(crate) mod plugin_item;
 pub(crate) mod skill_menu;
 pub(crate) mod toolbar;
