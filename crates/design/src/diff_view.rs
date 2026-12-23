@@ -1,9 +1,9 @@
 //! Organism. A patch's files in one scrolling list, unified, over rune-kit's `DiffView`: each
 //! file under a sticky header with a fold chevron, its mark (A added, M changed, D removed), its
-//! path, and its figures. A line shows its old and new numbers, a `+` or `−`, and the kit's change
-//! background; long lines wrap, and a long unchanged stretch folds into one row that unfolds on
-//! a press. The window's state keeps the [`DiffState`], and [`changed_files`] reads the patch into
-//! one off the UI thread.
+//! path, its change of mode, such as a script made executable, and its figures. A line shows its
+//! old and new numbers, a `+` or `−`, and the kit's change background; long lines wrap, and a long
+//! unchanged stretch folds into one row that unfolds on a press. The window's state keeps the
+//! [`DiffState`], and [`changed_files`] reads the patch into one off the UI thread.
 
 use crate::icons::{ARROW_DOWN, ARROW_RIGHT};
 use crate::tokens::{icon as glyph, radius, space, text as style};
@@ -75,6 +75,7 @@ pub fn diff_view<S: KeepsDiff>(key: &str, s: &S, k: &Kit) -> El {
 fn header<S: KeepsDiff>(diff: &DiffState, file: usize, collapsed: bool, k: &Kit) -> El {
     let changed = &diff.files()[file];
     let path = changed.path();
+    let (added, removed) = (changed.additions(), changed.deletions());
     let (mark, name, tone) = match changed.status {
         FileStatus::Added => ("A", "Added", k.c.success.fg),
         FileStatus::Deleted => ("D", "Removed", k.c.danger.fg),
@@ -110,7 +111,8 @@ fn header<S: KeepsDiff>(diff: &DiffState, file: usize, collapsed: bool, k: &Kit)
                 .min_w(0.0)
                 .grow(1.0),
         )
-        .child(figures(changed.additions(), changed.deletions(), k));
+        .children(mode_change(changed).map(|change| mono(change, k.c.text_muted)))
+        .children((added + removed > 0).then(|| figures(added, removed, k)));
     col()
         .w_full()
         .h(HEADER_HEIGHT)
@@ -191,11 +193,17 @@ fn note(words: String, k: &Kit) -> El {
     row().w_full().px(space::LG).py(space::MD).child(words)
 }
 
+/// `mode 100644 → 100755`, when `file` changes its mode.
+fn mode_change(file: &FileDiff) -> Option<String> {
+    let (old, new) = (file.old_mode.as_ref()?, file.new_mode.as_ref()?);
+    (old != new).then(|| format!("mode {old} → {new}"))
+}
+
 /// Why `file` has no lines when the caller does not know.
 fn no_lines(file: &FileDiff) -> &'static str {
-    match (&file.old_mode, &file.new_mode) {
-        (Some(old), Some(new)) if old != new => "File mode changed",
-        _ => "Empty file",
+    match mode_change(file) {
+        Some(_) => "Only the file's mode changes",
+        None => "Empty file",
     }
 }
 
@@ -329,9 +337,19 @@ mod tests {
     #[test]
     fn a_file_without_lines_says_why() {
         let texts = read(&sample(false), "text");
-        for why in ["Binary file changed", "File mode changed"] {
+        for why in ["Binary file changed", "Only the file's mode changes"] {
             assert!(texts.iter().any(|text| text == why), "{why}: {texts:?}");
         }
+    }
+
+    #[test]
+    fn a_change_of_mode_shows_beside_changed_lines_too() {
+        const PATCH: &str = "diff --git a/a.sh b/a.sh\nold mode 100644\nnew mode 100755\n--- a/a.sh\n+++ \
+                     b/a.sh\n@@ -1,1 +1,1 @@\n-one\n+two\n";
+        let rt = window(|| changed_files(PATCH).into_state(), view, false);
+        let texts = read(&rt, "text");
+        assert!(texts.iter().any(|text| text == "mode 100644 → 100755"));
+        assert_eq!(read(&rt, "listitem").len(), 2, "both lines show");
     }
 
     #[test]
