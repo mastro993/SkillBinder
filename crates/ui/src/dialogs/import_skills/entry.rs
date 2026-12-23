@@ -15,7 +15,7 @@ pub(crate) fn scan_button(s: &State, k: &Kit) -> El {
     let found = found_count(&s.snapshot);
     let blocked = s.gate.blocked(&s.snapshot);
     let label = format!("Scan for skills, {found} not in library");
-    let scan = |s: &mut State| open(s, "library-scan");
+    let scan = |s: &mut State| open(s, "library-scan", None);
     let button = match found {
         0 => IconButton::new(&FOLDER_SEARCH)
             .variant(IconButtonVariant::Ghost)
@@ -46,7 +46,7 @@ pub(crate) fn scan_action(s: &State, k: &Kit) -> El {
         .variant(ButtonVariant::Submit)
         .control_size(ControlSize::Small)
         .aria_disabled(s.gate.blocked(&s.snapshot))
-        .on_press(|s: &mut State| open(s, "library-empty-scan"))
+        .on_press(|s: &mut State| open(s, "library-empty-scan", None))
         .build(k)
         .key("library-empty-scan")
 }

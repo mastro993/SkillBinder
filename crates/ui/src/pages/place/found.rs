@@ -1,9 +1,10 @@
 //! A found skill's row or grid tile, which opens nothing, since a found skill has no page: its
 //! slug with its validation glyph and a Not in library chip, or for an ignored skill an Ignored
 //! chip with the slug and description dimmed; its description; and where it was found. It ends
-//! with Ignore, or Stop ignoring, shown while it is hovered or holds the focus.
+//! with Ignore and Import…, or Stop ignoring, shown while it is hovered or holds the focus.
 
 use super::{Listing, ignoring};
+use crate::dialogs::import_skills;
 use crate::pages::workspace::targets::NAME_SEPARATOR;
 use crate::place::Resolved;
 use crate::skill_list::item::{description, lines, slug};
@@ -16,6 +17,7 @@ use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::LibraryView;
+use std::collections::BTreeSet;
 
 pub(super) fn view(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
     let shown = found.shown;
@@ -81,32 +83,44 @@ pub(super) fn view(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
         .children(ignoring::flashing(listing.s, found.key, k))
 }
 
-/// Ignore, or Stop ignoring for an ignored skill.
+/// Ignore and Import…, which opens the Import skills dialog with only this skill; or Stop ignoring
+/// for an ignored skill.
 fn buttons(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
+    let s = listing.s;
     let (slug, key) = (found.shown.slug.clone(), found.key.to_owned());
-    let refused = listing.s.gate.blocked_or_syncing(&listing.s.snapshot);
-    let button = |label: &'static str, name: String, variant| {
+    let blocked = s.gate.blocked(&s.snapshot);
+    let refused = s.gate.blocked_or_syncing(&s.snapshot);
+    let button = |label: &'static str, name: String, inert: bool| {
         Button::new(name)
-            .variant(variant)
+            .variant(ButtonVariant::Outline)
             .control_size(ControlSize::Small)
             .label_with(move |font, ink| text(label).font(font).color(ink))
-            .aria_disabled(refused)
+            .aria_disabled(inert)
     };
-    let shown = match found.ignored {
-        true => {
-            let name = format!("Stop ignoring {slug}");
-            button("Stop ignoring", name, ButtonVariant::Outline)
-                .on_press(move |s: &mut State| ignoring::stop(s, slug.clone(), key.clone()))
-                .build(k)
-                .key(format!("found-stop-ignoring-{}", found.key))
-        }
-        false => button("Ignore", format!("Ignore {slug}"), ButtonVariant::Ghost)
+    let shown = if found.ignored {
+        let stop = button("Stop ignoring", format!("Stop ignoring {slug}"), refused)
+            .on_press(move |s: &mut State| ignoring::stop(s, slug.clone(), key.clone()))
+            .build(k)
+            .key(format!("found-stop-ignoring-{}", found.key));
+        vec![stop]
+    } else {
+        let opener = format!("found-import-{key}");
+        let import = button("Import…", format!("Import {slug}"), blocked)
+            .on_press({
+                let (opener, only) = (opener.clone(), BTreeSet::from([key.clone()]));
+                move |s: &mut State| import_skills::open(s, &opener, Some(only.clone()))
+            })
+            .build(k)
+            .key(opener);
+        let ignore = button("Ignore", format!("Ignore {slug}"), refused)
+            .variant(ButtonVariant::Ghost)
             .help("Ignore everywhere: never offered for import")
             .on_press(move |s: &mut State| ignoring::ignore(s, vec![slug.clone()]))
             .build(k)
-            .key(format!("found-ignore-{key}")),
+            .key(format!("found-ignore-{key}"));
+        vec![ignore, import]
     };
-    row().gap(space::XS).child(shown).group_opacity(0.0, 1.0)
+    row().gap(space::XS).children(shown).group_opacity(0.0, 1.0)
 }
 
 /// Where the skill was found: on a workspace's page the directories holding it there, then on

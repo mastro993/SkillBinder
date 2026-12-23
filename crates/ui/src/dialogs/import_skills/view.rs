@@ -46,7 +46,7 @@ pub(in crate::dialogs) fn view(
         .height(height)
         .click_outside(false)
         .on_close(close)
-        .focus_return(dialog.opener)
+        .focus_return(dialog.opener.as_str())
         .child(body)
         .footer(footer(s, dialog, k))
         .build(k, layer);
