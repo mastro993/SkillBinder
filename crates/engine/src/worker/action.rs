@@ -185,7 +185,7 @@ impl Engine {
 
     /// Runs `operation` on the worker as `action`, queued once this returns, so actions queued
     /// in turn run in that order. The caller never waits, not even for room in the log: the
-    /// worker writes the started line, and the returned future the last one.
+    /// worker writes the lines, so they are there even when a quit drops the returned future.
     pub(crate) fn queued_action<T, O>(
         &self,
         action: Action,
@@ -196,15 +196,20 @@ impl Engine {
         O: FnOnce(&mut State) -> AppResult<T> + Send + 'static,
     {
         let (engine, lines) = self.begin(action);
-        let started = lines.clone();
+        let written = lines.clone();
         let work = engine.queue(move |state| {
-            started.started(Vec::new());
-            operation(state)
+            written.started(Vec::new());
+            let result = operation(state);
+            written.ended(&result);
+            Ok(result)
         });
         async move {
-            let result = work.await;
-            lines.ended(&result);
-            result
+            // An outer error means the worker never ran it, so nothing says how it ended yet.
+            work.await.unwrap_or_else(|error| {
+                let result = Err(error);
+                lines.ended(&result);
+                result
+            })
         }
     }
 

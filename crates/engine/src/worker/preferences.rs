@@ -25,7 +25,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use crate::{lifecycle::EngineConfig, logging::Logger, worker::Engine};
-    use skillbinder_proto::Preferences;
+    use skillbinder_proto::{ErrorCategory, Preferences};
     use std::{fs, sync::mpsc};
 
     #[tokio::test]
@@ -50,21 +50,27 @@ mod tests {
             })
         };
         let (first, last) = (save(300.0), save(320.0));
-        let started = || {
+        let written = |line: &str| {
             log.flush();
             let file = temp.path().join("data/logs/skillbinder.log");
             let text = fs::read_to_string(file).unwrap();
-            text.matches("preferences save started").count()
+            text.matches(line).count()
         };
-        assert_eq!(started(), 0, "the caller writes no line");
+        let (started, finished) = ("preferences save started", "preferences save finished");
+        assert_eq!(written(started), 0, "the caller writes no line");
         release.send(()).unwrap();
         held.await.unwrap();
-        // The futures have not run, yet both saves land in order.
+        // The futures never run, as when a quit drops them, yet both saves land in order and
+        // their outcomes are in the log.
         let stored = engine.snapshot().await.unwrap().preferences;
         assert_eq!(stored.sidebar_width, 320.0);
-        assert_eq!(started(), 2);
-        last.await.unwrap();
-        first.await.unwrap();
+        let refused = save(f32::NAN);
         engine.shutdown().await.unwrap();
+        drop((first, last, refused));
+        assert_eq!((written(started), written(finished)), (3, 2));
+        assert_eq!(written("preferences save failed"), 1);
+        // One asked for after the quit never runs, and its future says so.
+        let late = save(330.0).await;
+        assert!(matches!(late, Err(error) if error.category == ErrorCategory::Cancelled));
     }
 }
