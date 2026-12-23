@@ -203,6 +203,11 @@ hugeicon!(
     "LibrariesIcon"
 );
 hugeicon!(
+    /// An arrow into a tray: Import found….
+    IMPORT,
+    "ImportIcon"
+);
+hugeicon!(
     /// A branching line: Sync.
     GIT_BRANCH,
     "GitBranchIcon"

@@ -6,12 +6,13 @@ use crate::breadcrumb::{breadcrumb, crumb};
 use crate::chip::{ChipTone, chip};
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::EmptyState;
-use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, UPLOAD_CIRCLE};
+use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, PLUS, UPLOAD_CIRCLE};
 use crate::library::AVATAR_LIMIT;
 use crate::logo::Logo;
 use crate::markdown::skill_file;
 use crate::section_header::section_header;
 use crate::skill_card::skill_card;
+use crate::split_button::SplitButton;
 use crate::status_glyph::{Status, status_glyph};
 use crate::toggle_chip::ToggleChip;
 use crate::tokens::{icon, space, text as style};
@@ -125,6 +126,18 @@ pub(super) fn section_headers(k: &Kit) -> El {
         .child(section_header("workspaces", "Workspaces", None, k))
         .child(section_header("agents", "Your agents", Some(add), k));
     story(k, sample)
+}
+
+/// A split button, and one that does nothing now.
+pub(super) fn split_buttons(k: &Kit) -> El {
+    let split = |key: &str, inert: bool| {
+        SplitButton::new(key, "Add skill", "More ways to add")
+            .icon(&PLUS)
+            .inert(inert)
+            .build(k, |half| half)
+    };
+    let each = [split("active", false), split("inert", true)];
+    story(k, row().gap(space::XL).items_center().children(each))
 }
 
 /// A tile as it is while active and as an inactive skill's.
