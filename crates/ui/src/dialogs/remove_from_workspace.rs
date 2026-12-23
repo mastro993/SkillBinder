@@ -7,6 +7,7 @@ use crate::removal;
 use crate::state::State;
 use rune::El;
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
+use skillbinder_design::dialog::CONFIRM_WIDTH;
 use skillbinder_proto::{SkillId, WorkspaceId};
 
 pub(crate) struct RemoveFromWorkspace {
@@ -42,6 +43,7 @@ pub(super) fn view(s: &State, dialog: &RemoveFromWorkspace, k: &Kit, layer: &mut
     Dialog::new("remove-skill", format!("Remove {skill} from {name}?"))
         .open(true)
         .fit()
+        .width(CONFIRM_WIDTH)
         .on_close(close)
         .focus_return(format!("workspace-agents-{skill}"))
         .footer(footer(cancel, remove))

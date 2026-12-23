@@ -9,6 +9,7 @@ use crate::short_work;
 use crate::state::{State, WindowState};
 use rune::{El, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
+use skillbinder_design::dialog::PROMPT_WIDTH;
 use skillbinder_design::tokens::text as style;
 use skillbinder_proto::{AppResult, CopyChoice, ManagedCopy};
 
@@ -46,6 +47,7 @@ pub(super) fn view(s: &State, dialog: &CopyChanged, k: &Kit, layer: &mut Vec<El>
     Dialog::new("copy-changed", "You changed this skill here")
         .open(true)
         .fit()
+        .width(PROMPT_WIDTH)
         .body_padded(true)
         .on_close(close)
         .child(detail)
