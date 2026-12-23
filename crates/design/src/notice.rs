@@ -37,8 +37,10 @@ pub fn page_notice(
     message: impl Into<String>,
     k: &Kit,
 ) -> El {
-    let words = text(message.into()).key(key.into());
-    notice(status, style::BODY_SM, words.wrap().min_w(0.0).shrink(), k)
+    let key = key.into();
+    let frame = format!("{key}-notice");
+    let words = text(message.into()).key(key);
+    notice(status, style::BODY_SM, words.wrap().min_w(0.0).shrink(), k).key(frame)
 }
 
 fn notice(status: Status, font: TextStyle, words: El, k: &Kit) -> El {

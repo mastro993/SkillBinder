@@ -54,7 +54,7 @@ impl<'a> Entry<'a> {
             "" | "|" | "|-" | "|+" => ("", "\n"),
             inline => (inline, " "),
         };
-        let indent = |line: &&str| line.len() - line.trim_start().len();
+        let indent = |line: &&str| line.len() - line.trim_start_matches(' ').len();
         let shared = self.under.iter().filter(|line| !line.is_empty());
         let shared = shared.map(indent).min().unwrap_or(0);
         let under = self
@@ -147,6 +147,14 @@ mod tests {
         assert_eq!(
             fields("metadata:\n  version: 2\n  tags:\n    - pdf"),
             [field("metadata", "version: 2\ntags:\n  - pdf")]
+        );
+    }
+
+    #[test]
+    fn a_wide_space_is_text_not_indent() {
+        assert_eq!(
+            fields("a: ok\n  more\n \u{3000}hidden words"),
+            [field("a", "ok  more \u{3000}hidden words")]
         );
     }
 

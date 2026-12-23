@@ -63,6 +63,7 @@ pub fn diff_view<S: KeepsDiff>(key: &str, s: &S, k: &Kit) -> El {
         .scroll_bar(true)
         .build(s, k);
     col()
+        .key(format!("{key}-frame"))
         .w_full()
         .grow(1.0)
         .min_h(0.0)
