@@ -1,7 +1,8 @@
-//! A page's head and its header's actions.
+//! A page's head, its header's actions, and its toolbar in a narrow window.
 
 use super::{ATLAS, CLAUDE, UNIVERSAL, go, linked, on};
 use crate::snapshot_query::fixture::places;
+use crate::testing::World;
 
 #[test]
 fn a_head_names_the_place_and_its_directory() {
@@ -40,11 +41,34 @@ fn a_long_path_ends_before_the_headers_actions() {
     let mut snapshot = places().build();
     snapshot.workspaces[0].path = format!("/srv/{}", "checkouts/".repeat(40));
     let world = on(snapshot, ATLAS);
+    let ends = right(&world, "page-path");
+    assert!(ends <= rect(&world, "add-skill")[0], "{ends}");
+}
+
+#[test]
+fn the_toolbar_fits_its_page_at_every_window_width() {
+    let mut world = on(places().build(), ATLAS);
+    for width in (860..=1180).step_by(10) {
+        world.rt.set_viewport((width as f32, 728.0), 1.0);
+        world.frame();
+        world.frame();
+        let ends = right(&world, "skill-list-view");
+        let page = right(&world, "place");
+        assert!(
+            ends <= page + 0.5,
+            "at {width} it ends at {ends}, past {page}"
+        );
+    }
+    assert!(world.shows("place-filter"), "the widest shows the segments");
+}
+
+fn rect(world: &World, key: &str) -> [f32; 4] {
     let shown = world.rt.elements();
-    let rect = |key: &str| {
-        let found = shown.iter().find(|e| e.key.as_deref() == Some(key));
-        found.map_or_else(|| panic!("{key} shows"), |e| e.rect)
-    };
-    let [left, _, width, _] = rect("page-path");
-    assert!(left + width <= rect("add-skill")[0], "{left} + {width}");
+    let found = shown.iter().find(|e| e.key.as_deref() == Some(key));
+    found.map_or_else(|| panic!("{key} shows"), |e| e.rect)
+}
+
+fn right(world: &World, key: &str) -> f32 {
+    let [left, _, width, _] = rect(world, key);
+    left + width
 }

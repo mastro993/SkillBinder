@@ -235,3 +235,30 @@ fn it_follows_the_library_and_closes_once_its_place_is_gone() {
     world.pass(0.5);
     assert!(!world.shows(DIALOG));
 }
+
+#[test]
+fn many_folders_and_a_long_name_stay_inside_their_part_of_the_dialog() {
+    let mut filed = places();
+    for name in [
+        "Research",
+        "Databases",
+        "Release",
+        "Design",
+        "Reviews",
+        "Ops",
+    ] {
+        filed = filed.folder(&name.to_lowercase(), name);
+    }
+    let mut filed = filed.build();
+    filed.workspaces[0].name = "a workspace whose name is long ".repeat(6);
+    let world = open(filed, ATLAS);
+    let shown = world.rt.elements();
+    let rect = |key: &str| {
+        let found = shown.iter().find(|e| e.key.as_deref() == Some(key));
+        found.map_or_else(|| panic!("{key} shows"), |e| e.rect)
+    };
+    let right = |key: &str| rect(key)[0] + rect(key)[2];
+    assert!(right("picker-folders") <= rect("picker-selected")[0]);
+    assert!(right("picker-place") <= rect("picker-close")[0]);
+    assert!(right("picker-close") <= right(DIALOG));
+}

@@ -92,6 +92,7 @@ fn segments(
     let picked = ids.iter().position(|id| id.as_ref() == chosen);
     let mut control = SegmentedControl::new(&labels, picked)
         .fit()
+        .scrolls(true)
         .key("picker-folders")
         .label("Library folder");
     for (index, id) in ids.iter().enumerate() {

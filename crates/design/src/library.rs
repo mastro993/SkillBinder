@@ -29,8 +29,8 @@ pub const GRID_GAP: f32 = space::LG;
 pub const NARROW_LIST: f32 = 440.0;
 /// Below this content width a skill list's toolbar folds its segments into one menu button: the
 /// widest toolbar, a place page's, measured with its narrowest search, its four segments, the
-/// Updates chip, and List and Grid (583), with room for longer counts.
-pub const FOLD_SEGMENTS: f32 = 640.0;
+/// Updates chip, and List and Grid (683), with room for longer counts.
+pub const FOLD_SEGMENTS: f32 = 740.0;
 /// Below this width a grid tile counts a skill's workspaces in one chip.
 pub const NARROW_TILE: f32 = 200.0;
 /// Narrowest the toolbar's search gets before the toolbar folds or clips.

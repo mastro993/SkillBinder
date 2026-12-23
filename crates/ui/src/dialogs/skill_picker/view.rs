@@ -90,11 +90,14 @@ fn place_chip(s: &State, place: &Resolved, k: &Kit) -> El {
         Resolved::Workspace(_) => path,
     };
     let name = ChipTone::Outline.label(place.name(), k);
+    let name = name.truncate().shrink().min_w(0.0);
     chip(
         ChipTone::Outline,
         [place_icon(s, place, glyph::SM, k), name],
         k,
     )
     .key("picker-place")
+    .shrink()
+    .min_w(0.0)
     .help(help)
 }
