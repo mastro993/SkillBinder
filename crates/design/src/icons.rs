@@ -121,7 +121,7 @@ hugeicon!(
     "CodeFolderIcon"
 );
 hugeicon!(
-    /// A robot: your agents, as a place found skills are in.
+    /// A robot: your agents, as a place found skills are in or read a skill twice.
     ROBOT,
     "Robot01Icon"
 );
@@ -308,7 +308,7 @@ hugeicon!(
     "PackageIcon"
 );
 hugeicon!(
-    /// A preset glyph: a puzzle piece.
+    /// A puzzle piece: a preset glyph, and a plugin.
     PUZZLE,
     "PuzzleIcon"
 );
