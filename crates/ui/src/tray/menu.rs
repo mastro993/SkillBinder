@@ -239,7 +239,7 @@ fn skill_updates(snapshot: &AppSnapshot, gate: &Gate) -> Vec<TrayItem> {
             TrayItem::Action {
                 action: TrayAction::UpdateAll,
                 label: "Update all".into(),
-                enabled: !gate.refuses_update_all(snapshot),
+                enabled: !gate.blocked_or_syncing(snapshot),
                 checked: None,
                 shortcut: None,
             },

@@ -1,15 +1,17 @@
 //! A found skill's row or grid tile, which opens nothing, since a found skill has no page: its
 //! slug with its validation glyph and a Not in library chip, or for an ignored skill an Ignored
-//! chip with the slug and description dimmed; its description; and where it was found.
+//! chip with the slug and description dimmed; its description; and where it was found. It ends
+//! with Ignore, or Stop ignoring, shown while it is hovered or holds the focus.
 
-use super::Listing;
+use super::{Listing, ignoring};
 use crate::pages::workspace::targets::NAME_SEPARATOR;
 use crate::place::Resolved;
 use crate::skill_list::item::{description, lines, slug};
 use crate::skill_list::validation;
 use crate::snapshot_query::FoundRow;
+use crate::state::State;
 use rune::{El, el, row, text};
-use rune_kit::{Kit, ListRow};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ListRow};
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{space, text as style};
@@ -47,7 +49,8 @@ pub(super) fn view(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
             .truncate()
             .min_w(0.0)
     });
-    match listing.fit.layout {
+    let buttons = buttons(listing, found, k);
+    let drawn = match listing.fit.layout {
         LibraryView::List => {
             let about_line = description(about, found.ignored, k);
             let lines = lines([title, about_line].into_iter().chain(line));
@@ -56,15 +59,54 @@ pub(super) fn view(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
             ListRow::new(shown.slug.as_str())
                 .key(format!("found-row-{}", found.key))
                 .title_with(move |_, _| lines)
+                .trailing(buttons)
                 .build(k)
                 .description(read.collect::<Vec<_>>().join("\n"))
         }
         LibraryView::Grid => {
-            let footer = el().children(line);
+            let line = el().grow(1.0).min_w(0.0).children(line);
+            let footer = row()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(space::SM)
+                .items_center()
+                .child(line)
+                .child(buttons);
             skill_card(title, about, footer, found.ignored, k)
                 .key(format!("found-tile-{}", found.key))
         }
-    }
+    };
+    drawn
+        .hover_group()
+        .children(ignoring::flashing(listing.s, found.key, k))
+}
+
+/// Ignore, or Stop ignoring for an ignored skill.
+fn buttons(listing: &Listing, found: &FoundRow, k: &Kit) -> El {
+    let (slug, key) = (found.shown.slug.clone(), found.key.to_owned());
+    let refused = listing.s.gate.blocked_or_syncing(&listing.s.snapshot);
+    let button = |label: &'static str, name: String, variant| {
+        Button::new(name)
+            .variant(variant)
+            .control_size(ControlSize::Small)
+            .label_with(move |font, ink| text(label).font(font).color(ink))
+            .aria_disabled(refused)
+    };
+    let shown = match found.ignored {
+        true => {
+            let name = format!("Stop ignoring {slug}");
+            button("Stop ignoring", name, ButtonVariant::Outline)
+                .on_press(move |s: &mut State| ignoring::stop(s, slug.clone(), key.clone()))
+                .build(k)
+                .key(format!("found-stop-ignoring-{}", found.key))
+        }
+        false => button("Ignore", format!("Ignore {slug}"), ButtonVariant::Ghost)
+            .help("Ignore everywhere: never offered for import")
+            .on_press(move |s: &mut State| ignoring::ignore(s, vec![slug.clone()]))
+            .build(k)
+            .key(format!("found-ignore-{key}")),
+    };
+    row().gap(space::XS).child(shown).group_opacity(0.0, 1.0)
 }
 
 /// Where the skill was found: on a workspace's page the directories holding it there, then on

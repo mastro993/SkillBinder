@@ -8,10 +8,12 @@ mod agents_menu;
 mod end;
 mod found;
 mod head;
+mod ignoring;
 mod marks;
 #[cfg(test)]
 mod tests;
 
+use crate::flash::Flash;
 use crate::place::{Place, Resolved};
 use crate::presets::active_preset;
 use crate::shell::Page;
@@ -49,6 +51,15 @@ const SEGMENTS: [(&str, &str, PlaceStatus); 4] = [
 #[derive(Default)]
 pub(crate) struct PlacePage {
     pub(crate) filter: PlaceFilter,
+    /// The found skill whose row flashes, once Stop ignoring brought it back.
+    flash: Option<Flash>,
+}
+
+impl PlacePage {
+    /// The window left the page.
+    pub(crate) fn leave(&mut self) {
+        self.flash = None;
+    }
 }
 
 fn page(s: &mut State) -> Option<&mut PlacePage> {

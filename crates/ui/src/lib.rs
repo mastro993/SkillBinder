@@ -5,6 +5,7 @@
 mod activity;
 mod commands;
 mod dialogs;
+mod flash;
 mod logos;
 mod name_field;
 mod pages;

@@ -57,7 +57,7 @@ pub(super) fn control(s: &State, k: &Kit) -> El {
             .variant(IconButtonVariant::Ghost)
             .label("Update skills")
             .help("Update skills")
-            .aria_disabled(s.gate.refuses_update_all(snapshot))
+            .aria_disabled(s.gate.blocked_or_syncing(snapshot))
             .on_press(|s: &mut State| update_all(s))
             .build(k)
             .key("library-update-skills")
@@ -87,7 +87,7 @@ fn check_now(s: &mut State) {
 /// the window refuses it. The run reports its progress and outcome on the snapshot; a refused
 /// run shows in the window's error notice.
 pub(crate) fn update_all(s: &mut State) {
-    if s.gate.refuses_update_all(&s.snapshot) {
+    if s.gate.blocked_or_syncing(&s.snapshot) {
         return;
     }
     clear_error(s);

@@ -87,6 +87,7 @@ impl Pages {
         self.popover = None;
         self.menu = None;
         self.library.leave();
+        self.place.leave();
         self.skill = skill::SkillPage::default();
     }
 }

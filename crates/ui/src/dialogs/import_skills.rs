@@ -17,10 +17,10 @@ pub(super) use view::view;
 
 use super::DialogState;
 use crate::activity::{Activity, Landing};
+use crate::flash::Flash;
 use crate::pages::import::list::{Selection, default_ticks, groups, rows, selection, tick_all};
 use crate::state::{State, WindowState};
 use crate::strip;
-use ignore::Flash;
 use rune::TextEdit;
 use rune::machine::Attempt;
 use skillbinder_proto::{
