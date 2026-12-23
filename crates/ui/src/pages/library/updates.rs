@@ -4,16 +4,13 @@
 //! has. Update all reports on the snapshot, so its outcome reaches the page from the menu bar
 //! menu too, and shows above the list until the page changes.
 
-use crate::skill_updates::available;
+use crate::skill_updates::{CHECK_NEEDS_GIT, available};
 use crate::state::{Route, State};
 use rune::{El, el};
 use rune_kit::{IconButton, IconButtonVariant, Kit, ProgressCircle, Spinner};
 use skillbinder_design::icons::{REFRESH, UPLOAD_CIRCLE};
 use skillbinder_design::tokens::space;
 use skillbinder_proto::{AppSnapshot, UpdateOutcome};
-
-/// Why checking for updates is unavailable.
-const CHECK_NEEDS_GIT: &str = "Install Git to check for updates";
 
 pub(super) fn control(s: &State, k: &Kit) -> El {
     let snapshot = &s.snapshot;

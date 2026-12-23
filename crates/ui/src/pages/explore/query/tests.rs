@@ -1,5 +1,6 @@
 use super::*;
 use crate::snapshot_query::fixture::Fixture;
+use skillbinder_design::icons::{GITHUB, LOCK};
 use skillbinder_proto::{
     InstallAllOutcome, Repository, RepositoryId, SkillId, SkillSource, SkillsShResult,
     normalized_url,
@@ -149,6 +150,17 @@ fn install_all_counts_the_slugs_the_library_lacks_and_its_toast_sums_up() {
         failures(&repository, &outcome),
         "Couldn't install blocked: it is blocked."
     );
+}
+
+#[test]
+fn only_an_ssh_repository_shows_a_padlock() {
+    for (url, glyph) in [
+        ("https://github.com/acme/skills", &GITHUB),
+        ("git@github.com:acme/skills.git", &LOCK),
+        ("ssh://git@example.com/skills.git", &LOCK),
+    ] {
+        assert!(std::ptr::eq(repository_glyph(url), glyph), "{url}");
+    }
 }
 
 #[test]

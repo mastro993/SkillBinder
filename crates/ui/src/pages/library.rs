@@ -1,9 +1,9 @@
 //! Library (ADR 0042): the library's skills under the folder tabs in the header, narrowed by the
 //! toolbar's search and filters, as rows or grid tiles. A row's place trigger opens the place
 //! popover, its warning glyph the review of its copies, and its menu turns it on in the active
-//! preset or files it in a folder. The header checks for and runs skill updates, and its Scan for
-//! skills, like an empty library's, opens the Import skills dialog. The Plugins tab, the Add
-//! menu, and a row's Update come with their pages (#338, #335, #333).
+//! preset, opens the review of its update, or files it in a folder. The header checks for and
+//! runs skill updates, and its Scan for skills, like an empty library's, opens the Import skills
+//! dialog. The Plugins tab and the Add menu come with their pages (#338, #335).
 
 pub(crate) mod copies;
 pub(crate) mod dates;
@@ -22,16 +22,18 @@ pub(crate) use folders::tab_key;
 use crate::dialogs::{DeleteFolder, DialogState, import_skills};
 use crate::presets::resolved_active;
 use crate::shell::Page;
-use crate::snapshot_query::{LibraryFilter, Places, Query, filter_counts, library_skills};
-use crate::state::State;
+use crate::snapshot_query::{
+    LibraryFilter, Places, Query, filter_counts, library_skill, library_skills,
+};
+use crate::state::{State, WindowState};
 use rune::{Cx, El, PointerPress, TextEdit, col, text};
 use rune_kit::Kit;
 use skillbinder_design::library::FOLD_SEGMENTS;
 use skillbinder_design::{page, tokens::text as style};
 use skillbinder_proto::{AppSnapshot, FolderId, LibraryView, SkillId};
 
-/// Library's part of the window: what narrows the list, the open menu or popover, and the
-/// folders being edited or dragged. It lasts the session.
+/// Library's part of the window: what narrows the list, the open menu, and the folders being
+/// edited or dragged. It lasts the session.
 #[derive(Default)]
 pub(crate) struct LibraryPage {
     pub(crate) search: TextEdit,
@@ -42,8 +44,6 @@ pub(crate) struct LibraryPage {
     layout: Option<LibraryView>,
     pub(crate) folders: folders::Folders,
     menu: Option<Menu>,
-    /// The skill whose place popover is open.
-    pub(crate) popover: Option<SkillId>,
 }
 
 /// The menu open on the page.
@@ -61,17 +61,11 @@ enum Menu {
 }
 
 impl LibraryPage {
-    /// Follows `snapshot`: a popover or menu whose skill is gone closes, and a picked layout the
-    /// preference holds stops standing in for it.
+    /// Follows `snapshot`: a menu whose skill is gone closes, and a picked layout the preference
+    /// holds stops standing in for it.
     pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
-        let listed = |id: &SkillId| {
-            let library = snapshot.library.as_ref();
-            library.is_some_and(|library| library.library.skills.iter().any(|s| &s.id == id))
-        };
-        if self.popover.as_ref().is_some_and(|id| !listed(id)) {
-            self.popover = None;
-        }
-        if matches!(&self.menu, Some(Menu::Skill { id, .. }) if !listed(id)) {
+        let gone = |id: &SkillId| library_skill(snapshot, id).is_none();
+        if matches!(&self.menu, Some(Menu::Skill { id, .. }) if gone(id)) {
             self.menu = None;
         }
         if self.layout == Some(snapshot.preferences.library_view) {
@@ -79,9 +73,8 @@ impl LibraryPage {
         }
     }
 
-    /// The window left Library: its popover and menus close and a folder edit ends.
+    /// The window left Library: its menus close and a folder edit ends.
     pub(crate) fn leave(&mut self) {
-        self.popover = None;
         self.menu = None;
         self.folders.end_edit();
     }
@@ -113,11 +106,12 @@ pub(crate) fn ask_delete(s: &mut State, id: FolderId, revision: String) {
 /// toolbar, and the list under it.
 pub(crate) fn view(
     s: &State,
-    shown: &LibraryPage,
+    window: &WindowState,
     k: &Kit,
     cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> Page {
+    let shown = &window.pages.library;
     let Some(library) = &s.snapshot.library else {
         let loading = text("Loading the library…")
             .font(style::BODY_MD)
@@ -129,13 +123,14 @@ pub(crate) fn view(
     let active_id = active.map_or(&library.library.active_preset, |preset| &preset.id);
     let folders = &library.library.folders;
     let tab = (shown.tab.as_ref()).filter(|id| folders.iter().any(|folder| &folder.id == *id));
+    let popover = window.pages.popover.as_ref();
     let search = shown.search.text.trim().to_lowercase();
     let places = Places::new(&s.snapshot);
     let query = Query {
         folder: tab,
         search: &search,
         filter: shown.filter,
-        keep: shown.popover.as_ref(),
+        keep: popover,
     };
     let skills = library_skills(&s.snapshot, &places, active_id, query);
     let counts = filter_counts(&s.snapshot, &places, active_id, query);
@@ -147,6 +142,7 @@ pub(crate) fn view(
     let listing = list::Listing {
         s,
         shown,
+        popover,
         library,
         places: &places,
         active,

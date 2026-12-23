@@ -6,6 +6,7 @@
 mod driver;
 mod import;
 mod library;
+mod skill;
 mod strip;
 
 use crate::pages::agents::skills::{split_universal, your_agents};
@@ -129,8 +130,8 @@ fn walk(driver: &Driver, allow_unported: bool) -> Result<String, String> {
 fn steps(route: &Route) -> Option<Steps> {
     match route {
         Route::Library => Some(library::steps),
+        Route::Skill(_) => Some(skill::steps),
         Route::Explore
-        | Route::Skill(_)
         | Route::Workspace(_)
         | Route::Agent(_)
         | Route::Universal

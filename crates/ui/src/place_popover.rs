@@ -34,8 +34,9 @@ pub(crate) fn tile_group(skill: &SkillId) -> String {
     format!("tile-{skill}")
 }
 
-/// Where a trigger sits: a list row's trailing edge or a grid tile's leading edge, which the
-/// popover lines up with, and whether the row is too narrow to name a workspace.
+/// Where a trigger sits: the trailing edge of a list row or of a skill page's header, or a grid
+/// tile's leading edge, which the popover lines up with, and whether the row is too narrow to
+/// name a workspace.
 #[derive(Clone, Copy)]
 pub(crate) struct Fit {
     pub narrow: bool,
@@ -130,17 +131,18 @@ pub(crate) fn trigger(
 /// Opens `skill`'s popover, or closes it when it is open.
 fn toggle(s: &mut State, skill: &SkillId) {
     if let Some(window) = &mut s.window {
-        let page = &mut window.pages.library;
-        page.popover = match page.popover.as_ref() == Some(skill) {
+        let open = &mut window.pages.popover;
+        *open = match open.as_ref() == Some(skill) {
             true => None,
             false => Some(skill.clone()),
         };
     }
 }
 
-fn close(s: &mut State) {
+/// Closes the open popover, if one is.
+pub(crate) fn close(s: &mut State) {
     if let Some(window) = &mut s.window {
-        window.pages.library.popover = None;
+        window.pages.popover = None;
     }
 }
 

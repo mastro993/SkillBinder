@@ -3,7 +3,7 @@ use crate::activity::Activity;
 use crate::dialogs::DialogState;
 use crate::snapshot_query::fixture::{Fixture, HOME, id};
 use crate::testing::World;
-use rune::PointerPress;
+use rune::{Key, PointerPress};
 use skillbinder_proto::{
     AppSnapshot, CopyState, Drift, ManagedCopy, UpdateCheck, ValidationMessage, ValidationStatus,
 };
@@ -192,6 +192,36 @@ fn menu_at(world: &mut World, slug: &str) {
         }
     });
     world.frame();
+}
+
+#[test]
+fn a_rows_update_opens_only_its_own_review_and_changes_nothing() {
+    let mut snapshot = library();
+    snapshot.bootstrap.git_version = Some("2.47.0".into());
+    if let Some(zip) = snapshot.updates.get(&id("zip")).cloned() {
+        snapshot.updates.insert(id("sql"), zip);
+    }
+    let mut world = World::showing(snapshot.clone());
+    menu_at(&mut world, "sql");
+    assert!(!world.disabled("update-skill"));
+    world.rt.click("update-skill");
+    world.pass(0.5);
+    let elements = world.rt.elements();
+    let dialogs = elements.iter().filter(|e| e.role == "dialog");
+    let dialogs: Vec<_> = dialogs.filter_map(|e| e.label.as_deref()).collect();
+    assert_eq!(dialogs, ["Update sql"]);
+    assert!(world.rt.state.gate.attempt.is_none(), "nothing updates yet");
+    assert!(world.shows("update-zip") && world.shows("update-sql"));
+    world.press(Key::Escape);
+    world.pass(0.5);
+    assert!(world.focus_within("skill-row-sql"), "its row has the focus");
+
+    menu_at(&mut world, "pdf");
+    assert!(!world.shows("update-skill"), "pdf has no update");
+    snapshot.bootstrap.git_version = None;
+    world.publish(snapshot);
+    menu_at(&mut world, "zip");
+    assert!(world.disabled("update-skill"), "updating needs Git");
 }
 
 #[test]

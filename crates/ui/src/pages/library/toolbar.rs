@@ -5,6 +5,7 @@
 //! saved to preferences.
 
 use super::{LibraryPage, Menu, close_menu, page};
+use crate::place_popover;
 use crate::preferences;
 use crate::snapshot_query::{ActiveFilter, FilterCounts};
 use crate::state::State;
@@ -183,30 +184,30 @@ fn folded(bar: &Bar, k: &Kit, layer: &mut Vec<El>) -> El {
 fn pick_segment(s: &mut State, segment: ActiveFilter) {
     if let Some(page) = page(s) {
         page.filter.active = segment;
-        page.popover = None;
         page.menu = None;
     }
+    place_popover::close(s);
 }
 
 fn toggle_updates(s: &mut State) {
     if let Some(page) = page(s) {
         page.filter.updates = !page.filter.updates;
-        page.popover = None;
         page.menu = None;
     }
+    place_popover::close(s);
 }
 
 /// Shows `layout` at once and saves it to preferences in the background when it differs from the
 /// layout shown, so switching back before an earlier save lands still stores the last pick. A
 /// refused save shows in the error notice, and the layout saved before shows again.
 fn pick_layout(s: &mut State, layout: LibraryView) {
+    place_popover::close(s);
     let stored = s.snapshot.preferences.library_view;
     let Some(page) = page(s) else {
         return;
     };
     let shown = page.layout.unwrap_or(stored);
     page.layout = Some(layout);
-    page.popover = None;
     page.menu = None;
     if shown == layout {
         return;

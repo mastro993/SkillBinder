@@ -6,6 +6,7 @@
 
 use super::{LibraryPage, Menu, ask_delete, close_menu, page};
 use crate::name_field::NameField;
+use crate::place_popover;
 use crate::reorder::{Reorder, Span};
 use crate::short_work;
 use crate::state::State;
@@ -141,8 +142,8 @@ fn tab_button(name: &str, id: Option<&FolderId>, selected: bool, k: &Kit) -> El 
         .on_press(move |s: &mut State| {
             if let Some(page) = page(s) {
                 page.tab = tab.clone();
-                page.popover = None;
             }
+            place_popover::close(s);
         })
         .build(k)
         .role("tab")

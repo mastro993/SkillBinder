@@ -77,6 +77,13 @@ impl Entry {
     }
 }
 
+/// Library skill `id`, while the loaded library has it.
+pub(crate) fn library_skill<'a>(snapshot: &'a AppSnapshot, id: &SkillId) -> Option<&'a Skill> {
+    let library = snapshot.library.as_ref()?;
+    let skills = &library.library.skills;
+    skills.iter().find(|skill| &skill.id == id)
+}
+
 /// A workspace and the directories its line offers.
 pub(crate) struct WorkspaceEntries<'a> {
     pub workspace: &'a Workspace,
