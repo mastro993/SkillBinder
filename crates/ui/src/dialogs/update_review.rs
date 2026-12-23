@@ -76,7 +76,8 @@ impl UpdateReview {
     fn show(&mut self, diff: &mut DiffState, changes: Result<Changes, Failure>) {
         self.phase = match changes {
             Ok(changes) => {
-                *diff = DiffState::from_prepared(changes.diff);
+                // The kit redraws a line only when its state counts a new set of files.
+                let _ = diff.adopt_prepared(changes.diff);
                 Phase::Ready {
                     review: changes.review,
                     moved: changes.moved,
@@ -207,6 +208,9 @@ fn update(s: &mut State) {
     *updating = Some(attempt);
     let reviewed = ReviewedUpdate::from(review.as_ref());
     s.gate.attempt = Some(attempt);
+    if let Some(window) = &mut s.window {
+        window.error = None;
+    }
     let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
     s.svc.client.runtime().spawn(async move {
         let landing = land(&client, reviewed).await;

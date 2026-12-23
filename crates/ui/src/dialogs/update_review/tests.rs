@@ -10,8 +10,8 @@ use crate::testing::World;
 use rune::Key;
 use rune::machine::Attempt;
 use skillbinder_proto::{
-    AppSnapshot, FileChange, Moved, ReviewedFile, Shown, SkillSource, SyncAction, UpdateCheck,
-    UpdateOutcome, UpdateReview as Review,
+    AppError, AppSnapshot, FileChange, Moved, ReviewedFile, Shown, SkillSource, SyncAction,
+    UpdateCheck, UpdateOutcome, UpdateReview as Review,
 };
 
 const PATCH: &str = "\
@@ -150,6 +150,21 @@ fn read(world: &World, role: &str) -> Vec<String> {
     let elements = world.rt.elements().into_iter();
     let of_role = elements.filter(|e| e.role == role && !e.exiting);
     of_role.filter_map(|e| e.accessible_name).collect()
+}
+
+/// The changed lines the diff shows, such as `added line 3: Fill a form.`, in order.
+fn changed_lines(world: &World) -> Vec<String> {
+    let lines = read(world, "listitem").into_iter();
+    lines
+        .filter(|line| line.starts_with("added") || line.starts_with("removed"))
+        .collect()
+}
+
+/// pdf's review once its source reads `line` where [`review`]'s adds "Fill a form."
+fn adding(line: &str) -> Review {
+    let mut review = review();
+    review.patch = PATCH.replace("Fill a form.", line);
+    review
 }
 
 fn shows_line(world: &World, start: &str) -> bool {
@@ -308,8 +323,15 @@ fn enter_never_updates() {
 #[test]
 fn update_holds_the_dialog_until_it_lands_and_the_page_says_how_it_went() {
     let mut world = reviewing(review());
+    world.rt.update(|s, _| {
+        if let Some(window) = &mut s.window {
+            window.error = Some(AppError::stale("An earlier refusal."));
+        }
+    });
     press_update(&mut world);
     assert!(world.shows_text("Updating…"));
+    let error = world.rt.state.window.as_ref().and_then(|w| w.error.clone());
+    assert!(error.is_none(), "new work clears the last refusal");
     assert!(world.disabled("update-review-update"));
     assert!(world.disabled("update-review-cancel"));
     world.press(Key::Escape);
@@ -337,18 +359,34 @@ fn update_holds_the_dialog_until_it_lands_and_the_page_says_how_it_went() {
 
 #[test]
 fn changes_that_moved_replace_the_reviewed_ones_and_ask_again() {
-    let notes = [
+    let mut world = reviewing(review());
+    let moves = [
         (Moved::Source, "pdf's source changed while you were"),
         (Moved::Library, "pdf changed in your library while"),
     ];
-    for (moved, note) in notes {
-        let mut world = reviewing(review());
+    for (moved, note) in moves {
         press_update(&mut world);
-        let now = changes(review(), Some(moved));
+        let line = format!("{moved:?} moved.");
+        let now = changes(adding(&line), Some(moved));
         update_brings(&mut world, Landing::Shows(Box::new(now)));
         assert!(shows_line(&world, note));
+        assert_eq!(changed_lines(&world)[2], format!("added line 3: {line}"));
+        assert!(shows_line(&world, &line), "the line's text is drawn");
         assert!(!world.disabled("update-review-update"));
     }
+}
+
+#[test]
+fn a_second_review_shows_its_own_lines() {
+    let mut world = reviewing(review());
+    assert!(shows_line(&world, "Fill a form."));
+    world.press(Key::Escape);
+    world.frame();
+    world.rt.click("update-page-pdf");
+    world.frame();
+    fetch_brings(&mut world, changes(adding("Sign a form."), None));
+    assert!(shows_line(&world, "Sign a form."));
+    assert!(!shows_line(&world, "Fill a form."));
 }
 
 #[test]
