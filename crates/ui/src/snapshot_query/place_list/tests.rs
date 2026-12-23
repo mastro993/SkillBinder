@@ -178,7 +178,6 @@ fn an_empty_list_is_no_match_when_narrowed_and_nothing_otherwise() {
         (&orbit, "", ALL, None),
         (&docs, "", ALL, Some(Blank::Nothing)),
         (&docs, "zzz", ALL, Some(Blank::NoMatch)),
-        // A page with nothing to list keeps its own empty state under a carried filter.
         (&docs, "", carried, Some(Blank::Nothing)),
         (&orbit, "", on(PlaceStatus::OnHere), Some(Blank::NoMatch)),
     ];

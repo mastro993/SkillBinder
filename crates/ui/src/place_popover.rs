@@ -70,7 +70,6 @@ pub(crate) fn trigger(
         label,
         open,
         inert: s.gate.blocked(&s.snapshot),
-        // An active skill's area has 6-point corners; an inactive one's is the dashed circle.
         corners: match places.is_active() {
             true => radius::SM,
             false => radius::FULL,

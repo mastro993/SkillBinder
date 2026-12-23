@@ -67,7 +67,6 @@ pub(super) enum Selection {
 }
 
 impl Selection {
-    /// Nothing picked yet for `place`.
     pub(super) fn new(place: &Place) -> Self {
         match place {
             Place::Workspace(_) => Self::Workspace {

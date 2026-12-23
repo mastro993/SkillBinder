@@ -193,7 +193,6 @@ fn a_dialog_a_page_opened_lists_ticks_and_imports_only_its_skills() {
         false,
         "acme",
     );
-    // Also found in your agents: still listed with every location it was found in (U6).
     let mut global = version("vendor-lint", "/h/.agents/skills/vendor-lint", true, "");
     global.id = CandidateId("vendor-lint-global".to_owned());
     global.preferred = false;

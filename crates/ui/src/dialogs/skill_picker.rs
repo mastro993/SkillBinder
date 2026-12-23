@@ -61,7 +61,6 @@ pub(crate) fn open(s: &mut State, tx: &mut Tx, place: Place, opener: &'static st
     tx.focus_when_shown("picker-search", false);
 }
 
-/// The open picker in `window`.
 fn open_in(window: Option<&mut WindowState>) -> Option<&mut SkillPicker> {
     match &mut window?.dialog {
         DialogState::SkillPicker(picker) => Some(picker),

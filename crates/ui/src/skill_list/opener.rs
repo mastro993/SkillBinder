@@ -15,7 +15,6 @@ pub(crate) struct Opener {
     pub label: String,
     pub open: bool,
     pub inert: bool,
-    /// The radius of its corners.
     pub corners: f32,
     /// The skill of the grid tile it sits in; none in a row, or in a header.
     pub tile: Option<SkillId>,

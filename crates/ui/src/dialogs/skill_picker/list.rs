@@ -25,7 +25,6 @@ pub(super) fn view(s: &State, picker: &SkillPicker, place: &Resolved, k: &Kit) -
     };
     let search = picker.search.text.trim().to_lowercase();
     let folders = library_folders(library);
-    // A folder deleted meanwhile leaves All chosen.
     let folder = folders
         .iter()
         .find(|f| Some(&f.id) == picker.folder.as_ref());

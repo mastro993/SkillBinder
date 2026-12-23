@@ -110,7 +110,6 @@ impl SplitButton {
                 .h(small.height)
                 .fill(k.ext::<Extra>().primary_active)
         });
-        // Unaligned, so the line runs as tall as the halves.
         row()
             .key(format!("{}-split", self.key))
             .child(action)

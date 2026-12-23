@@ -16,7 +16,6 @@ use skillbinder_design::icons::{IMPORT, LIBRARIES, PLUS};
 use skillbinder_design::split_button::SplitButton;
 use std::collections::BTreeSet;
 
-/// The header's button.
 const SPLIT: &str = "add-skill";
 /// Its menu half, which takes the focus back from what the menu opens.
 const MENU: &str = "add-skill-menu";

@@ -66,7 +66,7 @@ pub(crate) enum Blank {
 pub(crate) struct PlaceList<'a> {
     pub entries: Vec<PlaceEntry<'a>>,
     pub counts: PlaceCounts,
-    /// The search or a filter narrows the list.
+    /// The search narrows the list, or a filter does where there is something to list.
     narrowed: bool,
 }
 
@@ -109,7 +109,6 @@ pub(crate) fn place_list<'a>(
         .collect();
     entries.sort_by_cached_key(PlaceEntry::order);
     let counts = PlaceCounts::of(snapshot, &entries, filter);
-    // A page with nothing to list keeps its own empty state, whatever filter carried over to it.
     let narrowed = !search.is_empty() || (filter.narrows() && !entries.is_empty());
     entries.retain(|entry| filter.keeps(snapshot, entry));
     PlaceList {

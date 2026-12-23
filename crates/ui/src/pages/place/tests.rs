@@ -242,7 +242,7 @@ fn a_row_marks_an_overlap_and_an_edited_copy_with_who_reads_it() {
     let in_atlas = format!("{HOME}/code/atlas-web/.claude/skills");
     edited(&mut snapshot, &in_atlas);
     let mut world = World::showing(snapshot.clone());
-    // The review of the edited copy opens by itself; the mark is for later.
+    // The review of the edited copy opens by itself.
     world.press(Key::Escape);
     go(&mut world, ATLAS);
     let overlap = world.help_of("overlap-release-notes");

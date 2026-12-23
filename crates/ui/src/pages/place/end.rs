@@ -31,7 +31,6 @@ pub(super) fn view(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El
         .child(delete(listing, skill, k))
 }
 
-/// The small ghost Delete button.
 fn delete(listing: &Listing, skill: &Skill, k: &Kit) -> El {
     let label = format!("Remove from {}", listing.place.name());
     let (at, id) = (listing.at.clone(), skill.id.clone());

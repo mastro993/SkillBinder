@@ -52,7 +52,6 @@ fn list(s: &mut State) -> Option<&mut SkillList> {
     s.window.as_mut().map(|window| &mut window.pages.list)
 }
 
-/// Clears the search.
 pub(crate) fn clear_search(s: &mut State) {
     if let Some(list) = list(s) {
         list.search = TextEdit::default();

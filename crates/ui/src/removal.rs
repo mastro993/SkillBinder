@@ -74,7 +74,6 @@ impl Choice {
 struct Removal {
     saved: Choice,
     undo: Choice,
-    /// The place's name.
     place: String,
     /// The place's folders by resolved directory, each with its name where the place has several.
     folders: BTreeMap<String, Option<String>>,

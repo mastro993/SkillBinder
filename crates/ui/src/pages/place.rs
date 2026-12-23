@@ -130,7 +130,6 @@ pub(crate) fn view(
         .children(missing_note(&place, k))
         .children(skill_list::update_outcome(s, k))
         .child(shown);
-    // A page with nothing to list has nothing to narrow.
     let toolbar = (blank != Some(Blank::Nothing)).then(|| {
         let menu = window.pages.menu.as_ref();
         let filters = filters(filter, list.counts);

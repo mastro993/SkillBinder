@@ -459,7 +459,6 @@ pub(crate) fn places() -> Fixture {
         )
 }
 
-/// The workspace named `name`.
 pub(crate) fn workspace<'a>(snapshot: &'a AppSnapshot, name: &str) -> Resolved<'a> {
     resolved(snapshot, &Place::Workspace(WorkspaceId(name.to_owned())))
 }
