@@ -6,18 +6,14 @@
 use super::driver::{Driver, ensure};
 use crate::dialogs::DialogState;
 use crate::state::State;
-use rune::{Key, KeyEvent, Mods};
+use rune::Key;
 
 /// Kit's key for the dialog's panel.
 const DIALOG: &str = "import-skills-dialog";
 const SCAN: &str = "library-scan";
 
 pub(super) fn steps(driver: &Driver) -> Result<(), String> {
-    driver.act(|_, tx| tx.focus(SCAN, true));
-    driver.expect("Scan for skills takes focus", |_, frame| {
-        ensure(frame.focus_within(SCAN), "focus is elsewhere")
-    })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
+    driver.press(SCAN)?;
     driver.expect(
         "Space opens the dialog with the focus inside",
         |s, frame| {
@@ -33,19 +29,12 @@ pub(super) fn steps(driver: &Driver) -> Result<(), String> {
             "it is still scanning",
         )
     })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Escape)));
+    driver.key(Key::Escape);
     driver.expect("Escape closes the dialog and returns focus", |s, frame| {
         ensure(!frame.shows(DIALOG), "the dialog is still on screen")?;
         ensure(s.gate.change.is_none(), "an import started")?;
         ensure(frame.focus_within(SCAN), "focus did not return to Scan")
     })
-}
-
-fn press(key: Key) -> KeyEvent {
-    KeyEvent {
-        key,
-        mods: Mods::NONE,
-    }
 }
 
 fn open(s: &State) -> bool {

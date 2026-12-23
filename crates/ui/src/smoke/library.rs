@@ -9,7 +9,7 @@ use crate::dialogs::DialogState;
 use crate::pages::library::{ask_delete, tab_key};
 use crate::place_popover::trigger_key;
 use crate::state::State;
-use rune::{Key, KeyEvent, Mods};
+use rune::Key;
 use skillbinder_proto::{FolderId, SkillId, WorkspaceId};
 
 /// What the steps type: accents and CJK, which need font fallback.
@@ -34,13 +34,7 @@ fn popover(driver: &Driver) -> Result<(), String> {
         return Ok(());
     };
     let trigger = trigger_key(&skill);
-    let focus = trigger.clone();
-    driver.act(move |_, tx| tx.focus(focus, true));
-    let expected = trigger.clone();
-    driver.expect("the row's place button takes focus", move |_, frame| {
-        ensure(frame.focus_within(&expected), "focus is elsewhere")
-    })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
+    driver.press(&trigger)?;
     let blocks: Vec<String> = workspaces
         .iter()
         .map(|id| format!("place-ws-{id}"))
@@ -55,11 +49,11 @@ fn popover(driver: &Driver) -> Result<(), String> {
             ensure(all, "it has no block for a workspace")
         },
     )?;
-    driver.act(|_, tx| tx.send_key(press(Key::Tab)));
+    driver.key(Key::Tab);
     driver.expect("Tab stays inside the popover", |_, frame| {
         ensure(frame.focus_within(POPOVER), "focus left the popover")
     })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Escape)));
+    driver.key(Key::Escape);
     driver.expect(
         "Escape closes the popover and returns focus",
         move |_, frame| {
@@ -77,9 +71,7 @@ fn folder_tab(driver: &Driver) -> Result<(), String> {
     let Some((id, _)) = driver.read(folder)? else {
         return Err(format!("the world has no {FOLDER} folder"));
     };
-    let tab = tab_key(Some(&id));
-    driver.act(move |_, tx| tx.focus(tab, true));
-    driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
+    driver.press(&tab_key(Some(&id)))?;
     let empty = format!("No skills in {FOLDER}");
     let note = empty.clone();
     driver.expect("the folder's tab shows it is empty", move |_, frame| {
@@ -88,9 +80,7 @@ fn folder_tab(driver: &Driver) -> Result<(), String> {
             "it shows something else",
         )
     })?;
-    let all = tab_key(None);
-    driver.act(move |_, tx| tx.focus(all, true));
-    driver.act(|_, tx| tx.send_key(press(Key::Text(" ".to_owned()))));
+    driver.press(&tab_key(None))?;
     driver.expect("All skills leaves the folder", move |_, frame| {
         ensure(
             frame.text_of("library-empty-title") != Some(empty.as_str()),
@@ -100,11 +90,8 @@ fn folder_tab(driver: &Driver) -> Result<(), String> {
 }
 
 fn search_and_delete(driver: &Driver) -> Result<(), String> {
-    driver.act(|_, tx| tx.focus(SEARCH, false));
-    driver.expect("the search takes focus", |_, frame| {
-        ensure(frame.focus_within(SEARCH), "focus is elsewhere")
-    })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Text(TYPED.to_owned()))));
+    driver.focus(SEARCH)?;
+    driver.key(Key::Text(TYPED.to_owned()));
     driver.expect("the search shows Unicode text and narrows", |s, frame| {
         ensure(
             search(s) == Some(TYPED),
@@ -121,24 +108,19 @@ fn search_and_delete(driver: &Driver) -> Result<(), String> {
         return Err(format!("the world has no {FOLDER} folder"));
     };
     let tab = tab_key(Some(&id));
-    let focus = tab.clone();
-    driver.act(move |_, tx| tx.focus(focus, false));
-    let expected = tab.clone();
-    driver.expect("the folder's tab takes focus", move |_, frame| {
-        ensure(frame.focus_within(&expected), "focus is elsewhere")
-    })?;
+    driver.focus(&tab)?;
     driver.act(move |s, _| ask_delete(s, id, revision));
     driver.expect("the dialog takes focus", |_, frame| {
         ensure(frame.shows(DIALOG), "the dialog is not on screen")?;
         ensure(frame.focus_within(DIALOG), "focus stayed outside it")
     })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Enter)));
+    driver.key(Key::Enter);
     driver.keep("the dialog refuses Return", |s, frame| {
         ensure(!deleting(s), "Return started the delete")?;
         ensure(asking(s), "Return closed the dialog")?;
         ensure(frame.focus_within(DIALOG), "focus left the dialog")
     })?;
-    driver.act(|_, tx| tx.send_key(press(Key::Escape)));
+    driver.key(Key::Escape);
     driver.expect(
         "Escape closes the dialog and returns focus",
         move |s, frame| {
@@ -150,13 +132,6 @@ fn search_and_delete(driver: &Driver) -> Result<(), String> {
             )
         },
     )
-}
-
-fn press(key: Key) -> KeyEvent {
-    KeyEvent {
-        key,
-        mods: Mods::NONE,
-    }
 }
 
 fn search(s: &State) -> Option<&str> {

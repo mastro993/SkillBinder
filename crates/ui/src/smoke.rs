@@ -6,6 +6,7 @@
 mod driver;
 mod import;
 mod library;
+mod place;
 mod skill;
 mod strip;
 
@@ -131,12 +132,9 @@ fn steps(route: &Route) -> Option<Steps> {
     match route {
         Route::Library => Some(library::steps),
         Route::Skill(_) => Some(skill::steps),
-        Route::Explore
-        | Route::Workspace(_)
-        | Route::Agent(_)
-        | Route::Universal
-        | Route::Sync
-        | Route::Settings => None,
+        Route::Workspace(_) => Some(place::workspace),
+        Route::Agent(_) | Route::Universal => Some(place::steps),
+        Route::Explore | Route::Sync | Route::Settings => None,
     }
 }
 
