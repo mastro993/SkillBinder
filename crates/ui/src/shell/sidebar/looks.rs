@@ -2,7 +2,8 @@
 //! each leading with the layers glyph in that color, then Custom, whose picker shows beside it.
 //! Icon is a grid of the glyphs, eight to a row, arrow keys moving between them. The current
 //! choice is marked; picking another saves it and closes the menu. A Custom color saves each
-//! time the picker commits one, and the menu stays open.
+//! time the picker commits one, and the menu stays open. While other work blocks a save, every
+//! choice is disabled, as the menu's other items are.
 
 use super::menu::{self, Look, MenuRow, Sub};
 use crate::presets::{color_name, glyph, glyph_name, preset_ink, workspace_glyph};
@@ -21,6 +22,7 @@ pub(super) fn color(
     sub: Option<Sub>,
     k: &Kit,
 ) -> MenuItem {
+    let blocked = s.gate.blocked(&s.snapshot);
     let mut entries: Vec<MenuEntry> = std::iter::once(None)
         .chain(PresetColor::ALL.map(Some))
         .map(|color| {
@@ -30,6 +32,7 @@ pub(super) fn color(
                     .key(format!("color-{}", name.to_lowercase()))
                     .lead(swatch(color, k))
                     .checked(current == color)
+                    .aria_disabled(blocked)
                     .on_select_tx(move |s: &mut State, tx: &mut Tx| {
                         menu::pick(s, Look::Color(color), tx);
                     }),
@@ -43,6 +46,8 @@ pub(super) fn color(
     };
     let picker = ColorPicker::new(s.sidebar.custom.picked)
         .label("Custom color")
+        // Its own save blocks other work, but not its next commit, which waits for it.
+        .disabled(blocked && !s.sidebar.custom.saving)
         .swatches(PresetColor::ALL.map(|color| Hsv::from_color(preset_ink(Some(color), k))))
         .on_change(|s: &mut State, hsv, _: &mut Tx| s.sidebar.custom.picked = hsv)
         .on_commit(commit)
@@ -73,6 +78,7 @@ pub(super) fn color(
 /// The Icon item: the grid of `choices`, `current` marked, then `more` under it. It leads with
 /// the current glyph.
 pub(super) fn icon_item(
+    s: &State,
     lead: &'static rune::Icon,
     choices: &[Option<PresetIcon>],
     current: Option<PresetIcon>,
@@ -80,6 +86,7 @@ pub(super) fn icon_item(
     sub: Option<Sub>,
     k: &Kit,
 ) -> MenuItem {
+    let blocked = s.gate.blocked(&s.snapshot);
     let cells = choices.iter().map(|&choice| {
         let (art, name) = match choice {
             Some(choice) => (glyph(choice), glyph_name(choice)),
@@ -91,6 +98,7 @@ pub(super) fn icon_item(
             .label(name)
             .help(name)
             .pressed(choice == current)
+            .aria_disabled(blocked)
             .on_press(move |s: &mut State, tx: &mut Tx| menu::pick(s, Look::Icon(choice), tx))
             .build(k)
             .key(format!("icon-{}", name.to_lowercase().replace(' ', "-")))

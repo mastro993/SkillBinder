@@ -64,7 +64,7 @@ pub(super) fn wrap(
         .chain(PresetIcon::ALL.map(Some))
         .collect();
     let lead = workspace_glyph(workspace.icon);
-    let icon = looks::icon_item(lead, &choices, workspace.icon, more, sub, k);
+    let icon = looks::icon_item(s, lead, &choices, workspace.icon, more, sub, k);
     let mut shown = shown
         .item(rename)
         .item(looks::color(s, workspace.color, sub, k))

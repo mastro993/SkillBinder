@@ -1,6 +1,7 @@
 //! The sidebar's toggle, Back and Forward, folding sections, and its width.
 
 use super::{create_preset, row_key, settled};
+use crate::preferences;
 use crate::state::{Route, State, menu};
 use crate::testing::World;
 use rune::{Key, MenuItem, Runtime, Shortcut};
@@ -231,4 +232,18 @@ fn a_dragged_grip_resizes_the_sidebar_within_its_range_and_saves_the_width() {
     world.frame();
     let widest = world.rt.state.sidebar.pane.width();
     assert!(widest <= skillbinder_design::sidebar::MAX_WIDTH);
+}
+
+#[test]
+fn preference_saves_are_queued_in_order_before_they_return() {
+    let mut world = World::live();
+    // No task runs between the saves and the relaunch, so only writes already queued are stored.
+    world.rt.update(|s, _| {
+        for width in [250.0, 260.0, 270.0] {
+            preferences::save(s, |preferences| preferences.sidebar_width = width, |_| {});
+        }
+    });
+    let world = world.relaunch();
+    let width = world.rt.state.sidebar.pane.width();
+    assert!((width - 270.0).abs() < f32::EPSILON, "{width}");
 }

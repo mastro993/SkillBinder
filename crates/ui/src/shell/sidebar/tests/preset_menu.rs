@@ -1,10 +1,11 @@
 //! A preset's menu: Clone, Color, Icon, Move Up and Down, and Delete….
 
 use super::{active, create_preset, default_id, open_menu, preset_names, row_key, settled};
-use crate::activity::Activity;
+use crate::activity::{Activity, Landing};
 use crate::presets::preset_ink;
 use crate::shell::sidebar::preset_menu::copy_name;
 use crate::state::Change;
+use crate::strip::block;
 use crate::testing::World;
 use rune_kit::Hsv;
 use skillbinder_design::kit::kit;
@@ -121,6 +122,49 @@ fn a_custom_color_committed_while_one_saves_is_saved_after_it() {
         super::presets(&world.rt).iter().any(|p| p.color == last),
         "nothing older lands after it"
     );
+}
+
+#[test]
+fn looks_are_disabled_while_other_work_runs() {
+    let mut world = World::live();
+    let work = create_preset(&mut world, "Work");
+    open_menu(&mut world, &row_key(&work));
+    pick(&mut world, "menu-color");
+    world
+        .rt
+        .update(|s, _| s.gate.attempt = Some(s.attempts.next()));
+    world.frame();
+    assert!(world.disabled("color-red"));
+    pick(&mut world, "color-red");
+    assert!(world.shows("color-red"), "the menu stays open");
+    pick(&mut world, "color-custom");
+    let picked = world.rt.state.sidebar.custom.picked;
+    world.rt.click("swatch0");
+    world.frame();
+    assert_eq!(world.rt.state.sidebar.custom.picked, picked);
+    pick(&mut world, "menu-icon");
+    assert!(world.disabled("icon-rocket"));
+    pick(&mut world, "icon-rocket");
+    assert!(world.shows("icon-rocket"), "the menu stays open");
+}
+
+#[test]
+fn a_strip_that_starts_while_a_menu_is_open_blocks_the_menu() {
+    let mut world = World::live();
+    let work = create_preset(&mut world, "Work");
+    open_menu(&mut world, &row_key(&work));
+    let activity = Activity::Switching {
+        preset: "Review".into(),
+    };
+    let work = std::future::pending::<skillbinder_proto::AppResult<Landing>>();
+    world
+        .rt
+        .update(move |s, _| block(s, activity, work, |_, _| {}));
+    world.frame();
+    world.rt.click("menu-color");
+    world.frame();
+    assert!(!world.shows("color-red"), "the strip takes the click");
+    assert!(world.focus_within("activation-strip-layer"));
 }
 
 #[test]

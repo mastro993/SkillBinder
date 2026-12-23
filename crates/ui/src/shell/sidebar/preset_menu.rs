@@ -57,6 +57,7 @@ pub(super) fn wrap(
         .on_select_tx(move |s: &mut State, tx: &mut Tx| presets::start_rename(s, &id, &name, tx));
     let choices: Vec<Option<PresetIcon>> = PresetIcon::ALL.map(Some).to_vec();
     let icon = looks::icon_item(
+        s,
         glyph(preset.icon),
         &choices,
         Some(preset.icon),

@@ -1,20 +1,19 @@
 //! The one seam for saving preferences: each save edits the preferences the window last asked
-//! for, so two saves in a row keep both changes. A write that starts after a newer one is
-//! dropped, so an older write never overwrites a newer one. A refused save shows in the error
-//! notice.
+//! for, so two saves in a row keep both changes. Each write joins the engine's queue before
+//! `save` returns, so writes land in the order they were asked for, and quitting right after one
+//! still stores it. A refused save shows in the error notice.
 
 use crate::state::State;
 use skillbinder_proto::{AppResult, Preferences};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::future::Future;
+use std::task::{Context, Poll, Waker};
 
-/// The preferences asked for and not yet saved, and the newest write started.
+/// The preferences asked for and not yet saved.
 #[derive(Default)]
 pub(crate) struct Writes {
     /// The newest preferences asked for, until their save lands.
     wanted: Option<(u64, Preferences)>,
     asked: u64,
-    started: Arc<AtomicU64>,
 }
 
 /// Saves the preferences asked for last, or the stored ones, as `edit` changes them. `refused`
@@ -33,13 +32,22 @@ pub(crate) fn save(
     writes.asked += 1;
     let asked = writes.asked;
     writes.wanted = Some((asked, next.clone()));
-    let started = Arc::clone(&writes.started);
     let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
-    s.svc.client.runtime().spawn(async move {
-        if started.fetch_max(asked, Ordering::SeqCst) > asked {
-            return;
-        }
-        let result = client.save_preferences(next).await;
+    let mut saving = Box::pin(async move { client.save_preferences(next).await });
+    let runtime = s.svc.client.runtime();
+    // The first poll sends the write to the engine's worker, which runs writes in the order it
+    // gets them. Spawned tasks may start in any order, so it happens here.
+    let queued = {
+        let _entered = runtime.enter();
+        saving
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+    };
+    runtime.spawn(async move {
+        let result = match queued {
+            Poll::Ready(result) => result,
+            Poll::Pending => saving.await,
+        };
         app.update(move |s, _| landed(s, asked, result, refused));
     });
 }

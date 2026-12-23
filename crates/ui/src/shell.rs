@@ -35,6 +35,8 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         toolbar,
         body: content,
     } = shown;
+    // The sidebar's menus open under the dialogs and the strip, which block them too.
+    let side = sidebar::view(s, route, &k, cx, &mut layer);
     dialogs::view(s, &window.dialog, cx.window_size(), &k, &mut layer);
     layer.extend(notices(s, window, &k));
     layer.extend(top(s, window, &k));
@@ -58,7 +60,6 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .scroll(ScrollSpec::default()),
             content,
         ));
-    let side = sidebar::view(s, route, &k, cx, &mut layer);
     let body = SplitView::new(column)
         .sidebar(&s.sidebar.pane, |s: &mut State| &mut s.sidebar.pane, side)
         .titlebar(false)
