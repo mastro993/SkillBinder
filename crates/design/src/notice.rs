@@ -44,7 +44,6 @@ pub fn page_notice(
 fn notice(status: Status, font: TextStyle, words: El, k: &Kit) -> El {
     let tone = status.tone(k);
     let mark = icon(&ALERT_CIRCLE, glyph::SM).color(tone).a11y_hidden();
-    // As high as a line, so the glyph sits on the first of several.
     let mark = row().h(font.line_height).items_center().child(mark);
     row()
         .gap(space::XS)

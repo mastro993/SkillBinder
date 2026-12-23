@@ -51,7 +51,6 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
             toolbar.map(|toolbar| centered(col().key("page-toolbar").pt(page::GUTTER), toolbar)),
         )
         .child(centered(
-            // Keyed by its route, so each page starts at its top.
             col()
                 .key(format!("page-{route:?}"))
                 .grow(1.0)

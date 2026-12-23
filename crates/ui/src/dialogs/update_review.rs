@@ -220,7 +220,6 @@ async fn land(client: &Client, reviewed: ReviewedUpdate) -> Landing {
         Ok(ReviewedOutcome::Moved { moved, review }) => {
             Landing::Shows(Box::new(changes(*review, Some(moved))))
         }
-        // An error before any update, such as Git gone, shows as itself: no fetch failed.
         Err(error) => Landing::Shows(Box::new(Err(Failure {
             message: error.message,
             retry: false,
