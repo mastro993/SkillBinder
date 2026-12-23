@@ -19,7 +19,7 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 15] = [
+const STORIES: [Stateless; 16] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
@@ -34,6 +34,7 @@ const STORIES: [Stateless; 15] = [
     ("Molecules/CardList", cards),
     ("Atoms/Notice", notices),
     ("Atoms/Flash", flashes),
+    ("Molecules/Breadcrumb", components::breadcrumbs),
     ("Organisms/Markdown", components::markdown),
 ];
 /// The one story that keeps a state, which its folds change.

@@ -2,6 +2,7 @@
 
 use super::story;
 use crate::avatar_stack::avatar_stack;
+use crate::breadcrumb::{breadcrumb, crumb};
 use crate::chip::{ChipTone, chip};
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::empty_state;
@@ -147,6 +148,17 @@ pub(super) fn skill_cards(k: &Kit) -> El {
         .child(col().w(240.0).child(card("pdf-tools", false)))
         .child(col().w(240.0).child(card("sql-review", true)));
     story(k, sample)
+}
+
+/// A page under one page, and one under two.
+pub(super) fn breadcrumbs(k: &Kit) -> El {
+    let library = || crumb("library", "Library", |_: &mut ()| {}, k);
+    let plugins = crumb("plugins", "Plugins", |_: &mut ()| {}, k);
+    let skill = breadcrumb([library()], "sql-review", k);
+    story(
+        k,
+        lines([skill, breadcrumb([library(), plugins], "fstack", k)]),
+    )
 }
 
 /// A skill's file: its frontmatter in a card over its text, a link, and raw HTML as written.

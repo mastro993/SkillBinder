@@ -2,6 +2,7 @@
 //! built from them, and feature metrics on the token scales. See the crate README.
 
 pub mod avatar_stack;
+pub mod breadcrumb;
 pub mod card_list;
 pub mod chip;
 pub mod dialog;
