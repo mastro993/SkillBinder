@@ -56,11 +56,22 @@ impl DialogState {
         }
     }
 
-    /// Follows `snapshot`: the skill picker closes once the place it adds to is gone.
+    /// Follows `snapshot`: the skill picker closes once the place it adds to is gone, and the
+    /// question about edited copies once none of them asks.
     pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
-        if let DialogState::SkillPicker(picker) = self
-            && picker.is_gone(snapshot)
-        {
+        let done = match self {
+            DialogState::SkillPicker(picker) => picker.is_gone(snapshot),
+            DialogState::CopyChanged(dialog) => dialog.is_answered(snapshot),
+            DialogState::None
+            | DialogState::DeleteFolder(_)
+            | DialogState::CopiesReview(_)
+            | DialogState::ImportSkills(_)
+            | DialogState::DeletePreset(_)
+            | DialogState::RemoveFromWorkspace(_)
+            | DialogState::RemoveWorkspace(_)
+            | DialogState::UpdateReview(_) => false,
+        };
+        if done {
             *self = DialogState::None;
         }
     }

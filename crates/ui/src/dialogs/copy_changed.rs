@@ -11,12 +11,30 @@ use rune::{El, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use skillbinder_design::dialog::PROMPT_WIDTH;
 use skillbinder_design::tokens::text as style;
-use skillbinder_proto::{AppResult, CopyChoice, ManagedCopy};
+use skillbinder_proto::{AppResult, AppSnapshot, CopyChoice, ManagedCopy, SkillId};
 
 pub(crate) struct CopyChanged {
     /// The skill, the place, and the names of its folders holding the copies.
     detail: String,
-    copies: Vec<ManagedCopy>,
+    /// The skill and directory of each copy.
+    copies: Vec<(SkillId, String)>,
+}
+
+impl CopyChanged {
+    /// The copies it asks about that still ask in `snapshot`.
+    fn asking<'a>(&'a self, snapshot: &'a AppSnapshot) -> impl Iterator<Item = &'a ManagedCopy> {
+        let about = |copy: &&ManagedCopy| {
+            let mut copies = self.copies.iter();
+            copies.any(|(skill, directory)| (skill, directory) == (&copy.skill, &copy.directory))
+        };
+        let copies = library_copies(snapshot).iter();
+        copies.filter(|copy| copy.asks()).filter(about)
+    }
+
+    /// Whether none of its copies asks anymore, answered elsewhere or gone.
+    pub(super) fn is_answered(&self, snapshot: &AppSnapshot) -> bool {
+        self.asking(snapshot).next().is_none()
+    }
 }
 
 /// Asks about the edited `copies` a removal left, which `detail` places. They count as asked, so
@@ -25,6 +43,8 @@ pub(crate) struct CopyChanged {
 pub(crate) fn ask(window: &mut WindowState, detail: String, copies: Vec<ManagedCopy>) {
     if matches!(window.dialog, DialogState::None) {
         window.asked.extend(copies.iter().map(asked));
+        let copies = copies.into_iter().map(|copy| (copy.skill, copy.directory));
+        let copies = copies.collect();
         window.dialog = DialogState::CopyChanged(CopyChanged { detail, copies });
     }
 }
@@ -62,9 +82,7 @@ fn resolve(s: &mut State, choice: CopyChoice) {
     let Some(DialogState::CopyChanged(dialog)) = window.map(|window| &window.dialog) else {
         return;
     };
-    let now = library_copies(&s.snapshot);
-    let copies = dialog.copies.iter().filter(|copy| now.contains(copy));
-    let copies: Vec<ManagedCopy> = copies.cloned().collect();
+    let copies: Vec<ManagedCopy> = dialog.asking(&s.snapshot).cloned().collect();
     let client = s.svc.client.clone();
     let answering = async move {
         for copy in &copies {

@@ -207,3 +207,20 @@ fn another_copy_that_asks_waits_for_the_question_to_close() {
     world.frame();
     assert!(world.shows(REVIEW));
 }
+
+#[test]
+fn the_question_closes_once_its_copy_no_longer_asks() {
+    let mut world = delete_edited(left(false));
+    world.publish(yours().build());
+    assert!(!world.shows(CHANGED));
+}
+
+#[test]
+fn return_presses_the_focused_delete() {
+    let held = yours().ws_hold("app", "review", dirs(&[".claude/skills"]));
+    let mut world = on(held.build(), "nav-workspace-app");
+    world.rt.update(|_, tx| tx.focus(DELETE, true));
+    world.frame();
+    world.press(Key::Enter);
+    assert!(saving(&world));
+}

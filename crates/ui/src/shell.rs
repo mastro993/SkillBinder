@@ -7,6 +7,7 @@ pub(crate) mod sidebar;
 #[cfg(test)]
 mod tests;
 
+use crate::dialogs::DialogState;
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
 use crate::pages::{library, place, skill};
 use crate::place::Place;
@@ -23,6 +24,10 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         return el();
     };
     let k = kit(cx.system_dark());
+    // Return presses a page's focused control; a dialog opens with its close button focused.
+    if matches!(window.dialog, DialogState::None) {
+        cx.press_on_return();
+    }
     // The Windows caption buttons sit over the header's trailing end.
     let caption = cx.chrome_insets().trailing;
     let mut layer = Vec::new();
