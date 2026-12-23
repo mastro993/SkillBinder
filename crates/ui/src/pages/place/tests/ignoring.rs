@@ -12,7 +12,7 @@ const IGNORE: &str = "found-ignore-component-patterns";
 const STOP: &str = "found-stop-ignoring-legacy-lint";
 
 /// atlas-web's page once `ignored` is what the engine keeps ignored.
-fn ignoring(ignored: &[&str]) -> AppSnapshot {
+pub(super) fn ignoring(ignored: &[&str]) -> AppSnapshot {
     let mut snapshot = places().build();
     let entry = |slug: &&str| ((*slug).to_owned(), (*slug).to_owned());
     snapshot.ignored = ignored.iter().map(entry).collect();
@@ -20,7 +20,7 @@ fn ignoring(ignored: &[&str]) -> AppSnapshot {
 }
 
 /// Lands the save that runs, after which the engine shows `snapshot`.
-fn land(world: &mut World, snapshot: AppSnapshot) {
+pub(super) fn land(world: &mut World, snapshot: AppSnapshot) {
     assert!(world.rt.state.gate.attempt.is_some(), "it saves at once");
     world.rt.update(|s, _| s.gate.attempt = None);
     world.publish(snapshot);

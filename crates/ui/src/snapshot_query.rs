@@ -446,7 +446,7 @@ mod found_here;
 mod place_list;
 mod plugins;
 mod scoped;
-pub(crate) use found_here::FoundRow;
+pub(crate) use found_here::{FoundRow, found_here};
 pub(crate) use place_list::{
     Blank, PlaceCounts, PlaceEntry, PlaceFilter, PlaceList, PlaceStatus, place_list,
 };
