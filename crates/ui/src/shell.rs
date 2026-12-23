@@ -8,7 +8,7 @@ pub(crate) mod sidebar;
 mod tests;
 
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
-use crate::pages::library;
+use crate::pages::{library, skill};
 use crate::state::{Route, State, WindowState};
 use crate::{dialogs, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
@@ -52,7 +52,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         )
         .child(centered(
             col()
-                .key("page")
+                .key(format!("page-{route:?}"))
                 .grow(1.0)
                 .min_h(0.0)
                 .pt(if has_toolbar { page::GAP } else { page::GUTTER })
@@ -102,9 +102,9 @@ fn page(
     layer: &mut Vec<El>,
 ) -> Page {
     match route {
-        Route::Library => library::view(s, &window.pages.library, k, cx, layer),
+        Route::Library => library::view(s, window, k, cx, layer),
+        Route::Skill(id) => skill::view(s, window, id, k, layer),
         Route::Explore
-        | Route::Skill(_)
         | Route::Workspace(_)
         | Route::Agent(_)
         | Route::Universal

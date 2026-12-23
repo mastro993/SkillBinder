@@ -1,4 +1,5 @@
 use crate::pages::agents::skills::{split_universal, your_agents};
+use crate::snapshot_query::library_skill;
 use skillbinder_proto::{AgentOption, AppSnapshot, SkillId, WorkspaceId};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -15,23 +16,17 @@ pub(crate) enum Route {
     Settings,
 }
 
+/// Where a page whose subject `snapshot` no longer has leads, or `route` itself. A skill's page
+/// stays while no library is loaded.
 fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
     match route {
+        Route::Skill(id)
+            if snapshot.library.is_some() && library_skill(snapshot, &id).is_none() =>
+        {
+            Route::Library
+        }
         Route::Workspace(id) if !snapshot.workspaces.iter().any(|w| w.id == id) => Route::Library,
         route => agent_fallback(&snapshot.agents, &snapshot.home, route),
-    }
-}
-
-/// Where arriving at `route` lands: a deleted skill's page opens Library, and other pages follow
-/// [`fallback`].
-fn arrival(snapshot: &AppSnapshot, route: Route) -> Route {
-    let has_skill = |id: &SkillId| {
-        let library = snapshot.library.as_ref();
-        library.is_some_and(|library| library.library.skills.iter().any(|skill| &skill.id == id))
-    };
-    match route {
-        Route::Skill(id) if !has_skill(&id) => Route::Library,
-        route => fallback(snapshot, route),
     }
 }
 
@@ -88,14 +83,11 @@ impl Nav {
         self.step(forward)
     }
 
-    /// Leaves a page whose subject `snapshot` no longer has, as [`fallback`] says.
-    pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
-        self.route = fallback(snapshot, self.route.clone());
-    }
-
-    /// Lands on the page just stepped to, as [`arrival`] says.
-    pub(crate) fn arrive(&mut self, snapshot: &AppSnapshot) {
-        self.route = arrival(snapshot, self.route.clone());
+    /// Leaves a page whose subject `snapshot` no longer has, as [`fallback`] says, returning
+    /// whether the page changed.
+    pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) -> bool {
+        let route = fallback(snapshot, self.route.clone());
+        std::mem::replace(&mut self.route, route) != self.route
     }
 
     fn step(&mut self, route: Option<Route>) -> bool {
@@ -132,7 +124,7 @@ impl History {
 mod tests {
     use super::{History, Nav, Route, agent_fallback, fallback};
     use crate::snapshot_query::fixture::Fixture;
-    use skillbinder_proto::{AgentOption, SameSlug, WorkspaceId};
+    use skillbinder_proto::{AgentOption, SameSlug, SkillId, WorkspaceId};
 
     fn agent(id: &str, global: &str, yours: bool) -> AgentOption {
         AgentOption {
@@ -167,6 +159,16 @@ mod tests {
         );
         assert_eq!(fallback(&snapshot, Route::Universal), Route::Library);
         assert_eq!(fallback(&snapshot, Route::Sync), Route::Sync);
+    }
+
+    #[test]
+    fn a_skills_page_opens_library_once_a_loaded_library_lacks_the_skill() {
+        let mut snapshot = Fixture::new().skill("pdf", "Read PDFs.", None).build();
+        let page = |slug: &str| Route::Skill(SkillId(slug.to_owned()));
+        assert_eq!(fallback(&snapshot, page("pdf")), page("pdf"));
+        assert_eq!(fallback(&snapshot, page("gone")), Route::Library);
+        snapshot.library = None;
+        assert_eq!(fallback(&snapshot, page("pdf")), page("pdf"));
     }
 
     #[test]

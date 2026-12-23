@@ -15,6 +15,7 @@ use crate::shell::sidebar;
 use crate::tray::{self, ShowIcon, TrayState};
 use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
+use rune_kit::diff::DiffState;
 use skillbinder_client::Client;
 use skillbinder_design::{FONT_FAMILIES, TRAFFIC_LIGHTS_ORIGIN, tokens::space};
 use skillbinder_proto::{AppError, AppSnapshot, UpdateOutcome};
@@ -62,6 +63,8 @@ pub struct State {
     pub(crate) prefs: crate::preferences::Writes,
     /// Workspace image icons, decoded off the UI thread.
     pub(crate) images: crate::shell::sidebar::Images,
+    /// The changes the update review shows, or showed last.
+    pub(crate) diff: DiffState,
     /// Commands connected now, and requests still running (ADR 0022).
     pub(crate) connected: usize,
     open_failed: Option<String>,
@@ -86,7 +89,8 @@ pub(crate) struct WindowState {
     pub(crate) sidebar: crate::shell::sidebar::Edits,
     /// Why the window's last change did not take effect, until a page or a change replaces it.
     pub(crate) error: Option<AppError>,
-    /// The last Update all's outcome, from the window or the menu, until the page changes.
+    /// The last update's outcome, of Update all from the window or the menu or of one skill's
+    /// review, until the page changes.
     pub(crate) update_outcome: Option<UpdateOutcome>,
     /// The copies that asked the user already, so the review opens by itself once for each.
     pub(crate) asked: Vec<crate::dialogs::copies_review::Asked>,
@@ -154,6 +158,7 @@ pub(crate) fn app_on(
         sidebar,
         prefs: crate::preferences::Writes::default(),
         images: crate::shell::sidebar::Images::default(),
+        diff: DiffState::default(),
         connected: 0,
         open_failed: None,
         opening: launch == Launch::Window,
@@ -206,12 +211,17 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let changed = !Arc::ptr_eq(&latest, &s.snapshot);
     if changed {
         let finished = crate::pages::library::updates::finished(&s.snapshot, &latest).cloned();
-        s.snapshot = latest;
+        let previous = std::mem::replace(&mut s.snapshot, latest);
         s.images.follow(&s.snapshot);
         if let Some(window) = &mut s.window {
-            window.nav.follow(&s.snapshot);
-            window.update_outcome = finished.or(window.update_outcome.take());
-            window.pages.library.follow(&s.snapshot);
+            if window.nav.follow(&s.snapshot) {
+                window.leave_page();
+            }
+            window.pages.follow(&s.snapshot);
+        }
+        crate::pages::skill::follow(s, &previous);
+        if let Some(outcome) = finished {
+            crate::skill_updates::show_outcome(s, outcome);
         }
     }
     let shown = |s: &State| {
@@ -319,12 +329,20 @@ impl State {
             && !window.dialog.holds()
             && step(&mut window.nav)
         {
-            window.nav.arrive(&self.snapshot);
+            window.nav.follow(&self.snapshot);
+            window.leave_page();
             window.dialog = DialogState::None;
             window.error = None;
-            window.update_outcome = None;
-            window.pages.library.leave();
+            crate::pages::skill::opened(self);
         }
+    }
+}
+
+impl WindowState {
+    /// Drops what belongs to the page the window left.
+    fn leave_page(&mut self) {
+        self.update_outcome = None;
+        self.pages.leave();
     }
 }
 

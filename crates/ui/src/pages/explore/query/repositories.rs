@@ -2,7 +2,19 @@
 //! installs, and how an Install all ended (R3, R5).
 
 use super::install_error;
-use skillbinder_proto::{AppSnapshot, InstallAllOutcome, Repository};
+use rune::Icon;
+use skillbinder_design::icons::{GITHUB, LOCK};
+use skillbinder_proto::{AppSnapshot, InstallAllOutcome, Repository, normalized_url};
+
+/// A repository's glyph: a padlock for an SSH or SCP-style URL, GitHub's mark otherwise. The app
+/// cannot tell which repositories are private.
+pub(crate) fn repository_glyph(url: &str) -> &'static Icon {
+    if normalized_url(url).starts_with("ssh://") {
+        &LOCK
+    } else {
+        &GITHUB
+    }
+}
 
 /// How many of `repository`'s skills Install all installs: those whose slug the library does
 /// not hold.

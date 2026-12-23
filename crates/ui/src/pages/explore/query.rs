@@ -2,10 +2,11 @@ mod repositories;
 mod search;
 mod skills_sh;
 
-pub(crate) use repositories::{failures, installable, toast};
+pub(crate) use repositories::{failures, installable, repository_glyph, toast};
 pub(crate) use search::Local;
 pub(crate) use skills_sh::{result_collides, result_in_library};
 
+use crate::snapshot_query::library_skill;
 use skillbinder_proto::{
     AppSnapshot, Catalog, CatalogOrigin, CatalogSkill, Creator, InstallFailure, Skill, SkillSource,
     owner_repo, same_source,
@@ -36,12 +37,8 @@ fn held_from<'a>(
     key: &str,
     same: impl Fn(&SkillSource) -> bool,
 ) -> Option<&'a Skill> {
-    let library = snapshot.library.as_ref()?;
-    library
-        .keys
-        .get(key)
-        .and_then(|id| library.library.skills.iter().find(|held| &held.id == id))
-        .filter(|held| held.source.as_ref().is_some_and(&same))
+    let id = snapshot.library.as_ref()?.keys.get(key)?;
+    library_skill(snapshot, id).filter(|held| held.source.as_ref().is_some_and(&same))
 }
 
 /// Whether the library holds `skill`'s slug from another source or from none, so installing it

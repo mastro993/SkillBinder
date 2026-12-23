@@ -2,18 +2,22 @@
 //! built from them, and feature metrics on the token scales. See the crate README.
 
 pub mod avatar_stack;
+pub mod breadcrumb;
 pub mod card_list;
 pub mod chip;
 pub mod dialog;
+pub mod diff_view;
 pub mod empty_state;
 pub mod explore;
 pub mod flash;
+mod frontmatter;
 pub mod glyphs;
 pub mod icons;
 pub mod import;
 pub mod kit;
 pub mod library;
 pub mod logo;
+pub mod markdown;
 pub mod notice;
 pub mod page;
 pub mod progress;

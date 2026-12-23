@@ -18,12 +18,14 @@ use skillbinder_design::icons::{FOLDER, FOLDER_SEARCH, SEARCH};
 use skillbinder_design::library::{DIVIDER_INSET, GRID_GAP, GRID_MIN, NARROW_LIST, NARROW_TILE};
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{opacity, radius, space, text as style};
-use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Preset, Skill};
+use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Preset, Skill, SkillId};
 
 /// What the list shows, worked out once per frame.
 pub(super) struct Listing<'a> {
     pub s: &'a State,
     pub shown: &'a LibraryPage,
+    /// The skill whose place popover is open.
+    pub popover: Option<&'a SkillId>,
     pub library: &'a LibrarySnapshot,
     pub places: &'a Places<'a>,
     pub active: Option<&'a Preset>,
@@ -37,6 +39,14 @@ pub(super) struct Listing<'a> {
 }
 
 impl Listing<'_> {
+    /// The key of `skill`'s row or tile.
+    pub(super) fn key(&self, skill: &SkillId) -> String {
+        match self.layout {
+            LibraryView::List => format!("skill-row-{skill}"),
+            LibraryView::Grid => format!("skill-card-{skill}"),
+        }
+    }
+
     /// How narrow rows or tiles are, and whether tags fit, on a page `width` points wide.
     pub(super) fn fit(layout: LibraryView, width: f32) -> (bool, bool) {
         match layout {
@@ -183,7 +193,7 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
         .details
         .get(&skill.id)
         .map_or("", |details| details.description.as_str());
-    let open = listing.shown.popover.as_ref() == Some(&skill.id);
+    let open = listing.popover == Some(&skill.id);
     let fit = place_popover::Fit {
         narrow: listing.narrow,
         grid: listing.layout == LibraryView::Grid,
@@ -214,14 +224,14 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
                 .child(title)
                 .child(description);
             ListRow::new(skill.id.as_str())
-                .key(format!("skill-row-{}", skill.id))
+                .key(listing.key(&skill.id))
                 .title_with(move |_, _| lines)
                 .trailing(end)
                 .on_press(open_skill)
                 .build(k)
         }
         LibraryView::Grid => skill_card(title, description, end, faded, k)
-            .key(format!("skill-card-{}", skill.id))
+            .key(listing.key(&skill.id))
             .role("button")
             .label(skill.id.as_str())
             .focusable(true)

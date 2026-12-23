@@ -133,6 +133,16 @@ pub(crate) fn waiting_copies(snapshot: &AppSnapshot) -> usize {
     Review::of(library_copies(snapshot)).len()
 }
 
+/// How many of `skill`'s copies in `snapshot` are not applied, those the user kept included,
+/// unless all are.
+pub(crate) fn unsettled(snapshot: &AppSnapshot, skill: &SkillId) -> Option<String> {
+    match Review::of_skill(library_copies(snapshot), skill).len() {
+        0 => None,
+        1 => Some("1 copy needs review".to_owned()),
+        count => Some(format!("{count} copies need review")),
+    }
+}
+
 /// `1 needs attention` or `<n> need attention`: the review's title, and the Done pill's label
 /// after `Done · `.
 pub(crate) fn attention_label(count: usize) -> String {
@@ -212,6 +222,7 @@ pub(crate) fn prompt(s: &mut State) {
         DialogState::DeleteFolder(_)
         | DialogState::DeletePreset(_)
         | DialogState::RemoveWorkspace(_)
+        | DialogState::UpdateReview(_)
         | DialogState::ImportSkills(_) => {}
     }
 }

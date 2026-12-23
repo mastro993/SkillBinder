@@ -2,16 +2,20 @@
 
 use super::story;
 use crate::avatar_stack::avatar_stack;
+use crate::breadcrumb::{breadcrumb, crumb};
 use crate::chip::{ChipTone, chip};
+use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::empty_state;
 use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, UPLOAD_CIRCLE};
 use crate::logo::Logo;
+use crate::markdown::skill_file;
 use crate::section_header::section_header;
 use crate::skill_card::skill_card;
 use crate::status_glyph::{Status, status_glyph};
 use crate::toggle_chip::ToggleChip;
 use crate::tokens::{icon, space, text as style};
 use rune::{El, Icon, col, row, text};
+use rune_kit::diff::DiffState;
 use rune_kit::{Button, Kit};
 
 static CLAUDE: Icon = Icon::svg(
@@ -144,4 +148,34 @@ pub(super) fn skill_cards(k: &Kit) -> El {
         .child(col().w(240.0).child(card("pdf-tools", false)))
         .child(col().w(240.0).child(card("sql-review", true)));
     story(k, sample)
+}
+
+/// A page under one page, and one under two.
+pub(super) fn breadcrumbs(k: &Kit) -> El {
+    let library = || crumb("library", "Library", |_: &mut ()| {}, k);
+    let plugins = crumb("plugins", "Plugins", |_: &mut ()| {}, k);
+    let skill = breadcrumb([library()], "sql-review", k);
+    story(
+        k,
+        lines([skill, breadcrumb([library(), plugins], "fstack", k)]),
+    )
+}
+
+/// A skill's file: its frontmatter in a card over its text, a link, and raw HTML as written.
+pub(super) fn markdown(k: &Kit) -> El {
+    let source = "---\nname: pdf\ndescription: Reads and fills PDFs\n---\n# PDF\n\n\
+        Read [the guide](https://example.com/guide), then run `scripts/read.py`.\n\n\
+        1. Open the file.\n2. Read each page.\n\n<note>Ask before you write.</note>\n";
+    story(k, skill_file::<()>("markdown", source, k))
+}
+
+/// The diff story's state: a file of each kind a patch holds.
+pub(super) fn sample_diff() -> DiffState {
+    changed_files(SAMPLE).into_state()
+}
+
+/// The sample patch's files.
+pub(super) fn diff(state: &DiffState, k: &Kit) -> El {
+    let page = col().w_full().h_full().padding(space::XL).fill(k.c.page);
+    page.child(diff_view("diff", state, k))
 }

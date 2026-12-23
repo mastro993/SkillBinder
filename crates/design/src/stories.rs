@@ -10,7 +10,8 @@ mod tests;
 use crate::card_list::card_list;
 use crate::flash::flash;
 use crate::kit::kit;
-use crate::notice::{danger_notice, warning_notice};
+use crate::notice::{danger_notice, page_notice, warning_notice};
+use crate::status_glyph::Status;
 use crate::tokens::{radius, space, text as style};
 use rune::{El, Playground, Story, col, el, text};
 use rune_kit::{Kit, ListRow};
@@ -18,7 +19,7 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 14] = [
+const STORIES: [Stateless; 16] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
@@ -33,16 +34,24 @@ const STORIES: [Stateless; 14] = [
     ("Molecules/CardList", cards),
     ("Atoms/Notice", notices),
     ("Atoms/Flash", flashes),
+    ("Molecules/Breadcrumb", components::breadcrumbs),
+    ("Organisms/Markdown", components::markdown),
 ];
+/// The one story that keeps a state, which its folds change.
+const DIFF: &str = "Organisms/DiffView";
 
 /// Every story, for a playground on any app state `S`.
 pub fn stories<S: 'static>() -> Playground<S> {
+    let diff = Story::new(DIFF, components::sample_diff, |state, cx| {
+        components::diff(state, &kit(cx.system_dark()))
+    });
     STORIES
         .into_iter()
         .fold(Playground::new(), |playground, (name, view)| {
             let story = Story::new(name, || (), move |_: &(), cx| view(&kit(cx.system_dark())));
             playground.story(story)
         })
+        .story(diff)
 }
 
 /// Each type level, named, in its own style.
@@ -76,12 +85,20 @@ fn cards(k: &Kit) -> El {
     story(k, card_list(rows, k))
 }
 
-/// The warning and the danger notice under a list row's title.
+/// The warning and the danger notice a row shows, then a page's in each tone.
 fn notices(k: &Kit) -> El {
     let notices = col()
         .gap(space::XS)
         .child(warning_notice("notice", "Different copy there", k))
-        .child(danger_notice("blocked", "Its name has a path separator", k));
+        .child(danger_notice("blocked", "Its name has a path separator", k))
+        .child(page_notice("moved", Status::Info, "Its source changed", k))
+        .child(page_notice("drift", Status::Warning, "Changed here", k))
+        .child(page_notice(
+            "failed",
+            Status::Danger,
+            "Couldn't fetch it",
+            k,
+        ));
     story(k, notices)
 }
 

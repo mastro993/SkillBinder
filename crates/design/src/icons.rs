@@ -76,6 +76,11 @@ hugeicon!(
     "UploadCircle01Icon"
 );
 hugeicon!(
+    /// GitHub's mark: a skill repository.
+    GITHUB,
+    "GithubIcon"
+);
+hugeicon!(
     /// Lines: the list view.
     LIST_VIEW,
     "ListViewIcon"

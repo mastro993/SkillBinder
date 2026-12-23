@@ -1,17 +1,20 @@
 //! A skill's menu, from a right-click on its row or tile: Active in the active preset, checked
-//! while the preset holds it, and Move to folder, whose submenu checks the skill's folder. Both
-//! are refused while anything blocks. Turning a skill on or off writes copies, so it runs as a
-//! blocking change; filing it is the window's short work.
+//! while the preset holds it; Update while the skill has one, which opens its review; and Move to
+//! folder, whose submenu checks the skill's folder. All are refused while anything blocks, and
+//! Update without Git. Turning a skill on or off writes copies, so it runs as a blocking change;
+//! filing it is the window's short work.
 
 use super::list::Listing;
 use super::{Menu, close_menu, page};
 use crate::activity::{Activity, Landing};
+use crate::dialogs::update_review;
 use crate::short_work;
+use crate::skill_updates::has_update;
 use crate::state::State;
 use crate::strip::block;
 use rune::{El, PointerPress, Tx};
 use rune_kit::{Kit, MenuEntry, MenuItem, context_menu};
-use skillbinder_design::icons::FOLDER;
+use skillbinder_design::icons::{FOLDER, REFRESH};
 use skillbinder_proto::{FolderId, OrganizationChange, Skill, SkillId};
 
 /// `drawn`, the skill's row or tile, inside its menu.
@@ -77,6 +80,22 @@ pub(super) fn wrap(
                     block(s, activity.clone(), saving, |_, _| {});
                 }),
         );
+    }
+    let updates = has_update(&s.snapshot, &id);
+    if updates {
+        let (skill, opener) = (id.clone(), listing.key(&id));
+        menu = menu.item(
+            MenuItem::new("Update")
+                .key("update-skill")
+                .icon(&REFRESH)
+                .aria_disabled(blocked || s.snapshot.bootstrap.git_version.is_none())
+                .on_select(move |s: &mut State| {
+                    close_menu(s);
+                    update_review::open(s, skill.clone(), opener.clone());
+                }),
+        );
+    }
+    if listing.active.is_some() || updates {
         menu = menu.separator();
     }
     let folders = &listing.library.library.folders;
