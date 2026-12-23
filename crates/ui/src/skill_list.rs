@@ -13,7 +13,7 @@ pub(crate) use marks::unsettled;
 use crate::state::State;
 use rune::{Cx, El, TextEdit, col, el, row};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
-use skillbinder_design::empty_state::empty_state;
+use skillbinder_design::empty_state::EmptyState;
 use skillbinder_design::icons::SEARCH;
 use skillbinder_design::library::{
     DIVIDER_INSET, FOLD_SEGMENTS, GRID_GAP, GRID_MIN, NARROW_LIST, NARROW_TILE,
@@ -146,13 +146,9 @@ pub(crate) fn no_match(clear: fn(&mut State), k: &Kit) -> El {
         .on_press(clear)
         .build(k)
         .key("skill-list-clear-filters");
-    empty_state(
-        "skill-list-no-match",
-        &SEARCH,
-        "No skills match",
-        Some(clear),
-        k,
-    )
+    EmptyState::icon("skill-list-no-match", &SEARCH, "No skills match")
+        .action(clear)
+        .build(k)
 }
 
 #[cfg(test)]

@@ -18,7 +18,9 @@ use rune_kit::{FocusRingMetrics, Kit, Placement, popover};
 use skillbinder_design::avatar_stack::avatar_stack;
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::icons::{ARROW_DOWN, CODE_FOLDER, PLUS};
-use skillbinder_design::library::{DASH, DASH_GAP, DASHED_INK, POPOVER_WIDTH, WORKSPACE_CHIP_MAX};
+use skillbinder_design::library::{
+    AVATAR_LIMIT, DASH, DASH_GAP, DASHED_INK, POPOVER_WIDTH, WORKSPACE_CHIP_MAX,
+};
 use skillbinder_design::logo::Logo;
 use skillbinder_design::tokens::{icon as glyph, radius, space};
 use skillbinder_proto::SkillId;
@@ -166,7 +168,7 @@ fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
         // The fill behind the stack: the page, or the hover fill while the trigger is open or
         // its hover group is hovered.
         let rest = if open { k.c.hover } else { k.c.page };
-        avatar_stack(&logos, rest, k.c.hover, k)
+        avatar_stack(&logos, AVATAR_LIMIT, rest, k.c.hover, k)
             .key(format!("place-agents-{skill}"))
             .help(tooltip)
     });

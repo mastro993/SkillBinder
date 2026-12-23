@@ -10,7 +10,7 @@ use crate::state::State;
 use rune::{Cursor, El, col, icon, row, text};
 use rune_kit::{Badge, BadgeVariant, Checkbox, Kit, Spinner};
 use skillbinder_design::card_list::card_list;
-use skillbinder_design::empty_state::empty_state;
+use skillbinder_design::empty_state::EmptyState;
 use skillbinder_design::icons::{CODE_FOLDER, ROBOT, SEARCH};
 use skillbinder_design::library::{ROW_GAP, ROW_PADDING_X, ROW_PADDING_Y};
 use skillbinder_design::tokens::{icon as glyph, opacity, space, text as style};
@@ -57,7 +57,7 @@ pub(super) fn view(s: &State, dialog: &ImportSkills, found: &FoundImport, k: &Ki
     items.extend(ignored_group(s, dialog, &ignored, &search, k));
     if !search.is_empty() && !matched && !ignored_matched {
         let title = format!("No skills match '{search}'");
-        items.push(empty_state("import-no-match", &SEARCH, title, None, k));
+        items.push(EmptyState::icon("import-no-match", &SEARCH, title).build(k));
     }
     let fade = if dialog.refreshing() {
         opacity::INACTIVE

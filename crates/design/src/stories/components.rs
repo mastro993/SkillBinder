@@ -5,8 +5,9 @@ use crate::avatar_stack::avatar_stack;
 use crate::breadcrumb::{breadcrumb, crumb};
 use crate::chip::{ChipTone, chip};
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
-use crate::empty_state::empty_state;
+use crate::empty_state::EmptyState;
 use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, UPLOAD_CIRCLE};
+use crate::library::AVATAR_LIMIT;
 use crate::logo::Logo;
 use crate::markdown::skill_file;
 use crate::section_header::section_header;
@@ -58,7 +59,7 @@ pub(super) fn avatars(k: &Kit) -> El {
         Logo::Glyph(&LAYERS),
         Logo::Mono(&CLAUDE),
     ];
-    let stack = |count: usize| avatar_stack(&all[..count], k.c.page, k.c.hover, k);
+    let stack = |count: usize| avatar_stack(&all[..count], AVATAR_LIMIT, k.c.page, k.c.hover, k);
     story(k, lines([stack(1), stack(3), stack(6)]))
 }
 
@@ -101,19 +102,17 @@ pub(super) fn status_glyphs(k: &Kit) -> El {
     story(k, row().gap(space::LG).children(each))
 }
 
-/// An empty state with and without an action.
+/// An empty state that is only its line, and one with its own logo, a description, and an action.
 pub(super) fn empty_states(k: &Kit) -> El {
     let add = Button::new("Add skill").build(k);
+    let logo = Logo::Color(&CLAUDE_COLOR).el(icon::LG, k.c.text_base, false);
+    let full = EmptyState::media("full", logo, "No skills in atlas-web")
+        .description("No agents here yet")
+        .action(add);
     let sample = col()
         .w(320.0)
-        .child(empty_state("bare", &FOLDER, "No skills match", None, k))
-        .child(empty_state(
-            "acted",
-            &FOLDER,
-            "No skills in frontend",
-            Some(add),
-            k,
-        ));
+        .child(EmptyState::icon("bare", &FOLDER, "No skills match").build(k))
+        .child(full.build(k));
     story(k, sample)
 }
 

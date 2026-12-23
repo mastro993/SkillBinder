@@ -12,7 +12,7 @@ use crate::snapshot_query::Places;
 use crate::state::State;
 use rune::{El, row, text};
 use rune_kit::Kit;
-use skillbinder_design::empty_state::empty_state;
+use skillbinder_design::empty_state::EmptyState;
 use skillbinder_design::icons::{FOLDER, FOLDER_SEARCH};
 use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::{
@@ -86,22 +86,19 @@ fn nothing(listing: &Listing, k: &Kit) -> El {
     if listing.narrowed {
         return skill_list::no_match(clear_filters, k);
     }
-    match listing.folder(listing.tab) {
-        Some(folder) => empty_state(
-            "library-empty",
-            &FOLDER,
-            format!("No skills in {}", folder.name),
-            None,
-            k,
-        ),
-        None => empty_state(
+    let empty = match listing.folder(listing.tab) {
+        Some(folder) => {
+            let title = format!("No skills in {}", folder.name);
+            EmptyState::icon("library-empty", &FOLDER, title)
+        }
+        None => EmptyState::icon(
             "library-empty",
             &FOLDER_SEARCH,
             "No skills in your library yet",
-            Some(import_skills::scan_action(listing.s, k)),
-            k,
-        ),
-    }
+        )
+        .action(import_skills::scan_action(listing.s, k)),
+    };
+    empty.build(k)
 }
 
 /// A skill's row or tile, its text faded while it is on nowhere.
