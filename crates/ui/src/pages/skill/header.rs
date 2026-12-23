@@ -2,7 +2,6 @@
 //! Reinstall, and Update. The two buttons do nothing while anything blocks, and without Git they
 //! stay and say they need it (ADR 0011).
 
-use super::changed;
 use crate::dialogs::update_review;
 use crate::place_popover::{self, Fit};
 use crate::presets::resolved_active;
@@ -88,14 +87,9 @@ fn action(
 /// Restores the content `skill`'s record holds, as the window's short work.
 fn reinstall(s: &mut State, skill: &SkillId) {
     let (id, client) = (skill.clone(), s.svc.client.clone());
-    let restored = id.clone();
     short_work::run(
         s,
         async move { client.reinstall_skill(id).await },
-        move |s, result| {
-            if result.is_ok() {
-                changed(s, &restored);
-            }
-        },
+        |_, _| {},
     );
 }

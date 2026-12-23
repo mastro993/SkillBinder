@@ -1,7 +1,6 @@
 //! What the pages, the menu bar menu, and the command line say about skill updates, and where an
 //! update's outcome lands.
 
-use crate::pages::skill;
 use crate::state::State;
 use skillbinder_proto::{AppSnapshot, SkillId, SkillUpdate, UpdateOutcome};
 
@@ -38,12 +37,8 @@ pub(crate) fn summary(outcome: &UpdateOutcome) -> String {
     )
 }
 
-/// Shows `outcome` on the window's page until the page changes; an updated skill's page reads its
-/// new content.
+/// Shows `outcome` on the window's page until the page changes.
 pub(crate) fn show_outcome(s: &mut State, outcome: UpdateOutcome) {
-    for id in &outcome.updated {
-        skill::changed(s, id);
-    }
     if let Some(window) = &mut s.window {
         window.update_outcome = Some(outcome);
     }

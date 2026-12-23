@@ -257,9 +257,8 @@ fn a_refused_reinstall_shows_why_and_frees_the_window() {
 }
 
 #[test]
-fn an_outcome_shows_until_the_page_changes_and_reads_the_updated_file_again() {
+fn an_outcome_shows_until_the_page_changes() {
     let mut world = opened(library(), "pdf");
-    read(&mut world, file("pdf", Some("# Before\n")));
     let outcome = UpdateOutcome {
         updated: vec![id("pdf")],
         failed: Vec::new(),
@@ -272,11 +271,35 @@ fn an_outcome_shows_until_the_page_changes_and_reads_the_updated_file_again() {
         world.text_of("skill-update-outcome").as_deref(),
         Some("Updated 1 · 0 failed")
     );
+    go(&mut world, "sql");
+    assert!(!world.shows("skill-update-outcome"));
+}
+
+/// An update or a reinstall from the command line, or a Pull, tells the window nothing else.
+#[test]
+fn a_change_of_the_skills_content_reads_its_file_again() {
+    let mut world = opened(library(), "pdf");
+    let changed = |world: &mut World, slug: &str| {
+        let mut snapshot = library();
+        let skills = snapshot.library.iter_mut();
+        let mut skills = skills.flat_map(|library| &mut library.library.skills);
+        let skill = skills.find(|skill| skill.id == id(slug));
+        skill.unwrap_or_else(|| panic!("no {slug}")).digest = "new".to_owned();
+        world.publish(snapshot);
+    };
+    let newest = |world: &World| {
+        let window = world.rt.state.window.as_ref();
+        window.and_then(|w| w.pages.skill.read)
+    };
+    read(&mut world, file("pdf", Some("# Before\n")));
+    let first = newest(&world);
+    changed(&mut world, "sql");
+    assert_eq!(newest(&world), first, "another skill's content changed");
+    changed(&mut world, "pdf");
+    assert_ne!(newest(&world), first);
     assert!(world.shows_text("Before"), "the old file shows meanwhile");
     read(&mut world, file("pdf", Some("# After\n")));
     assert!(world.shows_text("After"));
-    go(&mut world, "sql");
-    assert!(!world.shows("skill-update-outcome"));
 }
 
 #[test]

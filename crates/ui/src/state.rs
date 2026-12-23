@@ -211,7 +211,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let changed = !Arc::ptr_eq(&latest, &s.snapshot);
     if changed {
         let finished = crate::pages::library::updates::finished(&s.snapshot, &latest).cloned();
-        s.snapshot = latest;
+        let previous = std::mem::replace(&mut s.snapshot, latest);
         s.images.follow(&s.snapshot);
         if let Some(window) = &mut s.window {
             if window.nav.follow(&s.snapshot) {
@@ -219,6 +219,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
             }
             window.pages.follow(&s.snapshot);
         }
+        crate::pages::skill::follow(s, &previous);
         if let Some(outcome) = finished {
             crate::skill_updates::show_outcome(s, outcome);
         }

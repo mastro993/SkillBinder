@@ -16,7 +16,7 @@ use rune::{El, col, text};
 use rune_kit::Kit;
 use skillbinder_design::markdown::skill_file;
 use skillbinder_design::tokens::{space, text as style};
-use skillbinder_proto::{AppResult, SkillId, SkillPreview};
+use skillbinder_proto::{AppResult, AppSnapshot, SkillId, SkillPreview};
 
 /// The file the page shows.
 const SKILL_FILE: &str = "SKILL.md";
@@ -49,9 +49,14 @@ pub(crate) fn opened(s: &mut State) {
     read(s, id);
 }
 
-/// Skill `id`'s content changed, so its page, if it shows, reads its file again.
-pub(crate) fn changed(s: &mut State, id: &SkillId) {
-    if shown(s) == Some(id) {
+/// The library moved on from `previous`: when the shown skill's content changed, whoever changed
+/// it, its page reads its file again.
+pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
+    let Some(id) = shown(s) else {
+        return;
+    };
+    let digest = |snapshot| library_skill(snapshot, id).map(|skill| &skill.digest);
+    if digest(previous) != digest(&s.snapshot) {
         read(s, id.clone());
     }
 }
