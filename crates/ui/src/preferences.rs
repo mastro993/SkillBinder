@@ -5,8 +5,6 @@
 
 use crate::state::State;
 use skillbinder_proto::{AppResult, Preferences};
-use std::future::Future;
-use std::task::{Context, Poll, Waker};
 
 /// The preferences asked for and not yet saved.
 #[derive(Default)]
@@ -32,22 +30,11 @@ pub(crate) fn save(
     writes.asked += 1;
     let asked = writes.asked;
     writes.wanted = Some((asked, next.clone()));
-    let (app, client) = (s.svc.app.clone(), s.svc.client.clone());
-    let mut saving = Box::pin(async move { client.save_preferences(next).await });
-    let runtime = s.svc.client.runtime();
-    // The first poll sends the write to the engine's worker, which runs writes in the order it
-    // gets them. Spawned tasks may start in any order, so it happens here.
-    let queued = {
-        let _entered = runtime.enter();
-        saving
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
-    };
-    runtime.spawn(async move {
-        let result = match queued {
-            Poll::Ready(result) => result,
-            Poll::Pending => saving.await,
-        };
+    let app = s.svc.app.clone();
+    // Queued here, not in the task: spawned tasks may start in any order.
+    let saving = s.svc.client.save_preferences(next);
+    s.svc.client.runtime().spawn(async move {
+        let result = saving.await;
         app.update(move |s, _| landed(s, asked, result, refused));
     });
 }
