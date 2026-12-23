@@ -1,7 +1,9 @@
 pub(crate) mod copies_review;
+pub(crate) mod copy_changed;
 mod delete_folder;
 pub(crate) mod delete_preset;
 pub(crate) mod import_skills;
+pub(crate) mod remove_from_workspace;
 pub(crate) mod remove_workspace;
 pub(crate) mod update_review;
 
@@ -11,8 +13,10 @@ pub(crate) use import_skills::ImportSkills;
 pub(crate) use update_review::UpdateReview;
 
 use crate::state::State;
-use rune::El;
+use rune::{El, row};
 use rune_kit::Kit;
+use skillbinder_design::tokens::space;
+use skillbinder_proto::WorkspaceId;
 
 #[derive(Default)]
 pub(crate) enum DialogState {
@@ -21,8 +25,11 @@ pub(crate) enum DialogState {
     DeleteFolder(DeleteFolder),
     /// The review of the copies that wait for the user.
     CopiesReview(Review),
+    /// The edited copies a removal left.
+    CopyChanged(copy_changed::CopyChanged),
     ImportSkills(Box<ImportSkills>),
     DeletePreset(delete_preset::DeletePreset),
+    RemoveFromWorkspace(remove_from_workspace::RemoveFromWorkspace),
     RemoveWorkspace(remove_workspace::RemoveWorkspace),
     /// The changes one skill's update makes, before it lands (ADR 0037).
     UpdateReview(UpdateReview),
@@ -37,7 +44,10 @@ impl DialogState {
             DialogState::DeletePreset(dialog) => dialog.pending(),
             DialogState::RemoveWorkspace(dialog) => dialog.pending(),
             DialogState::UpdateReview(dialog) => dialog.updating(),
-            DialogState::CopiesReview(_) | DialogState::ImportSkills(_) => false,
+            DialogState::CopiesReview(_)
+            | DialogState::CopyChanged(_)
+            | DialogState::RemoveFromWorkspace(_)
+            | DialogState::ImportSkills(_) => false,
         }
     }
 }
@@ -54,8 +64,12 @@ pub(crate) fn view(
         DialogState::None => {}
         DialogState::DeleteFolder(dialog) => delete_folder::view(s, dialog, k, layer),
         DialogState::CopiesReview(review) => copies_review::view(s, review, k, layer),
+        DialogState::CopyChanged(dialog) => copy_changed::view(s, dialog, k, layer),
         DialogState::ImportSkills(dialog) => import_skills::view(s, dialog, window, k, layer),
         DialogState::DeletePreset(dialog) => delete_preset::view(s, dialog, k, layer),
+        DialogState::RemoveFromWorkspace(dialog) => {
+            remove_from_workspace::view(s, dialog, k, layer);
+        }
         DialogState::RemoveWorkspace(dialog) => remove_workspace::view(s, dialog, k, layer),
         DialogState::UpdateReview(dialog) => update_review::view(s, dialog, window, k, layer),
     }
@@ -65,4 +79,22 @@ fn close(s: &mut State) {
     if let Some(window) = &mut s.window {
         window.dialog = DialogState::None;
     }
+}
+
+/// A dialog's footer: its two buttons at the trailing edge.
+fn footer(secondary: El, primary: El) -> El {
+    row()
+        .w_full()
+        .padding(space::XL)
+        .gap(space::MD)
+        .justify_end()
+        .child(secondary)
+        .child(primary)
+}
+
+/// Workspace `id`'s name, as a question about it reads it.
+fn workspace_name<'a>(s: &'a State, id: &WorkspaceId) -> &'a str {
+    let mut workspaces = s.snapshot.workspaces.iter();
+    let workspace = workspaces.find(|workspace| &workspace.id == id);
+    workspace.map_or("this workspace", |workspace| workspace.name.as_str())
 }

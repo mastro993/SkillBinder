@@ -4,6 +4,7 @@
 //! open; unticking the last folder closes it and asks before removing the skill.
 
 use super::Listing;
+use crate::dialogs::remove_from_workspace;
 use crate::logos::reader_logo;
 use crate::pages::workspace::targets::{
     all_agents_toggled, held, held_folders, targets_label, toggled,
@@ -107,7 +108,8 @@ fn tooltip(folder: &Entry) -> String {
     }
 }
 
-/// Saves `next` for `skill` in `workspace` as the window's short work, the menu staying open.
+/// Saves `next` for `skill` in `workspace` as the window's short work, the menu staying open. No
+/// folder left closes the menu and asks before removing the skill there.
 fn save(
     workspace: &Workspace,
     skill: &SkillId,
@@ -115,8 +117,16 @@ fn save(
 ) -> impl Fn(&mut State) + 'static {
     let (id, skill): (WorkspaceId, SkillId) = (workspace.id.clone(), skill.clone());
     move |s: &mut State| {
-        let client = s.svc.client.clone();
-        let (id, skill, next) = (id.clone(), skill.clone(), next.clone());
+        if s.gate.blocked(&s.snapshot) {
+            return;
+        }
+        let (id, skill) = (id.clone(), skill.clone());
+        if next.is_none() {
+            close_menu(s);
+            remove_from_workspace::ask(s, id, skill);
+            return;
+        }
+        let (client, next) = (s.svc.client.clone(), next.clone());
         let saving = async move { client.set_workspace_skill(id, skill, next).await };
         short_work::run(s, saving, |_, _| {});
     }

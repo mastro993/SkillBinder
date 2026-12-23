@@ -1,6 +1,7 @@
 mod pages;
 
 use super::*;
+use crate::dialogs::DialogState;
 use crate::snapshot_query::fixture::{Fixture, agents, dirs, id, preset_id};
 
 /// Amp and Codex read `~/.agents/skills`, Claude Code and Cursor their own directories.
@@ -50,17 +51,17 @@ fn removing_from_all_agents_keeps_your_other_agents() {
         .skill("review", "", None)
         .hold("review", "default", Targets::AllAgents)
         .build();
-    let removal = plan(&snapshot, &claude(), &id("review"));
-    let others = agents(&["amp", "codex", "cursor"]);
-    let expected = Removal {
-        saved: preset("default", "review", others),
-        undo: preset("default", "review", Targets::AllAgents),
+    let Some(removal) = plan(&snapshot, &claude(), &id("review")) else {
+        panic!("the page holds review");
     };
+    let others = agents(&["amp", "codex", "cursor"]);
     assert_eq!(
-        removal,
-        Some(expected),
+        removal.saved,
+        preset("default", "review", others),
         "an agent that is not yours never joins the list"
     );
+    let every = preset("default", "review", Targets::AllAgents);
+    assert_eq!(removal.undo, every);
 }
 
 #[test]
@@ -141,4 +142,38 @@ fn undo_restores_a_presets_choice_while_that_preset_and_skill_remain() {
     assert!(fits("frontend", "review"), "an inactive preset takes it");
     assert!(!fits("deleted", "review"));
     assert!(!fits("default", "gone"));
+}
+
+#[test]
+fn only_an_edited_copy_left_behind_in_the_place_asks_instead_of_undo() {
+    let snapshot = fixture()
+        .skill("review", "", None)
+        .workspace("app", &[".claude/skills"])
+        .ws_hold("app", "review", WorkspaceTargets::AllAgents)
+        .build();
+    let app = Place::Workspace(WorkspaceId("app".to_owned()));
+    let in_app = &snapshot.workspaces[0].paths[".claude/skills"];
+    let asks = |skill: &str, directory: &str, state: CopyState| {
+        let copy = ManagedCopy {
+            skill: id(skill),
+            directory: directory.to_owned(),
+            state,
+        };
+        let Some(removal) = plan(&snapshot, &app, &id("review")) else {
+            panic!("the workspace holds review");
+        };
+        let mut window = WindowState::default();
+        removed(&mut window, removal, id("review"), &[copy]);
+        let asking = matches!(window.dialog, DialogState::CopyChanged(_));
+        assert_ne!(asking, window.toast.is_some(), "one or the other");
+        asking
+    };
+    let left = CopyState::Edited { active: false };
+    assert!(asks("review", in_app, left.clone()));
+    let on = CopyState::Edited { active: true };
+    assert!(!asks("review", in_app, on), "a copy still on there");
+    assert!(!asks("pdf", in_app, left.clone()), "another skill's copy");
+    let elsewhere = "/home/.claude/skills";
+    assert!(!asks("review", elsewhere, left), "in another place");
+    assert!(!asks("review", in_app, CopyState::Conflict));
 }

@@ -232,10 +232,10 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let before = shown(s);
     crate::strip::tick(s, clock, tx);
     crate::toasts::tick(s, clock, tx);
-    crate::dialogs::copies_review::prompt(s);
+    let prompted = crate::dialogs::copies_review::prompt(s);
     let moved = shown(s) != before;
     tray::follow(s);
-    changed || moved
+    changed || moved || prompted
 }
 
 /// Closing the window while a command needs the app hides it instead, so the app runs on for

@@ -1,20 +1,25 @@
 //! Removing a skill from one place, and its Undo. A removal saves at once, as the window's short
 //! work; once it lands, the toast "Removed <slug>" offers Undo, which saves the place's previous
-//! choice again. A preset's choice goes back to that preset, even once another one is active.
+//! choice again. A preset's choice goes back to that preset, even once another one is active. A
+//! removal that leaves a copy edited in place asks what to do with it instead (ADR 0007).
 
+use crate::dialogs::copies_review::library_copies;
+use crate::dialogs::copy_changed;
 use crate::pages::library::copies::agent_rows;
 use crate::pages::library::targets::{held, toggled};
+use crate::pages::workspace::targets::folders;
 use crate::place::{Place, Resolved};
 use crate::presets::active_preset;
 use crate::short_work;
-use crate::snapshot_query::library_skill;
+use crate::snapshot_query::{Entry, library_skill};
 use crate::state::{State, WindowState};
 use crate::toasts;
 use skillbinder_client::Client;
 use skillbinder_proto::{
-    AppResult, AppSnapshot, OrganizationChange, PresetId, SkillId, Targets, WorkspaceId,
-    WorkspaceTargets,
+    AppResult, AppSnapshot, CopyState, ManagedCopy, OrganizationChange, PresetId, SkillId, Targets,
+    WorkspaceId, WorkspaceTargets,
 };
+use std::collections::BTreeMap;
 
 /// What a place holds a skill for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +74,10 @@ impl Choice {
 struct Removal {
     saved: Choice,
     undo: Choice,
+    /// The place's name.
+    place: String,
+    /// The place's folders by resolved directory, each with its name where the place has several.
+    folders: BTreeMap<String, Option<String>>,
 }
 
 /// The removal of `skill` from `place`, or `None` while nothing holds it there, as a press on a
@@ -83,12 +92,16 @@ fn plan(snapshot: &AppSnapshot, place: &Place, skill: &SkillId) -> Option<Remova
                 skill: skill.clone(),
                 targets,
             };
+            let folders = folders(&snapshot.agents, workspace, &snapshot.home);
+            let named = |folder: Entry| (folder.row.resolved, Some(folder.row.name));
             Some(Removal {
                 saved: choice(None),
                 undo: choice(Some(previous.clone())),
+                place: workspace.name.clone(),
+                folders: folders.into_iter().map(named).collect(),
             })
         }
-        Resolved::Agents { ids, .. } => {
+        Resolved::Agents { row, ids } => {
             let preset = active_preset(snapshot)?;
             let previous = library_skill(snapshot, skill)?.presets.get(&preset.id)?;
             if !held(Some(previous), &ids) {
@@ -104,6 +117,8 @@ fn plan(snapshot: &AppSnapshot, place: &Place, skill: &SkillId) -> Option<Remova
             Some(Removal {
                 saved: choice(toggled(Some(previous), &ids, &every)),
                 undo: choice(previous.clone()),
+                place: row.name,
+                folders: BTreeMap::from([(row.resolved, None)]),
             })
         }
     }
@@ -114,18 +129,49 @@ pub(crate) fn remove(s: &mut State, place: &Place, skill: &SkillId) {
     let Some(removal) = plan(&s.snapshot, place, skill) else {
         return;
     };
-    let (saving, skill) = (removal.saved.clone(), skill.clone());
-    let saving = saving.save(s.svc.client.clone());
-    short_work::run(s, saving, move |s, result| {
-        if let (Ok(()), Some(window)) = (result, &mut s.window) {
-            removed(window, removal, &skill);
+    let (client, saved) = (s.svc.client.clone(), removal.saved.clone());
+    let removing = async move {
+        saved.save(client.clone()).await?;
+        Ok(client.snapshot())
+    };
+    let skill = skill.clone();
+    short_work::run(s, removing, move |s, result| {
+        if let (Ok(after), Some(window)) = (result, &mut s.window) {
+            removed(window, removal, skill, library_copies(after));
         }
     });
 }
 
-/// `removal` of `skill` landed: the toast offers Undo.
-fn removed(window: &mut WindowState, removal: Removal, skill: &SkillId) {
-    toasts::offer_undo(window, format!("Removed {skill}"), removal.undo);
+/// `removal` of `skill` landed and left `copies`: one edited in its folders asks Keep or Remove,
+/// and otherwise the toast offers Undo.
+fn removed(window: &mut WindowState, removal: Removal, skill: SkillId, copies: &[ManagedCopy]) {
+    let Removal {
+        undo,
+        place,
+        folders,
+        ..
+    } = removal;
+    let left: Vec<&ManagedCopy> = copies
+        .iter()
+        .filter(|copy| copy.skill == skill && folders.contains_key(&copy.directory))
+        .filter(|copy| copy.state == CopyState::Edited { active: false })
+        .collect();
+    if left.is_empty() {
+        toasts::offer_undo(window, format!("Removed {skill}"), undo);
+        return;
+    }
+    let names = left
+        .iter()
+        .filter_map(|copy| folders[&copy.directory].clone());
+    let detail: Vec<String> = [skill.to_string(), place]
+        .into_iter()
+        .chain(names)
+        .collect();
+    copy_changed::ask(
+        window,
+        detail.join(" · "),
+        left.into_iter().cloned().collect(),
+    );
 }
 
 /// Undo: saves `choice` again, unless its place or skill is gone. While anything blocks it saves

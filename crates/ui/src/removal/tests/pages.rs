@@ -1,16 +1,22 @@
-//! Delete and Undo on the pages' rows. The engine behind a fixture snapshot holds no skill, so a
-//! test lands each removal itself, as the engine would.
+//! Delete on the pages' rows, its Undo, and what it asks about a copy edited in place. The engine
+//! behind a fixture snapshot holds no skill, so a test lands each removal itself, as the engine
+//! would.
 
 use super::super::{plan, removed};
 use super::{claude, preset, workspace};
+use crate::dialogs::copies_review::library_copies;
+use crate::dialogs::copy_changed;
 use crate::place::Place;
-use crate::snapshot_query::fixture::{Fixture, agents, dirs, id};
+use crate::snapshot_query::fixture::{Fixture, HOME, agents, dirs, id};
 use crate::testing::World;
 use crate::toasts::Toast;
-use skillbinder_proto::{AppSnapshot, WorkspaceId};
+use rune::Key;
+use skillbinder_proto::{AppSnapshot, CopyState, ManagedCopy, WorkspaceId};
 
 const DELETE: &str = "place-remove-review";
 const ROW: &str = "skill-row-review";
+const CHANGED: &str = "copy-changed-dialog";
+const REVIEW: &str = "copies-review-dialog";
 
 /// Claude Code, and the workspace `app` it reads.
 fn yours() -> Fixture {
@@ -50,10 +56,11 @@ fn delete(world: &mut World, place: &Place, after: AppSnapshot) {
     world.rt.click(DELETE);
     world.frame();
     assert!(saving(world), "it saves at once, without a question");
+    let copies = library_copies(&after).to_vec();
     world.rt.update(move |s, _| {
         s.gate.attempt = None;
         if let Some(window) = &mut s.window {
-            removed(window, removal, &id("review"));
+            removed(window, removal, id("review"), &copies);
         }
     });
     world.publish(after);
@@ -115,4 +122,70 @@ fn undo_waits_while_anything_blocks() {
     world.publish(yours().build());
     undo(&mut world);
     assert!(saving(&world) && !world.shows("toast"));
+}
+
+/// `app` without review, whose edited copy in `app` a removal left, and whose copy in Claude
+/// Code's own directory differs when `conflict`.
+fn left(conflict: bool) -> AppSnapshot {
+    let mut snapshot = yours().build();
+    let in_app = snapshot.workspaces[0].paths[".claude/skills"].clone();
+    let copy = |directory, state| ManagedCopy {
+        skill: id("review"),
+        directory,
+        state,
+    };
+    let edited = copy(in_app, CopyState::Edited { active: false });
+    let own = copy(format!("{HOME}/.claude/skills"), CopyState::Conflict);
+    if let Some(library) = &mut snapshot.library {
+        library.copies = vec![edited];
+        library.copies.extend(conflict.then_some(own));
+    }
+    snapshot
+}
+
+/// Deletes review from `app`, which leaves `after`.
+fn delete_edited(after: AppSnapshot) -> World {
+    let held = yours().ws_hold("app", "review", dirs(&[".claude/skills"]));
+    let mut world = on(held.build(), "nav-workspace-app");
+    delete(&mut world, &app(), after);
+    world
+}
+
+#[test]
+fn a_removal_that_leaves_an_edited_copy_asks_keep_or_remove_and_offers_no_undo() {
+    for answer in ["changed-keep", "changed-remove"] {
+        let mut world = delete_edited(left(false));
+        assert!(world.shows(CHANGED));
+        assert!(world.shows_text("You changed this skill here"));
+        let detail = world.text_of("changed-detail");
+        assert_eq!(detail.as_deref(), Some("review · app · Claude Code"));
+        assert!(!world.shows("toast"));
+        world.rt.click(answer);
+        world.frame();
+        assert!(saving(&world), "{answer} saves");
+        assert!(world.disabled("changed-keep") && world.disabled("changed-remove"));
+        world.rt.update(|s, _| {
+            s.gate.attempt = None;
+            copy_changed::answered(s, &Ok(()));
+        });
+        world.publish(yours().build());
+        assert!(!world.shows(CHANGED) && !world.shows(REVIEW));
+    }
+}
+
+#[test]
+fn an_edited_copy_left_unanswered_does_not_ask_again_by_itself() {
+    let mut world = delete_edited(left(false));
+    world.press(Key::Escape);
+    world.frame();
+    assert!(!world.shows(CHANGED) && !world.shows(REVIEW));
+}
+
+#[test]
+fn another_copy_that_asks_waits_for_the_question_to_close() {
+    let mut world = delete_edited(left(true));
+    assert!(world.shows(CHANGED) && !world.shows(REVIEW));
+    world.press(Key::Escape);
+    world.frame();
+    assert!(world.shows(REVIEW));
 }

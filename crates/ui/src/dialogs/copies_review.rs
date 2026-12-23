@@ -176,38 +176,42 @@ pub(crate) fn open_skill(s: &mut State, skill: &SkillId) {
 /// A copy that asked the user, in the state it asked in.
 pub(crate) type Asked = (String, SkillId, CopyState);
 
+/// `copy` as it asks now.
+pub(crate) fn asked(copy: &ManagedCopy) -> Asked {
+    let ManagedCopy {
+        skill,
+        directory,
+        state,
+    } = copy.clone();
+    (directory, skill, state)
+}
+
 /// The copies in `snapshot` that ask the user.
 fn asking(snapshot: &AppSnapshot) -> Vec<Asked> {
-    library_copies(snapshot)
-        .iter()
-        .filter(|copy| copy.asks())
-        .map(|copy| {
-            (
-                copy.directory.clone(),
-                copy.skill.clone(),
-                copy.state.clone(),
-            )
-        })
-        .collect()
+    let copies = library_copies(snapshot).iter();
+    copies.filter(|copy| copy.asks()).map(asked).collect()
 }
 
 /// Opens the review by itself once copies start asking: each copy asks once, until it stops
-/// asking. Nothing opens over the strip, whose Done pill counts them, or another dialog. An open
+/// asking. Nothing opens over the strip, whose Done pill counts them, or another dialog, or while
+/// the window's short work runs, since a removal asks about the copies it leaves itself. An open
 /// review takes in the copies it lists; another skill's wait, and open the review once it closes.
-pub(crate) fn prompt(s: &mut State) {
+/// Returns whether what the window shows changed.
+pub(crate) fn prompt(s: &mut State) -> bool {
     let asking = asking(&s.snapshot);
     let Some(window) = &mut s.window else {
-        return;
+        return false;
     };
     window.asked.retain(|asked| asking.contains(asked));
     let fresh = asking.iter().any(|asked| !window.asked.contains(asked));
-    if !fresh || window.strip.is_some() {
-        return;
+    if !fresh || window.strip.is_some() || s.gate.attempt.is_some() {
+        return false;
     }
     match &mut window.dialog {
         DialogState::None => {
             window.asked = asking;
             window.dialog = DialogState::CopiesReview(Review::of(library_copies(&s.snapshot)));
+            true
         }
         DialogState::CopiesReview(review) => {
             review.take_in(library_copies(&s.snapshot));
@@ -217,13 +221,17 @@ pub(crate) fn prompt(s: &mut State) {
                 .into_iter()
                 .filter(|asked| shown(asked) && !window.asked.contains(asked))
                 .collect();
+            let took = !taken.is_empty();
             window.asked.extend(taken);
+            took
         }
-        DialogState::DeleteFolder(_)
+        DialogState::CopyChanged(_)
+        | DialogState::DeleteFolder(_)
         | DialogState::DeletePreset(_)
+        | DialogState::RemoveFromWorkspace(_)
         | DialogState::RemoveWorkspace(_)
         | DialogState::UpdateReview(_)
-        | DialogState::ImportSkills(_) => {}
+        | DialogState::ImportSkills(_) => false,
     }
 }
 
