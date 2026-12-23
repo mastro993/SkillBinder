@@ -1,6 +1,6 @@
 //! The button a row or tile ends in that opens a surface under it, as Library's place trigger
 //! and a workspace row's agents button do: filled while its surface is open or it is hovered.
-//! Inert, it keeps its look and focus, and takes the press so the tile behind it opens nothing.
+//! Inert, it keeps its look and its focus.
 
 use crate::place_popover::tile_group;
 use crate::state::State;
@@ -32,17 +32,11 @@ pub(crate) fn rest_fill(open: bool, k: &Kit) -> Color {
 impl Opener {
     /// The button showing `content`, which `press` opens or closes.
     pub(crate) fn build(self, content: El, press: impl Fn(&mut State) + 'static, k: &Kit) -> El {
-        let inert = self.inert;
         let button = Button::new(content)
             .label(self.label)
             .expanded(self.open)
-            .aria_disabled(inert)
-            .aria_disabled_pressable(true)
-            .on_press(move |s: &mut State| {
-                if !inert {
-                    press(s);
-                }
-            });
+            .aria_disabled(self.inert)
+            .on_press(press);
         let ring = k
             .metrics
             .focus_ring
@@ -55,14 +49,14 @@ impl Opener {
             .focus_ring(button.build(), ring.width, ring.offset)
             .radius(self.corners)
             .fill(fill)
-            .cursor(match inert {
+            .cursor(match self.inert {
                 true => Cursor::Default,
                 false => Cursor::Pointer,
             })
             .key(self.key)
             .shrink()
             .min_w(0.0);
-        let shown = match inert {
+        let shown = match self.inert {
             true => shown,
             false => shown.hover_fill(k.c.hover),
         };

@@ -4,6 +4,8 @@
 //! the place and its folder, and an agent's the preset every change is saved to. With nothing to
 //! list it shows its own empty state.
 
+mod agents_menu;
+mod end;
 mod found;
 mod head;
 mod marks;
@@ -15,7 +17,7 @@ use crate::presets::active_preset;
 use crate::shell::Page;
 use crate::skill_list::item::{self, Item, folder_name};
 use crate::skill_list::toolbar::{self, Filters, Segment};
-use crate::skill_list::{self, Fit, plugin_item, skill_menu, unsettled};
+use crate::skill_list::{self, Fit, plugin_item, skill_menu};
 use crate::snapshot_query::{
     Blank, Entry, PlaceCounts, PlaceEntry, PlaceFilter, PlaceList, PlaceStatus, place_list,
 };
@@ -56,6 +58,7 @@ fn page(s: &mut State) -> Option<&mut PlacePage> {
 /// What the page's rows share, worked out once per frame.
 struct Listing<'a> {
     s: &'a State,
+    at: &'a Place,
     place: &'a Resolved<'a>,
     library: &'a LibrarySnapshot,
     /// The folders the place holds skills in.
@@ -63,11 +66,19 @@ struct Listing<'a> {
     fit: Fit,
 }
 
-/// `place`'s page, blank once the place is gone.
+impl Listing<'_> {
+    /// Whether nothing on the page changes the place now: anything blocks, or the workspace's
+    /// folder is missing.
+    fn inert(&self) -> bool {
+        self.s.gate.blocked(&self.s.snapshot) || self.place.missing()
+    }
+}
+
+/// The page of the place `at`, blank once it is gone.
 pub(crate) fn view(
     s: &State,
     window: &WindowState,
-    place: &Place,
+    at: &Place,
     k: &Kit,
     cx: &Cx<State>,
     layer: &mut Vec<El>,
@@ -75,7 +86,7 @@ pub(crate) fn view(
     let Some(library) = &s.snapshot.library else {
         return Page::loading(k);
     };
-    let Some(place) = Resolved::of(&s.snapshot, place) else {
+    let Some(place) = Resolved::of(&s.snapshot, at) else {
         return Page::plain(el());
     };
     let active = active_preset(&s.snapshot);
@@ -86,6 +97,7 @@ pub(crate) fn view(
     let fit = Fit::of(s, &window.pages.list, COLUMN, cx);
     let listing = Listing {
         s,
+        at,
         place: &place,
         library,
         folders: place.folders(&s.snapshot),
@@ -120,8 +132,7 @@ pub(crate) fn view(
 
 /// The note over a workspace's page while its folder is missing.
 fn missing_note(place: &Resolved, k: &Kit) -> Option<El> {
-    let missing = matches!(place, Resolved::Workspace(workspace) if workspace.missing);
-    missing.then(|| {
+    place.missing().then(|| {
         let line = "The workspace folder is missing.";
         page_notice("workspace-missing", Status::Warning, line, k)
     })
@@ -208,7 +219,7 @@ fn library_item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) 
         faded: false,
         marks: marks::view(listing, skill, k),
         folder: folder.filter(|_| fit.tags),
-        end: el().children(unsettled(s, &skill.id, k)),
+        end: end::view(listing, skill, k, layer),
     };
     let drawn = item::view(s, shown, fit, k);
     match listing.place {

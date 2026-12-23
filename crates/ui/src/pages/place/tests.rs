@@ -1,5 +1,6 @@
 //! The pages on the development world's places in small ([`places`]).
 
+mod changes;
 mod head;
 
 use crate::snapshot_query::fixture::{Fixture, HOME, agents, id, places, preset_id};

@@ -14,7 +14,7 @@ use crate::skill_list::SkillList;
 use crate::snapshot_query::library_skill;
 use crate::state::State;
 use rune::PointerPress;
-use skillbinder_proto::{AppSnapshot, FolderId, SkillId};
+use skillbinder_proto::{AppSnapshot, FolderId, SkillId, WorkspaceId};
 
 /// What the pages keep between frames.
 #[derive(Default)]
@@ -40,14 +40,23 @@ pub(crate) enum Menu {
     },
     /// The toolbar's segments, folded into one menu on a narrow page.
     Filters,
+    /// The agents of a skill's row on a workspace's page.
+    Agents {
+        workspace: WorkspaceId,
+        skill: SkillId,
+    },
 }
 
 impl Menu {
-    /// The library skill the menu acts on.
-    fn skill(&self) -> Option<&SkillId> {
+    /// Whether what the menu acts on is gone: its skill, or the skill from the workspace.
+    fn is_gone(&self, snapshot: &AppSnapshot) -> bool {
         match self {
-            Self::Skill { id, .. } => Some(id),
-            Self::Folder(..) | Self::Filters => None,
+            Self::Skill { id, .. } => library_skill(snapshot, id).is_none(),
+            Self::Agents { workspace, skill } => {
+                let mut workspaces = snapshot.workspaces.iter();
+                !workspaces.any(|w| &w.id == workspace && w.skills.contains_key(skill))
+            }
+            Self::Folder(..) | Self::Filters => false,
         }
     }
 }
@@ -67,9 +76,9 @@ pub(crate) fn close_menu(s: &mut State) {
 impl Pages {
     /// Follows `snapshot`: a popover or a menu whose skill is gone closes.
     pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
-        let gone = |id: &SkillId| library_skill(snapshot, id).is_none();
-        self.popover.take_if(|id| gone(id));
-        self.menu.take_if(|menu| menu.skill().is_some_and(gone));
+        let popover = &mut self.popover;
+        popover.take_if(|id| library_skill(snapshot, id).is_none());
+        self.menu.take_if(|menu| menu.is_gone(snapshot));
         self.list.follow(snapshot);
     }
 

@@ -64,6 +64,14 @@ impl<'a> Resolved<'a> {
         }
     }
 
+    /// Whether it is a workspace whose folder is missing, which takes no change.
+    pub(crate) fn missing(&self) -> bool {
+        match self {
+            Self::Workspace(workspace) => workspace.missing,
+            Self::Agents { .. } => false,
+        }
+    }
+
     /// The folders it holds skills in: a workspace's, or your agents' one directory.
     pub(crate) fn folders(&self, snapshot: &AppSnapshot) -> Vec<Entry> {
         match self {

@@ -12,6 +12,7 @@ mod place;
 mod place_popover;
 mod preferences;
 mod presets;
+mod removal;
 mod reorder;
 mod shell;
 mod short_work;
