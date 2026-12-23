@@ -146,7 +146,7 @@ fn switching_back_before_the_first_save_lands_keeps_the_last_layout() {
         rt.state
             .window
             .as_ref()
-            .is_some_and(|window| window.pages.library.layout.is_none())
+            .is_some_and(|window| window.pages.list.picked.is_none())
     });
     assert_eq!(saved(&world.rt), List);
     let mut world = world.relaunch();
@@ -287,31 +287,14 @@ fn on_a_wide_window_the_toolbar_lines_up_with_the_list() {
 }
 
 #[test]
-fn a_tile_narrows_by_its_own_width_and_keeps_its_folder_tag() {
-    use super::list::Listing;
-    use skillbinder_proto::LibraryView::{Grid, List};
-    assert_eq!(Listing::fit(List, 300.0), (true, false));
-    assert_eq!(
-        Listing::fit(Grid, 300.0),
-        (false, true),
-        "one 300-point tile"
-    );
-    assert_eq!(
-        Listing::fit(Grid, 380.0),
-        (true, true),
-        "two 184-point tiles"
-    );
-    assert_eq!(Listing::fit(List, 600.0), (false, true));
+fn a_tile_wider_than_a_narrow_list_keeps_its_folder_tag() {
     let mut world = World::showing(library());
     world.rt.set_viewport((560.0, 728.0), 1.0);
     world.frame();
     world.rt.click("skill-list-view-grid");
     world.frame();
     world.frame();
-    assert!(
-        !world.keys("tag").is_empty(),
-        "a tile wider than the list's limit keeps its folder tag"
-    );
+    assert!(!world.keys("tag").is_empty());
 }
 
 #[test]

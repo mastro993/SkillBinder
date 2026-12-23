@@ -70,7 +70,7 @@ fn validation(id: &SkillId, details: &SkillDetails, k: &Kit) -> Option<El> {
 }
 
 /// The warning glyph of a skill with copies that are not applied, which opens their review.
-pub(super) fn unsettled(s: &State, id: &SkillId, k: &Kit) -> Option<El> {
+pub(crate) fn unsettled(s: &State, id: &SkillId, k: &Kit) -> Option<El> {
     let tooltip = copies_review::unsettled(&s.snapshot, id)?;
     let skill = id.clone();
     let glyph = status_glyph(

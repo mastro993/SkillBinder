@@ -4,10 +4,11 @@
 //! Update without Git. Turning a skill on or off writes copies, so it runs as a blocking change;
 //! filing it is the window's short work.
 
-use super::list::Listing;
-use super::{Menu, close_menu, page};
+use super::item::key;
 use crate::activity::{Activity, Landing};
 use crate::dialogs::update_review;
+use crate::pages::{Menu, close_menu, open_menu};
+use crate::presets::resolved_active;
 use crate::short_work;
 use crate::skill_updates::has_update;
 use crate::state::State;
@@ -15,12 +16,13 @@ use crate::strip::block;
 use rune::{El, PointerPress, Tx};
 use rune_kit::{Kit, MenuEntry, MenuItem, context_menu};
 use skillbinder_design::icons::{FOLDER, REFRESH};
-use skillbinder_proto::{FolderId, OrganizationChange, Skill, SkillId};
+use skillbinder_proto::{FolderId, LibraryView, OrganizationChange, Skill, SkillId};
 
-/// `drawn`, the skill's row or tile, inside its menu.
+/// `drawn`, the skill's row or tile in `layout`, inside its menu.
 pub(super) fn wrap(
-    listing: &Listing,
+    s: &State,
     skill: &Skill,
+    layout: LibraryView,
     drawn: El,
     k: &Kit,
     layer: &mut Vec<El>,
@@ -28,15 +30,12 @@ pub(super) fn wrap(
     let id = skill.id.clone();
     let opened = id.clone();
     let drawn = drawn.on_secondary_press(move |s: &mut State, at: PointerPress, _: &mut Tx| {
-        if let Some(page) = page(s) {
-            page.menu = Some(Menu::Skill {
-                id: opened.clone(),
-                at,
-                moving: false,
-            });
-        }
+        let id = opened.clone();
+        let moving = false;
+        open_menu(s, Menu::Skill { id, at, moving });
     });
-    let (at, moving) = match &listing.shown.menu {
+    let open = s.window.as_ref().and_then(|w| w.pages.menu.as_ref());
+    let (at, moving) = match open {
         Some(Menu::Skill {
             id: open,
             at,
@@ -44,10 +43,12 @@ pub(super) fn wrap(
         }) if open == &id => (Some(*at), *moving),
         _ => (None, false),
     };
-    let s = listing.s;
+    let library = s.snapshot.library.as_ref().map(|library| &library.library);
+    let active = library.and_then(|l| resolved_active(&l.presets, &l.active_preset));
+    let folders = library.map_or(&[][..], |library| &library.folders);
     let blocked = s.gate.blocked(&s.snapshot);
     let mut menu = context_menu(format!("skill-menu-{id}"), drawn, at);
-    if let Some(preset) = listing.active {
+    if let Some(preset) = active {
         let held = skill.presets.contains_key(&preset.id);
         let change = match held {
             true => OrganizationChange::RemoveFromPreset {
@@ -83,7 +84,7 @@ pub(super) fn wrap(
     }
     let updates = has_update(&s.snapshot, &id);
     if updates {
-        let (skill, opener) = (id.clone(), listing.key(&id));
+        let (skill, opener) = (id.clone(), key(layout, &id));
         menu = menu.item(
             MenuItem::new("Update")
                 .key("update-skill")
@@ -95,10 +96,9 @@ pub(super) fn wrap(
                 }),
         );
     }
-    if listing.active.is_some() || updates {
+    if active.is_some() || updates {
         menu = menu.separator();
     }
-    let folders = &listing.library.library.folders;
     let filed = skill.folder_id.as_ref();
     let none = MenuItem::new("None")
         .key("move-folder-none")
@@ -120,7 +120,8 @@ pub(super) fn wrap(
             .aria_disabled(folders.is_empty() || blocked)
             .submenu(entries, moving)
             .on_submenu(move |s: &mut State, open: bool| {
-                if let Some(Some(Menu::Skill { id, moving, .. })) = page(s).map(|p| &mut p.menu)
+                let shown = s.window.as_mut().and_then(|w| w.pages.menu.as_mut());
+                if let Some(Menu::Skill { id, moving, .. }) = shown
                     && id == &unfolded
                 {
                     *moving = open;

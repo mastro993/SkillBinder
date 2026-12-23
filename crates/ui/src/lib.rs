@@ -14,6 +14,7 @@ mod presets;
 mod reorder;
 mod shell;
 mod short_work;
+mod skill_list;
 mod skill_updates;
 #[cfg(feature = "native-test")]
 pub mod smoke;

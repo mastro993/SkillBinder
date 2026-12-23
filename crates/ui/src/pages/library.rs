@@ -9,12 +9,9 @@ pub(crate) mod copies;
 pub(crate) mod dates;
 mod folders;
 mod list;
-mod marks;
-mod skill_menu;
 pub(crate) mod targets;
 #[cfg(test)]
 mod tests;
-mod toolbar;
 pub(crate) mod updates;
 
 pub(crate) use folders::tab_key;
@@ -22,65 +19,39 @@ pub(crate) use folders::tab_key;
 use crate::dialogs::{DeleteFolder, DialogState, import_skills};
 use crate::presets::resolved_active;
 use crate::shell::Page;
+use crate::skill_list::toolbar::{self, Filters, Segment};
+use crate::skill_list::{self, Fit};
 use crate::snapshot_query::{
-    LibraryFilter, Places, Query, filter_counts, library_skill, library_skills,
+    ActiveFilter, FilterCounts, LibraryFilter, Places, Query, filter_counts, library_skills,
 };
 use crate::state::{State, WindowState};
-use rune::{Cx, El, PointerPress, TextEdit, col, text};
+use rune::{Cx, El, col, text};
 use rune_kit::Kit;
-use skillbinder_design::library::FOLD_SEGMENTS;
 use skillbinder_design::{page, tokens::text as style};
-use skillbinder_proto::{AppSnapshot, FolderId, LibraryView, SkillId};
+use skillbinder_proto::FolderId;
 
-/// Library's part of the window: what narrows the list, the open menu, and the folders being
-/// edited or dragged. It lasts the session.
+/// The key of the page's column.
+const COLUMN: &str = "library";
+const SEGMENTS: [(&str, &str, ActiveFilter); 3] = [
+    ("All", "all", ActiveFilter::All),
+    ("Active", "active", ActiveFilter::Active),
+    ("Inactive", "inactive", ActiveFilter::Inactive),
+];
+
+/// Library's part of the window: its filters, and the folders being edited or dragged. It lasts
+/// the session.
 #[derive(Default)]
 pub(crate) struct LibraryPage {
-    pub(crate) search: TextEdit,
     /// The folder tab, or none for All skills.
     pub(crate) tab: Option<FolderId>,
     pub(crate) filter: LibraryFilter,
-    /// The layout just picked, until the saved preference holds it.
-    layout: Option<LibraryView>,
     pub(crate) folders: folders::Folders,
-    menu: Option<Menu>,
-}
-
-/// The menu open on the page.
-enum Menu {
-    /// A folder tab's, at the pointer.
-    Folder(FolderId, PointerPress),
-    /// A skill's, at the pointer, with its Move to folder submenu open or not.
-    Skill {
-        id: SkillId,
-        at: PointerPress,
-        moving: bool,
-    },
-    /// The toolbar's filters, folded into one menu on a narrow page.
-    Filters,
 }
 
 impl LibraryPage {
-    /// Follows `snapshot`: a menu whose skill is gone closes, and a picked layout the preference
-    /// holds stops standing in for it.
-    pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
-        let gone = |id: &SkillId| library_skill(snapshot, id).is_none();
-        if matches!(&self.menu, Some(Menu::Skill { id, .. }) if gone(id)) {
-            self.menu = None;
-        }
-        if self.layout == Some(snapshot.preferences.library_view) {
-            self.layout = None;
-        }
-    }
-
-    /// The window left Library: its menus close and a folder edit ends.
+    /// The window left Library: a folder edit ends.
     pub(crate) fn leave(&mut self) {
-        self.menu = None;
         self.folders.end_edit();
-    }
-
-    fn layout(&self, snapshot: &AppSnapshot) -> LibraryView {
-        self.layout.unwrap_or(snapshot.preferences.library_view)
     }
 }
 
@@ -88,16 +59,10 @@ fn page(s: &mut State) -> Option<&mut LibraryPage> {
     s.window.as_mut().map(|window| &mut window.pages.library)
 }
 
-fn close_menu(s: &mut State) {
-    if let Some(page) = page(s) {
-        page.menu = None;
-    }
-}
-
 /// Closes the folder menu and asks to delete folder `id`, as the library's `revision` has it.
 pub(crate) fn ask_delete(s: &mut State, id: FolderId, revision: String) {
     if let Some(window) = &mut s.window {
-        window.pages.library.menu = None;
+        window.pages.menu = None;
         window.dialog = DialogState::DeleteFolder(DeleteFolder::new(id, revision));
     }
 }
@@ -124,7 +89,7 @@ pub(crate) fn view(
     let folders = &library.library.folders;
     let tab = (shown.tab.as_ref()).filter(|id| folders.iter().any(|folder| &folder.id == *id));
     let popover = window.pages.popover.as_ref();
-    let search = shown.search.text.trim().to_lowercase();
+    let search = window.pages.list.query();
     let places = Places::new(&s.snapshot);
     let query = Query {
         folder: tab,
@@ -134,39 +99,74 @@ pub(crate) fn view(
     };
     let skills = library_skills(&s.snapshot, &places, active_id, query);
     let counts = filter_counts(&s.snapshot, &places, active_id, query);
-    let width = cx
-        .layout_size("library")
-        .map_or(page::COLUMN, |[width, _]| width);
-    let layout = shown.layout(&s.snapshot);
-    let (narrow, tags) = list::Listing::fit(layout, width);
+    let fit = Fit::of(s, &window.pages.list, COLUMN, cx);
     let listing = list::Listing {
         s,
-        shown,
         popover,
         library,
         places: &places,
         active,
         tab,
-        narrow,
-        tags,
-        layout,
-    };
-    let bar = toolbar::Bar {
-        shown,
-        counts,
-        layout: listing.layout,
-        folded: width < FOLD_SEGMENTS,
+        fit,
+        narrowed: shown.filter.narrows() || !search.is_empty(),
     };
     let body = col()
-        .key("library")
+        .key(COLUMN)
         .w_full()
         .gap(page::GAP)
         .children(list::notes(&listing, k))
         .child(list::view(&listing, &skills, k, layer));
+    let menu = window.pages.menu.as_ref();
+    let filters = filters(shown.filter, counts);
     Page {
-        title: Some(folders::tabs(s, library, tab, shown, k, cx, layer)),
+        title: Some(folders::tabs(s, library, tab, &window.pages, k, cx, layer)),
         actions: vec![updates::control(s, k), import_skills::scan_button(s, k)],
-        toolbar: Some(toolbar::view(&bar, k, layer)),
+        toolbar: Some(toolbar::view(
+            &window.pages.list,
+            fit,
+            &filters,
+            menu,
+            k,
+            layer,
+        )),
         body,
     }
+}
+
+/// The All, Active, and Inactive segments and the Updates chip.
+fn filters(filter: LibraryFilter, counts: FilterCounts) -> Filters {
+    let segments = SEGMENTS.map(|(label, name, segment)| Segment {
+        label,
+        name,
+        count: match segment {
+            ActiveFilter::All => counts.all,
+            ActiveFilter::Active => counts.active,
+            ActiveFilter::Inactive => counts.inactive,
+        },
+    });
+    let chosen = SEGMENTS.iter().position(|(.., on)| *on == filter.active);
+    Filters {
+        key: "library-filter",
+        segments: segments.into(),
+        chosen: chosen.unwrap_or_default(),
+        pick: |s, index| {
+            if let Some(page) = page(s) {
+                page.filter.active = SEGMENTS[index].2;
+            }
+        },
+        updates: (filter.updates, counts.updates),
+        toggle_updates: |s| {
+            if let Some(page) = page(s) {
+                page.filter.updates = !page.filter.updates;
+            }
+        },
+    }
+}
+
+/// Clears the search and the filters, keeping the folder tab.
+fn clear_filters(s: &mut State) {
+    if let Some(page) = page(s) {
+        page.filter = LibraryFilter::default();
+    }
+    skill_list::clear_search(s);
 }

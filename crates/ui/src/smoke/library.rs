@@ -161,7 +161,7 @@ fn press(key: Key) -> KeyEvent {
 
 fn search(s: &State) -> Option<&str> {
     let window = s.window.as_ref()?;
-    Some(window.pages.library.search.text.as_str())
+    Some(window.pages.list.search.text.as_str())
 }
 
 /// The first library skill and every workspace.
