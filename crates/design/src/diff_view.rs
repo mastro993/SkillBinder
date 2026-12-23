@@ -18,17 +18,17 @@ use rune_kit::{IconButton, IconButtonVariant, Kit};
 
 /// Unchanged lines kept around each change.
 const CONTEXT: u32 = 3;
-/// The bytes of a line the kit draws, its tabs widened to at most [`TAB`] spaces.
+/// The bytes of a line the kit draws, once a tab fills up to the next stop of [`TAB`] columns.
 const DRAWN: usize = 4096;
 const TAB: usize = 4;
 const HEADER_HEIGHT: f32 = space::CONTROL_MD + space::MD;
 
 /// `patch`'s files, ready to show. The patch is text from an author the app does not trust, and
-/// the kit drops terminal escapes with what they enclose, so an escape character shows as `␛`
-/// and hides nothing.
+/// the kit drops terminal escapes with what they enclose, and the carriage return a line ends in,
+/// so these characters show as `␛` and `␍` and hide nothing.
 pub fn changed_files(patch: &str) -> PreparedDiff {
-    let files = diff::parse_folded(&patch.replace('\u{1b}', "␛"), CONTEXT);
-    PreparedDiff::new(files)
+    let patch = patch.replace('\u{1b}', "␛").replace('\r', "␍");
+    PreparedDiff::new(diff::parse_folded(&patch, CONTEXT))
 }
 
 /// A window's state that keeps the diff the window shows.
@@ -217,14 +217,27 @@ fn mode_change(file: &FileDiff) -> Option<String> {
 
 /// How many of `file`'s changed lines the kit cuts, ending them in `…`, if it cuts any.
 fn cut_lines(file: &FileDiff) -> Option<String> {
-    let widest = |line: &str| line.len() + (TAB - 1) * line.matches('\t').count();
     let changed = file.hunks.iter().flat_map(|hunk| &hunk.lines);
     let changed = changed.filter(|line| line.kind != LineKind::Context);
-    match changed.filter(|line| widest(&line.text) > DRAWN).count() {
+    match changed.filter(|line| drawn(&line.text) > DRAWN).count() {
         0 => None,
         1 => Some("1 line too long to show in full".to_owned()),
         count => Some(format!("{count} lines too long to show in full")),
     }
+}
+
+/// The bytes the kit draws `line` in, if it cuts nothing.
+fn drawn(line: &str) -> usize {
+    let (mut columns, mut bytes) = (0, 0);
+    for character in line.chars() {
+        let fill = match character {
+            '\t' => TAB - 1 - columns % TAB,
+            _ => 0,
+        };
+        columns += 1 + fill;
+        bytes += character.len_utf8() + fill;
+    }
+    bytes
 }
 
 /// Why `file` has no lines when the caller does not know.
@@ -417,9 +430,8 @@ mod tests {
 
     #[test]
     fn a_changed_line_the_kit_cuts_is_said_in_its_files_header() {
-        fn of(length: usize) -> DiffState {
-            let line = "a".repeat(length);
-            changed_files(&SAMPLE.replace("fill()", &line)).into_state()
+        fn of(line: &str) -> DiffState {
+            changed_files(&SAMPLE.replace("fill()", line)).into_state()
         }
         let drawn = |rt: &Runtime<DiffState>| {
             let elements = rt.elements().into_iter();
@@ -427,9 +439,12 @@ mod tests {
             let has = |end: &str| texts.iter().any(|text| text.ends_with(end));
             (has("a…"), has("1 line too long to show in full"))
         };
-        let whole = window(|| of(4096), view, false);
+        let whole = window(|| of(&"a".repeat(4096)), view, false);
         assert_eq!(drawn(&whole), (false, false));
-        let cut = window(|| of(4097), view, false);
+        // A tab ends at the next stop of four columns, so this is 4,096 bytes drawn.
+        let tabbed = window(|| of(&"abc\t".repeat(1024)), view, false);
+        assert_eq!(drawn(&tabbed), (false, false));
+        let cut = window(|| of(&"a".repeat(4097)), view, false);
         assert_eq!(drawn(&cut), (true, true));
     }
 
@@ -444,9 +459,9 @@ mod tests {
     }
 
     #[test]
-    fn an_escape_character_shows_and_hides_nothing_after_it() {
-        let patch = "diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1,1 +1,3 @@\n \
-            one\n+two\u{1b}]0;\n+three\n";
+    fn a_character_rune_drops_shows_and_hides_nothing_after_it() {
+        let patch = "diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1,1 +1,3 @@\n\
+            -one\n+one\r\n+two\u{1b}]0;\n+three\n";
         let files = changed_files(patch).into_files();
         let lines: Vec<&str> = files
             .iter()
@@ -454,6 +469,6 @@ mod tests {
             .flat_map(|hunk| &hunk.lines)
             .map(|line| line.text.as_str())
             .collect();
-        assert_eq!(lines, ["one", "two␛]0;", "three"]);
+        assert_eq!(lines, ["one", "one␍", "two␛]0;", "three"]);
     }
 }
