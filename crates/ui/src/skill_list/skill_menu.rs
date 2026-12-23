@@ -1,6 +1,6 @@
-//! A skill's menu, from a right-click on its row or tile: Active in the active preset, checked
-//! while the preset holds it; Update while the skill has one, which opens its review; and Move to
-//! folder, whose submenu checks the skill's folder. All are refused while anything blocks, and
+//! A skill's menu, from a right-click on its row or tile: in Library, Active in the active preset,
+//! checked while the preset holds it; Update while the skill has one, which opens its review; and
+//! Move to folder, whose submenu checks the skill's folder. All are refused while anything blocks, and
 //! Update without Git. Turning a skill on or off writes copies, so it runs as a blocking change;
 //! filing it is the window's short work.
 
@@ -8,7 +8,6 @@ use super::item::key;
 use crate::activity::{Activity, Landing};
 use crate::dialogs::update_review;
 use crate::pages::{Menu, close_menu, open_menu};
-use crate::presets::active_preset;
 use crate::short_work;
 use crate::skill_updates::has_update;
 use crate::state::State;
@@ -16,12 +15,14 @@ use crate::strip::block;
 use rune::{El, PointerPress, Tx};
 use rune_kit::{Kit, MenuEntry, MenuItem, context_menu};
 use skillbinder_design::icons::{FOLDER, REFRESH};
-use skillbinder_proto::{FolderId, LibraryView, OrganizationChange, Skill, SkillId};
+use skillbinder_proto::{FolderId, LibraryView, OrganizationChange, Preset, Skill, SkillId};
 
-/// `drawn`, the skill's row or tile in `layout`, inside its menu.
+/// `drawn`, the skill's row or tile in `layout`, inside its menu, which turns the skill on or off
+/// in the preset `active`, if any.
 pub(crate) fn wrap(
     s: &State,
     skill: &Skill,
+    active: Option<&Preset>,
     layout: LibraryView,
     drawn: El,
     k: &Kit,
@@ -44,7 +45,6 @@ pub(crate) fn wrap(
         _ => (None, false),
     };
     let library = s.snapshot.library.as_ref().map(|library| &library.library);
-    let active = active_preset(&s.snapshot);
     let folders = library.map_or(&[][..], |library| &library.folders);
     let blocked = s.gate.blocked(&s.snapshot);
     let mut menu = context_menu(format!("skill-menu-{id}"), drawn, at);

@@ -1,4 +1,5 @@
-//! A workspace row's agents menu, and the controls a missing folder keeps inactive.
+//! A workspace row's agents menu and its right-click menu, and the controls a missing folder
+//! keeps inactive.
 
 use super::{ATLAS, click, go, on, route};
 use crate::snapshot_query::fixture::{Fixture, dirs, places};
@@ -79,4 +80,43 @@ fn a_missing_folder_keeps_every_control_inactive() {
     }
     go(&mut world, ATLAS);
     assert!(!world.has_state("place-remove-release-notes", "disabled"));
+}
+
+#[test]
+fn the_agents_button_names_every_folder_once_its_logos_run_out() {
+    let used = [
+        ".agents/skills",
+        ".claude/skills",
+        ".cline/skills",
+        ".cursor/skills",
+        ".windsurf/skills",
+    ];
+    let holding = |count: usize| {
+        let web = places()
+            .agent("cline", "Cline", used[2], used[2], true)
+            .agent("windsurf", "Windsurf", used[4], used[4], true)
+            .workspace("web", &used)
+            .ws_hold("web", "sql-review", dirs(&used[..count]));
+        on(web.build(), "nav-workspace-web")
+    };
+    assert_eq!(
+        holding(4).help_of("workspace-agents-logos-sql-review"),
+        None
+    );
+    let help = holding(5).help_of("workspace-agents-logos-sql-review");
+    let names = help.as_deref().map(|names| names.split(", ").count());
+    assert_eq!(names, Some(5), "{help:?}");
+}
+
+#[test]
+fn a_rows_menu_leaves_the_active_preset_to_library() {
+    let mut world = on(places().build(), ATLAS);
+    let Some((x, y)) = world.rt.find("skill-row-release-notes") else {
+        panic!("release-notes shows");
+    };
+    world.rt.secondary_down(x, y);
+    world.rt.secondary_up(x, y);
+    world.frame();
+    assert!(world.shows("move-to-folder"));
+    assert!(!world.shows("toggle-active"));
 }

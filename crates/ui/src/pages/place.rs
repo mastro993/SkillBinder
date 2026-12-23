@@ -20,7 +20,7 @@ use crate::flash::Flash;
 use crate::place::{Place, Resolved};
 use crate::presets::active_preset;
 use crate::shell::Page;
-use crate::skill_list::item::{self, Item, folder_name};
+use crate::skill_list::item::{self, Item};
 use crate::skill_list::toolbar::{self, Filters, Segment};
 use crate::skill_list::{self, Fit, plugin_item, skill_menu};
 use crate::snapshot_query::{
@@ -225,21 +225,20 @@ fn nothing_on(place: &Resolved, k: &Kit) -> El {
         .build(k)
 }
 
-/// A library skill on there. A workspace's rows have the skill's menu, which acts on the library
-/// and the active preset; every change on an agent's page is already the preset's.
+/// A library skill on there. A workspace's rows have the skill's menu, without Library's item for
+/// the active preset.
 fn library_item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
     let (s, fit) = (listing.s, listing.fit);
-    let folder = folder_name(listing.library, skill.folder_id.as_ref());
     let shown = Item {
         skill,
         faded: false,
         marks: marks::view(listing, skill, k),
-        folder: folder.filter(|_| fit.tags),
+        folder: None,
         end: end::view(listing, skill, k, layer),
     };
     let drawn = item::view(s, shown, fit, k);
     match listing.place {
-        Resolved::Workspace(_) => skill_menu::wrap(s, skill, fit.layout, drawn, k, layer),
+        Resolved::Workspace(_) => skill_menu::wrap(s, skill, None, fit.layout, drawn, k, layer),
         Resolved::Agents { .. } => drawn,
     }
 }

@@ -110,5 +110,5 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
         end,
     };
     let drawn = item::view(s, shown, fit, k);
-    skill_menu::wrap(s, skill, fit.layout, drawn, k, layer)
+    skill_menu::wrap(s, skill, listing.active, fit.layout, drawn, k, layer)
 }

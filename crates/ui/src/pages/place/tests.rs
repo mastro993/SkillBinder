@@ -94,12 +94,11 @@ fn a_workspaces_page_lists_what_is_on_and_found_there_by_slug_with_its_counts() 
     assert_eq!(segments(&world), ["3", "1", "1", "1"]);
     let updates = world.text_of("place-filter-updates-count");
     assert_eq!(updates.as_deref(), Some("0"));
-    let tags: Vec<_> = ["Not in library", "Ignored", "Web"]
-        .into_iter()
-        .filter(|tag| world.shows_text(tag))
-        .collect();
-    assert_eq!(tags, ["Not in library", "Ignored", "Web"], "and its folder");
     let elements = world.rt.elements();
+    let tags = elements.iter().filter(|e| e.key.as_deref() == Some("tag"));
+    let tags: Vec<_> = tags.filter(|e| !e.exiting).collect();
+    let tags: Vec<_> = tags.iter().filter_map(|e| e.text.as_deref()).collect();
+    assert_eq!(tags, ["Not in library", "Ignored"], "folders are Library's");
     let places = elements
         .iter()
         .filter(|e| e.key.as_deref() == Some("where"));

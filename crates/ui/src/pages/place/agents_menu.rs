@@ -1,5 +1,5 @@
 //! A workspace row's agents button and its menu. The button shows the logos of the folders that
-//! hold the skill and a chevron, as Library's place trigger does. Its menu lists All agents, then
+//! hold the skill, whose tooltip names them once some are hidden, and a chevron. Its menu lists All agents, then
 //! a checkbox item per folder the workspace uses. Each change saves at once and the menu stays
 //! open; unticking the last folder closes it and asks before removing the skill.
 
@@ -7,7 +7,7 @@ use super::Listing;
 use crate::dialogs::remove_from_workspace;
 use crate::logos::reader_logo;
 use crate::pages::workspace::targets::{
-    all_agents_toggled, held, held_folders, targets_label, toggled,
+    NAME_SEPARATOR, all_agents_toggled, held, held_folders, targets_label, toggled,
 };
 use crate::pages::{Menu, close_menu, open_menu};
 use crate::short_work;
@@ -41,8 +41,18 @@ pub(super) fn view(
         .iter()
         .map(|folder| reader_logo(&folder.row.reader))
         .collect();
-    let stack = (!logos.is_empty())
-        .then(|| avatar_stack(&logos, AVATAR_LIMIT, rest_fill(open, k), k.c.hover, k));
+    let names = (logos.len() > AVATAR_LIMIT).then(|| {
+        let names = holding.iter().map(|folder| folder.row.name.as_str());
+        names.collect::<Vec<_>>().join(NAME_SEPARATOR)
+    });
+    let stack = (!logos.is_empty()).then(|| {
+        let stack = avatar_stack(&logos, AVATAR_LIMIT, rest_fill(open, k), k.c.hover, k)
+            .key(format!("workspace-agents-logos-{skill}"));
+        match names {
+            Some(names) => stack.help(names),
+            None => stack,
+        }
+    });
     let content = row()
         .items_center()
         .gap(space::SM)
