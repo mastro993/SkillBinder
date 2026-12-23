@@ -1,4 +1,4 @@
-use super::STORIES;
+use super::{DIFF, STORIES};
 use crate::testing::drawn;
 use crate::tokens::{radius, space, text as style};
 use rune::El;
@@ -23,7 +23,8 @@ fn missing<'a>(readme: &'a str, stories: &[&str]) -> Vec<&'a str> {
 
 #[test]
 fn every_catalog_row_has_a_story() {
-    let names: Vec<&str> = STORIES.iter().map(|(name, _)| *name).collect();
+    let stateless = STORIES.iter().map(|(name, _)| *name);
+    let names: Vec<&str> = stateless.chain([DIFF]).collect();
     assert!(
         README.contains("\n## Catalog\n"),
         "the README has no catalog"

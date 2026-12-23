@@ -2,10 +2,10 @@
 //! marks. Its accessible name is the tooltip's first line.
 
 use crate::tokens::icon as size;
-use rune::{El, Icon, icon};
+use rune::{Color, El, Icon, icon};
 use rune_kit::Kit;
 
-/// What a status glyph marks, which sets its tone.
+/// What a status glyph marks or a notice says, which sets its tone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     /// Something new, such as an update: `info-text`.
@@ -14,6 +14,17 @@ pub enum Status {
     Warning,
     /// Something broken: `danger-text`.
     Danger,
+}
+
+impl Status {
+    /// Its `-text` tone.
+    pub(crate) fn tone(self, k: &Kit) -> Color {
+        match self {
+            Self::Info => k.c.info.fg,
+            Self::Warning => k.c.warning.fg,
+            Self::Danger => k.c.danger.fg,
+        }
+    }
 }
 
 /// `art` marking `status`, keyed `key` and explained by `tooltip`: an image named by the
@@ -25,15 +36,10 @@ pub fn status_glyph(
     tooltip: impl Into<String>,
     k: &Kit,
 ) -> El {
-    let tone = match status {
-        Status::Info => k.c.info.fg,
-        Status::Warning => k.c.warning.fg,
-        Status::Danger => k.c.danger.fg,
-    };
     let tooltip = tooltip.into();
     let name = tooltip.lines().next().unwrap_or_default().to_owned();
     icon(art, size::SM)
-        .color(tone)
+        .color(status.tone(k))
         .role("image")
         .label(name)
         .help(tooltip)
@@ -80,7 +86,7 @@ mod tests {
     fn each_status_has_a_tone_of_its_own() {
         for dark in [false, true] {
             let k = crate::kit::kit(dark);
-            let tones = [k.c.info.fg, k.c.warning.fg, k.c.danger.fg];
+            let tones = ALL.map(|status| status.tone(&k));
             assert!(tones[0] != tones[1] && tones[1] != tones[2] && tones[0] != tones[2]);
         }
     }
