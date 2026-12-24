@@ -35,6 +35,9 @@ pub const FOLD_SEGMENTS: f32 = 740.0;
 pub const NARROW_TILE: f32 = 200.0;
 /// Narrowest the toolbar's search gets before the toolbar folds or clips.
 pub const SEARCH_MIN_WIDTH: f32 = 100.0;
+/// The share of its line a folder's or a plugin's chip takes before its name truncates, which
+/// leaves the skill's name the rest.
+pub const NAME_CHIP_SHARE: f32 = 0.5;
 /// Widest a workspace's name runs in a skill's place trigger before it truncates.
 pub const WORKSPACE_CHIP_MAX: f32 = 140.0;
 /// Width of the name field that adds or renames a folder in place of its tab.

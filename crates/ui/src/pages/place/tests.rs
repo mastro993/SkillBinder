@@ -174,6 +174,24 @@ fn a_long_slug_gives_way_to_its_chip_inside_the_tile() {
 }
 
 #[test]
+fn a_long_plugin_name_is_cut_short_before_it_takes_its_skills_name() {
+    let plugin = "operations-handbooks-for-the-platform-team";
+    let skill = "test-driven-development";
+    let mut world = on(places().plugin(plugin, &[skill], false).build(), CLAUDE);
+    click(&mut world, "skill-list-view-grid");
+    let shown = world.rt.elements();
+    let rect = |key: String| {
+        let found = shown.iter().find(|e| e.key.as_ref() == Some(&key));
+        found.map_or([f32::NAN; 4], |e| e.rect)
+    };
+    let tile = rect(format!("plugin-skill-card-{plugin}-{skill}"));
+    let chip = rect(format!("plugin-chip-{plugin}-{skill}"));
+    let name = shown.iter().find(|e| e.text.as_deref() == Some(skill));
+    assert!(chip[0] + chip[2] <= tile[0] + tile[2], "it ends inside");
+    assert!(name.is_some_and(|e| e.rect[2] >= tile[2] / 3.0));
+}
+
+#[test]
 fn the_search_and_the_filters_follow_from_page_to_page_and_clear_together() {
     let mut world = on(places().build(), ATLAS);
     click(&mut world, "place-filter-not-in-library");

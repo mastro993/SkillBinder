@@ -7,6 +7,7 @@ use crate::state::{Route, State};
 use rune::{Cursor, El, col, row, text};
 use rune_kit::{Kit, ListRow};
 use skillbinder_design::chip::{ChipTone, chip};
+use skillbinder_design::library::NAME_CHIP_SHARE;
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{opacity, space, text as style};
 use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Skill, SkillId};
@@ -102,12 +103,20 @@ pub(crate) fn title(slug: &str, faded: bool, marks: impl IntoIterator<Item = El>
         .min_w(0.0)
         .opacity(fade(faded));
     row()
+        .w_full()
         .shrink()
         .min_w(0.0)
         .gap(space::SM)
         .items_center()
         .child(slug)
         .children(marks)
+}
+
+/// A title line's chip for a `name` someone chose, after its `glyph`, cut short where it would
+/// crowd out the slug.
+pub(super) fn name_chip(glyph: Option<El>, name: El, k: &Kit) -> El {
+    let name = name.truncate().shrink().min_w(0.0);
+    chip(ChipTone::Neutral, glyph.into_iter().chain([name]), k).max_w_frac(NAME_CHIP_SHARE)
 }
 
 /// A row's one-line description, dimmed while `faded`.
@@ -138,7 +147,7 @@ fn all_marks(
 ) -> impl Iterator<Item = El> {
     let tag = folder.map(|folder| {
         let name = ChipTone::Neutral.label(folder, k).key("tag");
-        chip(ChipTone::Neutral, [name], k).opacity(fade(faded))
+        name_chip(None, name, k).opacity(fade(faded))
     });
     marks(s, skill, k).into_iter().chain(own).chain(tag)
 }

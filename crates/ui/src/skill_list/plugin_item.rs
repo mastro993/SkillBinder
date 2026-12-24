@@ -2,13 +2,13 @@
 //! description, and the logos of the agents that have the plugin. It is read-only, and opens
 //! nothing until plugin pages are on this build (#338).
 
-use super::item::{description, lines, title};
+use super::item::{description, lines, name_chip, title};
 use crate::logos::agent_logo;
 use crate::snapshot_query::PluginEntry;
 use rune::{El, icon};
 use rune_kit::{Kit, ListRow};
 use skillbinder_design::avatar_stack::avatar_stack;
-use skillbinder_design::chip::{ChipTone, chip};
+use skillbinder_design::chip::ChipTone;
 use skillbinder_design::icons::PUZZLE;
 use skillbinder_design::library::AVATAR_LIMIT;
 use skillbinder_design::logo::Logo;
@@ -20,13 +20,9 @@ pub(crate) fn view(entry: &PluginEntry, layout: LibraryView, k: &Kit) -> El {
     let PluginEntry { plugin, skill } = entry;
     let name = format!("{}-{}", plugin.id, skill.slug);
     let managed = format!("Managed by plugin {}", plugin.name);
-    let mark = [
-        icon(&PUZZLE, glyph::XS).color(ChipTone::Neutral.ink(k)),
-        ChipTone::Neutral
-            .label(plugin.name.as_str(), k)
-            .key("plugin-name"),
-    ];
-    let mark = chip(ChipTone::Neutral, mark, k)
+    let puzzle = icon(&PUZZLE, glyph::XS).color(ChipTone::Neutral.ink(k));
+    let label = ChipTone::Neutral.label(plugin.name.as_str(), k);
+    let mark = name_chip(Some(puzzle), label.key("plugin-name"), k)
         .key(format!("plugin-chip-{name}"))
         .help(managed.as_str());
     let title = title(&skill.slug, false, [mark], k);

@@ -298,6 +298,35 @@ fn a_tile_wider_than_a_narrow_list_keeps_its_folder_tag() {
 }
 
 #[test]
+fn a_long_folder_name_is_cut_short_before_it_takes_its_skills_name() {
+    let filed = Fixture::new()
+        .folder("ops", "Operations handbooks for the platform team")
+        .skill("commit-messages", "Write commits.", Some("ops"))
+        .build();
+    let mut world = World::showing(filed);
+    world.rt.click("skill-list-view-grid");
+    world.frame();
+    world.frame();
+    let shown = world.rt.elements();
+    let keyed = |key: &str| shown.iter().find(|e| e.key.as_deref() == Some(key));
+    let name = shown
+        .iter()
+        .find(|e| e.text.as_deref() == Some("commit-messages"));
+    let (Some(tile), Some(tag), Some(name)) =
+        (keyed("skill-card-commit-messages"), keyed("tag"), name)
+    else {
+        panic!("the tile shows its name and its tag");
+    };
+    let right = |e: &rune::ElementInfo| e.rect[0] + e.rect[2];
+    assert!(right(tag) <= right(tile), "the tag ends inside");
+    assert!(
+        name.rect[2] >= tile.rect[2] / 3.0,
+        "{} points",
+        name.rect[2]
+    );
+}
+
+#[test]
 fn a_tiles_placement_button_stays_inside_its_tile() {
     use crate::snapshot_query::fixture::dirs;
     use skillbinder_design::library::TILE_PADDING;
