@@ -1,5 +1,5 @@
 use crate::state::State;
-use rune::{AppHandle, DiagnosticGuard, DiagnosticSeverity, ElementInfo, Tx};
+use rune::{AppHandle, DiagnosticGuard, DiagnosticSeverity, ElementInfo, Key, KeyEvent, Mods, Tx};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
@@ -29,6 +29,30 @@ impl Driver {
     /// Runs `act` on the UI thread, after everything asked before it.
     pub(super) fn act(&self, act: impl FnOnce(&mut State, &mut Tx) + Send + 'static) {
         self.app.update(act);
+    }
+
+    /// Presses `key`, with no modifier, where the focus is. It lands a frame later, so wait for
+    /// what it does before moving the focus.
+    pub(super) fn key(&self, key: Key) {
+        let mods = Mods::NONE;
+        self.act(move |_, tx| tx.send_key(KeyEvent { key, mods }));
+    }
+
+    /// Moves the focus to the element keyed `key`, or the first control inside it, and waits
+    /// until it is there.
+    pub(super) fn focus(&self, key: &str) -> Result<(), String> {
+        let (asked, expected) = (key.to_owned(), key.to_owned());
+        self.act(move |_, tx| tx.focus(asked, true));
+        self.expect(&format!("{key} takes focus"), move |_, frame| {
+            ensure(frame.focus_within(&expected), "focus is elsewhere")
+        })
+    }
+
+    /// Presses the control keyed `key` from the keyboard: focus, then Space.
+    pub(super) fn press(&self, key: &str) -> Result<(), String> {
+        self.focus(key)?;
+        self.key(Key::Text(" ".to_owned()));
+        Ok(())
     }
 
     pub(super) fn read<T: Send + 'static>(

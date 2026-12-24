@@ -1,7 +1,8 @@
 //! The Import skills dialog (ADR 0008, design D1 to D13): it scans afresh, prepares one plan for
 //! every found skill not in library (ADR 0009), and imports the ticked ones under the progress
 //! strip. Ignored skills are listed apart and never offered (ADR 0033, I1 to I12). Library's Scan
-//! for skills and its empty state open it.
+//! for skills and its empty state open it; a place's page opens it with only its own found skills
+//! (ADR 0036, U6).
 
 mod entry;
 mod ignore;
@@ -17,10 +18,12 @@ pub(super) use view::view;
 
 use super::DialogState;
 use crate::activity::{Activity, Landing};
-use crate::pages::import::list::{Selection, default_ticks, groups, rows, selection, tick_all};
+use crate::flash::Flash;
+use crate::pages::import::list::{
+    Selection, default_ticks, groups, narrowed, rows, selection, tick_all,
+};
 use crate::state::{State, WindowState};
 use crate::strip;
-use ignore::Flash;
 use rune::TextEdit;
 use rune::machine::Attempt;
 use skillbinder_proto::{
@@ -42,6 +45,8 @@ enum Phase {
 pub(crate) struct ImportSkills {
     /// Which dialog this is, so a save it starts changes it alone once it lands.
     opened: Attempt,
+    /// The keys of the only found skills it lists; `None` lists every one.
+    only: Option<BTreeSet<String>>,
     phase: Phase,
     /// Ticked found skills by key; `None` until the first list shows and ticks its defaults.
     ticked: Option<BTreeSet<String>>,
@@ -61,16 +66,17 @@ pub(crate) struct ImportSkills {
     ignored_open: bool,
     /// What flashes once: the Ignored group's header, or a row brought back (I4, I7).
     flash: Option<Flash>,
-    /// The control that opened it, which takes the focus back once it closes.
-    opener: &'static str,
+    /// The key of the control that opened it, which takes the focus back once it closes.
+    opener: String,
 }
 
 impl ImportSkills {
     /// The dialog `opened` in its Scanning state, with nothing ticked until its first list
     /// shows.
-    fn new(opener: &'static str, opened: Attempt) -> Self {
+    fn new(opener: String, only: Option<BTreeSet<String>>, opened: Attempt) -> Self {
         Self {
             opened,
+            only,
             phase: Phase::Scanning,
             ticked: None,
             choices: BTreeMap::new(),
@@ -111,6 +117,7 @@ impl ImportSkills {
     /// The phase that shows `found`: the ticks and versions chosen before that it still lists,
     /// or every importable valid skill ticked the first time.
     fn list(&mut self, found: FoundImport, snapshot: &AppSnapshot) -> Phase {
+        let found = narrowed(found, self.only.as_ref());
         let groups = groups(&found, &snapshot.workspaces, &snapshot.ignored);
         let listed: BTreeSet<&str> = rows(&groups).map(|row| row.key()).collect();
         match self.ticked.as_mut() {
@@ -153,9 +160,10 @@ fn edit(s: &mut State, edit: impl FnOnce(&mut ImportSkills)) {
     }
 }
 
-/// Opens the dialog in its Scanning state, focus returning to `opener` once it closes, and
-/// starts the scan. Nothing opens while a change blocks the window.
-pub(crate) fn open(s: &mut State, opener: &'static str) {
+/// Opens the dialog in its Scanning state, focus returning to the control keyed `opener` once it
+/// closes, and starts the scan. It lists only the found skills keyed `only`, or every one without
+/// them. Nothing opens while a change blocks the window.
+pub(crate) fn open(s: &mut State, opener: &str, only: Option<BTreeSet<String>>) {
     if s.gate.blocked(&s.snapshot) {
         return;
     }
@@ -163,7 +171,8 @@ pub(crate) fn open(s: &mut State, opener: &'static str) {
     let Some(window) = &mut s.window else {
         return;
     };
-    window.dialog = DialogState::ImportSkills(Box::new(ImportSkills::new(opener, opened)));
+    let dialog = ImportSkills::new(opener.to_owned(), only, opened);
+    window.dialog = DialogState::ImportSkills(Box::new(dialog));
     prepare(s);
 }
 

@@ -13,7 +13,6 @@ pub mod flash;
 mod frontmatter;
 pub mod glyphs;
 pub mod icons;
-pub mod import;
 pub mod kit;
 pub mod library;
 pub mod logo;
@@ -24,6 +23,7 @@ pub mod progress;
 pub mod section_header;
 pub mod sidebar;
 pub mod skill_card;
+pub mod split_button;
 pub mod status_glyph;
 #[cfg(feature = "native-test")]
 pub mod stories;

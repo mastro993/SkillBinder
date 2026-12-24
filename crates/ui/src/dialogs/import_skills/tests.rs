@@ -5,6 +5,7 @@
 mod ignoring;
 mod importing;
 mod listing;
+mod narrowed;
 
 use super::{DialogState, ImportSkills, Phase, prepared};
 use crate::snapshot_query::fixture::{Fixture, HOME};

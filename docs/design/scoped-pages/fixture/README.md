@@ -22,7 +22,7 @@ The seed stores absolute paths, so it works only at the `$FX/root` it was built 
 2. Launch the app on it (see "Restore and launch").
 3. Onboarding: Continue ×3, Create library, Import. This imports 12 skills into Default for the agents that held them.
 4. Library: untick a11y-audit, copy-editor, data-viz, k8s-debug and prompt-tuning. Set the code-review agents menu to "All agents".
-5. Presets: add "Frontend" and "Backend". For each, open the right-click menu › Color › Custom, set the hex field (`set_text`) to `#3B82F6` or `#F59E0B`, and press Enter.
+5. Presets: add "Frontend" and "Backend". For each, open the right-click menu › Color › Custom, set the hex field to `#3B82F6` or `#F59E0B`, and press Enter.
 6. Add the workspaces acme-web, api-server and docs-site, in that order, with `skillbinder workspace add "$FX/root/home/code/<name>"` for each, on the launched data folder's command line (`cargo run -p skillbinder-cli -- --data-dir <data folder>`).
 7. Library: Scan for skills › Import 6 skills.
 8. On the acme-web page, set code-review and e2e-playwright to "All agents". On api-server, set sql-helper and docker-compose to "All agents".
@@ -52,12 +52,11 @@ target/debug/skillbinder --mcp --data-dir $FX/root/data --home $FX/root/home
 
 ## Driving tips
 
-- "frame wait timed out" means the window is fully covered: GPUI draws no frame then. Move it to an uncovered spot without activating the app, for example `osascript -e 'tell application "System Events" to set position of window 1 of (first process whose unix id is <pid>) to {x, y}'`, and raise it with `perform action "AXRaise"` before a screenshot.
-- `click_element` on a row below the fold reports "clicked" but misses. Scroll the row into view first.
+Drive the window through Rune's inspector, as the [`skillbinder-dev`](../../../../.agents/skills/skillbinder-dev/SKILL.md) skill describes.
 
 ## Prototype data → native fixture
 
-Element ids `preset-default`, `agents-universal`, `agent-claude-code`, `agent-cursor` and `agent-windsurf` are fixed. Frontend, Backend, the workspaces and the folder tabs have ids with UUIDs made when the seed is built; read them with `get_ui_tree`.
+Element ids `preset-default`, `agents-universal`, `agent-claude-code`, `agent-cursor` and `agent-windsurf` are fixed. Frontend, Backend, the workspaces and the folder tabs have ids with UUIDs made when the seed is built; read them in the inspector's tree.
 
 | Prototype data | Native fixture |
 |---|---|

@@ -1,6 +1,6 @@
-//! The window's short work: a change that writes no copies, such as filing a skill in a folder or
-//! saving the folders' order, runs on the client's runtime while the gate refuses other work
-//! (spec rule 12). A refusal shows in the error notice.
+//! The window's short work: a change that shows no progress strip, such as filing a skill in a
+//! folder or removing one from a place, runs on the client's runtime while the gate refuses other
+//! work (spec rule 12). A refusal shows in the error notice.
 
 use crate::state::State;
 use rune::machine::Attempt;

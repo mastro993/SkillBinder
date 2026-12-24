@@ -221,7 +221,7 @@ pub(super) async fn update_all(client: &Client, ui: &Ui) -> Result<Changed, Fail
     let snapshot = client.snapshot();
     let refused = ui
         .update(move |s| {
-            let refuses = s.gate.refuses_update_all(&snapshot);
+            let refuses = s.gate.blocked_or_syncing(&snapshot);
             refuses.then(|| busy(&s.gate, &snapshot))
         })
         .await

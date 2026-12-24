@@ -1,6 +1,6 @@
 # Scoped-pages design reference
 
-This folder holds the four prototypes the user approved on 2026-11-09 for the redesign in [ADR 0007](../../adr/0007-pages-list-active-skills.md) (#98–#102). They are the design reference for those surfaces. Build the same layout, hierarchy, copy, icons, states and behavior, with GPUI Kit components first, styled through their public API. Small visual differences from Kit's defaults are fine: the prototypes' sizes and colors are guidance, not values to match exactly (user, 2026-11-11). Behavior stays in ADR 0007 and the issues. The design decisions the user settled are in [decisions.md](decisions.md); where an issue's text disagrees with one, the decision holds.
+This folder holds the four prototypes the user approved on 2026-11-09 for the redesign in [ADR 0007](../../adr/0007-pages-list-active-skills.md) (#98–#102). They are the design reference for those surfaces. Build the same layout, hierarchy, copy, icons, states and behavior, with rune-kit's components first, styled through their public API, then the design system's. Small visual differences are fine: the prototypes' sizes and colors are guidance, not values to match exactly (user, 2026-11-11). Behavior stays in ADR 0007 and the issues. The design decisions the user settled are in [decisions.md](decisions.md); where an issue's text disagrees with one, the decision holds.
 
 Paths below are relative to this folder.
 
@@ -28,30 +28,34 @@ Open a bundle in a browser. Its variant bar switches variants, and its demo cont
 
 ## Build with Kit
 
-Each control comes from Kit, styled through its public API; the app keeps no look-alike of a Kit control. The pages move from GPUI Kit to Rune's kit one at a time (ADR 0044). A row whose surfaces are all on Rune names Rune's kit alone; one that also covers surfaces still to port names both. The user settled these on 2026-11-11:
+Each control comes from Rune's kit, "Kit" below, styled through its public API; the app keeps no look-alike of a Kit control. A generic piece the kit lacks comes from the design system (`crates/design`). The user settled these on 2026-11-11:
 
 1. **The end-of-change toast is Kit's toast** at the bottom-right (bottom center until 2026-11-25, when every toast and notice joined one stack): a Kit `Toast` in its `ToastRegion`, with a × on hover, closing after 5 s and pausing while hovered. It replaces the prototype's inverted chip (Progress C4).
-2. **Tooltips are Kit's defaults** everywhere. On an element that is not a Kit control, GPUI's tooltip with a Kit `Tooltip` shows below and right of the pointer after 500 ms. There is no custom delay.
+2. **Tooltips are Rune's defaults** everywhere, on Kit controls and on any other element. There is no custom delay.
 3. **The Library toolbar is 32 px**, Kit's standard height: the search field, the Updates chip and both segmented switches.
-4. **Agent avatars are Kit Avatars.** A logo clipped to the circle is fine. The ring that separates overlapping avatars keeps the row's color while the pointer is on the placement button, and takes the open highlight while the popover is open.
+4. **Agent avatars are the design system's `avatar_stack`.** A logo clipped to the circle is fine. The ring that separates overlapping avatars keeps the row's color while the pointer is on the placement button, and takes the open highlight while the popover is open.
 
-The Undo toasts on the workspace and agent pages follow from Kit first ([decisions.md](decisions.md) General 1): they are the same Kit Notification (D4).
+The Undo toasts on the workspace and agent pages follow from Kit first ([decisions.md](decisions.md) General 1): they are the same Kit `Toast`, with an Undo action (D4).
 
-| Element | Kit component |
+| Element | Component |
 |---|---|
-| Buttons: Add skill, Clear filters, Review and Close, dialog buttons | `Button` (through the design system's `Button`) |
-| Checkboxes | `Checkbox` (through the design system's `Checkbox`), with its Hugeicons tick |
-| Search fields | `Input` |
-| All · Active · Inactive filter, List/Grid switch | segmented `TabBar` |
-| Updates chip | `Toggle`, styled as the prototype's outlined chip, with a focus ring for keyboard focus only |
-| Folder tag, workspace chip, preset chip | `Tag` |
+| Buttons: Clear filters, Review and Close, dialog buttons | Kit `Button` |
+| Icon buttons: Delete, a card's × | Kit `IconButton` |
+| Add skill in a page's header | the design system's `SplitButton`, opening Kit's `Menu` |
+| Checkboxes | Kit `Checkbox`, with its Hugeicons tick |
+| Search fields | Kit `TextInput` |
+| Status filter, List/Grid switch, the picker's folders | Kit `SegmentedControl` |
+| Updates chip | the design system's `ToggleChip`, with a focus ring for keyboard focus only |
+| Folder tag, place chip, preset chip, "Not in library" and "Ignored" | the design system's `chip` |
+| Skill rows and tiles | Kit `ListRow` in the design system's `card_list`, and its `skill_card` |
+| A row's agents menu | Kit `Menu` with checkable items |
 | All agents switch | `Switch` |
-| Skill-directory pills | `Toggle`, with GPUI's dashed border while off; the Library popover's are labeled `ToggleChip`s since 2026-11-26 ([place-popover](../place-popover/README.md)) |
-| Agent avatars and stacks | `Avatar`, plus a `+N` circle |
-| Placement popover | Kit's popover surface, placed with `gpui_kit::base::Positioner` so it opens above its trigger near the window's bottom |
-| Copies review, confirmations, picker | `Dialog`; on Rune the review's rows are `ListRow`s in the design system's `card_list`, each reason a `warning_notice` |
+| Skill-directory pills | the design system's `ToggleChip`, dashed while off; the Library popover's are labeled since 2026-11-26 ([place-popover](../place-popover/README.md)) |
+| Agent avatars and stacks | the design system's `avatar_stack`, with its `+N` circle |
+| Placement popover | Kit's raised popover surface, which opens above its trigger near the window's bottom |
+| Copies review, confirmations, picker | Kit `Dialog`; the review's rows are `ListRow`s in `card_list`, each reason a `warning_notice` |
 | Toasts | `Toast` in a `ToastRegion` |
-| Spinner | `Spinner` with the `loading` glyph; on Rune `Loader` |
+| Spinner | Kit `Loader` |
 | Progress line | `Progress`, as a 2 px line with no track, clipped to the pill |
 | Strip's error notice | `Callout::danger`, in the toasts' `ToastRegion` above any toast |
 

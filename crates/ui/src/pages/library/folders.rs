@@ -4,11 +4,13 @@
 //! Add folder names a new folder in place. A tab's menu renames or deletes its folder. Every
 //! save is the window's short work, refused while anything blocks.
 
-use super::{LibraryPage, Menu, ask_delete, close_menu, page};
+use super::{ask_delete, page};
 use crate::name_field::NameField;
+use crate::pages::{Menu, Pages, close_menu, open_menu};
 use crate::place_popover;
 use crate::reorder::{Reorder, Span};
 use crate::short_work;
+use crate::snapshot_query::library_folders;
 use crate::state::State;
 use rune::{Cx, Drag, El, Phase, TextEdit, Tx, el, row};
 use rune_kit::{
@@ -62,13 +64,12 @@ pub(super) fn tabs(
     s: &State,
     library: &LibrarySnapshot,
     tab: Option<&FolderId>,
-    shown: &LibraryPage,
+    pages: &Pages,
     k: &Kit,
     cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
-    let mut stored: Vec<&Folder> = library.library.folders.iter().collect();
-    stored.sort_by_key(|folder| folder.position);
+    let stored = library_folders(library);
     let ids: Vec<FolderId> = stored.iter().map(|folder| folder.id.clone()).collect();
     // A drag needs every stored tab's place: while one is a name field, or before the first
     // layout, there is none, and a drag would save an order short of that folder.
@@ -76,7 +77,7 @@ pub(super) fn tabs(
         .iter()
         .map(|id| Some((id.clone(), Span::across(cx.layout(&tab_key(Some(id)))?))))
         .collect();
-    let folders = &shown.folders;
+    let folders = &pages.library.folders;
     let tabs = folders.order.order(&ids).into_iter().filter_map(|id| {
         let folder = stored.iter().find(|folder| folder.id == id)?;
         let renaming = Edit::Rename(id.clone());
@@ -86,7 +87,15 @@ pub(super) fn tabs(
         let slot = cx.layout(&tab_key(Some(&id))).map_or(0.0, |rect| rect[0]);
         let offset = folders.order.offset(&id, slot);
         let drawn = folder_tab(folder, tab == Some(&id), spans.clone(), k).offset(offset, 0.0);
-        Some(menu(s, library, folder, drawn, shown, k, layer))
+        Some(menu(
+            s,
+            library,
+            folder,
+            drawn,
+            pages.menu.as_ref(),
+            k,
+            layer,
+        ))
     });
     // Folder names are unique, so once the snapshot holds the name the stored tab replaces it.
     let saving = folders
@@ -212,18 +221,16 @@ fn menu(
     library: &LibrarySnapshot,
     folder: &Folder,
     tab: El,
-    shown: &LibraryPage,
+    open: Option<&Menu>,
     k: &Kit,
     layer: &mut Vec<El>,
 ) -> El {
     let id = folder.id.clone();
     let opened = id.clone();
     let tab = tab.on_secondary_press(move |s: &mut State, press, _: &mut Tx| {
-        if let Some(page) = page(s) {
-            page.menu = Some(Menu::Folder(opened.clone(), press));
-        }
+        open_menu(s, Menu::Folder(opened.clone(), press));
     });
-    let at = match &shown.menu {
+    let at = match open {
         Some(Menu::Folder(open, at)) if open == &folder.id => Some(*at),
         _ => None,
     };
@@ -282,8 +289,8 @@ fn open_field(s: &mut State, edit: Edit, name: String, tx: &mut Tx) {
     if s.gate.blocked(&s.snapshot) {
         return;
     }
+    close_menu(s);
     if let Some(page) = page(s) {
-        page.menu = None;
         page.folders.edit = Some(edit);
         page.folders.name = TextEdit::new(name);
         tx.focus("folder-name-field", true);

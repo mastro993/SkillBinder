@@ -5,7 +5,6 @@
 
 mod agents;
 mod chrome;
-mod images;
 mod looks;
 mod menu;
 mod preset_menu;
@@ -17,7 +16,6 @@ mod workspace_menu;
 mod workspaces;
 
 pub(crate) use chrome::{go_back, go_forward, page_controls, toggle};
-pub(crate) use images::Images;
 
 use crate::preferences;
 use crate::state::{Route, State};

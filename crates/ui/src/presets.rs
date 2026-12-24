@@ -2,13 +2,15 @@ mod looks;
 
 pub(crate) use looks::{color_name, glyph, glyph_name, workspace_glyph};
 
-use rune::Color;
+use rune::{Color, El, el};
 use rune_kit::Kit;
+use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::kit::Extra;
 use skillbinder_design::sidebar::{
     PRESET_NEUTRAL_OPACITY, PRESET_TINT_OPACITY, PRESET_TINT_OPACITY_DARK,
 };
-use skillbinder_proto::{Preset, PresetColor, PresetId, PresetSwitch, SkillId};
+use skillbinder_design::tokens::{radius, space};
+use skillbinder_proto::{AppSnapshot, Preset, PresetColor, PresetId, PresetSwitch, SkillId};
 
 /// The chosen preset while it exists, otherwise the Default preset.
 pub(crate) fn resolved_active<'a>(presets: &'a [Preset], chosen: &PresetId) -> Option<&'a Preset> {
@@ -17,6 +19,12 @@ pub(crate) fn resolved_active<'a>(presets: &'a [Preset], chosen: &PresetId) -> O
         .find(|preset| &preset.id == chosen)
         .or_else(|| presets.iter().find(|preset| preset.is_default()))
         .or_else(|| presets.first())
+}
+
+/// The active preset, once a library is loaded.
+pub(crate) fn active_preset(snapshot: &AppSnapshot) -> Option<&Preset> {
+    let library = &snapshot.library.as_ref()?.library;
+    resolved_active(&library.presets, &library.active_preset)
 }
 
 /// The ink of a preset's `color`: its palette color in `k`'s theme, its custom color, or the
@@ -35,6 +43,18 @@ pub(crate) fn preset_ink(color: Option<PresetColor>, k: &Kit) -> Color {
         Some(PresetColor::Pink) => extra.preset_pink,
         Some(PresetColor::Custom(rgb)) => Color::srgb(rgb.get()),
     }
+}
+
+/// The chip naming `preset`, where a place's changes for your agents are saved.
+pub(crate) fn preset_chip(key: &'static str, preset: &Preset, k: &Kit) -> El {
+    let dot = el()
+        .size(space::SM, space::SM)
+        .radius(radius::FULL)
+        .fill(preset_ink(preset.color, k));
+    let name = ChipTone::Outline.label(preset.name.as_str(), k);
+    chip(ChipTone::Outline, [dot, name], k)
+        .key(key)
+        .help(format!("Saved to {}", preset.name))
 }
 
 /// The active preset's row fill: its color, faint, or for a preset with no color the selection

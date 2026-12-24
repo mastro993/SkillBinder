@@ -4,24 +4,22 @@
 //! A color logo sits on white, clipped to its circle; a monochrome logo or glyph sits on the
 //! muted fill. The `+N` text is a label in the accessibility tree under the key `avatar-more`.
 
-use crate::library::{AVATAR_LIMIT, AVATAR_OVERLAP, AVATAR_RING, AVATAR_SIZE};
+use crate::library::{AVATAR_OVERLAP, AVATAR_RING, AVATAR_SIZE};
 use crate::logo::Logo;
 use crate::tokens::{icon as glyph, radius, text as style};
 use rune::{Color, El, el, text};
 use rune_kit::Kit;
 
-/// `logos` in a stack, `ring` the fill behind it, which each avatar's ring takes, and `hovered`
-/// the fill behind it while the nearest hover group around it is hovered.
-pub fn avatar_stack(logos: &[Logo], ring: Color, hovered: Color, k: &Kit) -> El {
+/// `logos` in a stack, the first `limit` as avatars and the rest as `+N`. `ring` is the fill
+/// behind it, which each avatar's ring takes, and `hovered` the fill behind it while the nearest
+/// hover group around it is hovered.
+pub fn avatar_stack(logos: &[Logo], limit: usize, ring: Color, hovered: Color, k: &Kit) -> El {
     let ring = Ring {
         rest: ring,
         hovered,
     };
-    let hidden = logos.len().saturating_sub(AVATAR_LIMIT);
-    let shown = logos
-        .iter()
-        .take(AVATAR_LIMIT)
-        .map(|&logo| avatar(logo, ring, k));
+    let hidden = logos.len().saturating_sub(limit);
+    let shown = logos.iter().take(limit).map(|&logo| avatar(logo, ring, k));
     let more = (hidden > 0).then(|| more(hidden, ring, k));
     let circles: Vec<El> = shown.chain(more).collect();
     let step = AVATAR_SIZE - AVATAR_OVERLAP;
@@ -105,10 +103,11 @@ mod tests {
             LOGOS[0],
         ];
         row()
-            .child(avatar_stack(&[], ring.0, ring.1, k).key("none"))
-            .child(avatar_stack(&LOGOS[..1], ring.0, ring.1, k).key("one"))
-            .child(avatar_stack(&six[..4], ring.0, ring.1, k).key("four"))
-            .child(avatar_stack(&six, ring.0, ring.1, k).key("six"))
+            .child(avatar_stack(&[], 4, ring.0, ring.1, k).key("none"))
+            .child(avatar_stack(&LOGOS[..1], 4, ring.0, ring.1, k).key("one"))
+            .child(avatar_stack(&six[..4], 4, ring.0, ring.1, k).key("four"))
+            .child(avatar_stack(&six, 4, ring.0, ring.1, k).key("six"))
+            .child(avatar_stack(&six, 3, ring.0, ring.1, k).key("fewer"))
     }
 
     #[test]
@@ -125,21 +124,20 @@ mod tests {
             // Four circles, then four plus the `+N` circle.
             assert_eq!(width("four").map(|w| w.0), Some(AVATAR_SIZE + step * 3.0));
             assert_eq!(width("six").map(|w| w.0), Some(AVATAR_SIZE + step * 4.0));
+            assert_eq!(width("fewer").map(|w| w.0), Some(AVATAR_SIZE + step * 3.0));
         }
     }
 
     #[test]
-    fn a_stack_past_four_shows_plus_the_rest_as_one_label() {
+    fn a_stack_past_its_limit_shows_plus_the_rest_as_one_label() {
         for dark in [false, true] {
             let elements = drawn(stacks, dark);
             let more: Vec<_> = elements
                 .iter()
                 .filter(|e| e.key.as_deref() == Some("avatar-more"))
                 .collect();
-            // Only the six-logo stack has a hidden rest: two.
-            assert_eq!(more.len(), 1);
-            assert_eq!(more[0].text.as_deref(), Some("+2"));
-            assert_eq!(more[0].role, "text");
+            let labels: Vec<_> = more.iter().map(|e| (e.text.as_deref(), e.role)).collect();
+            assert_eq!(labels, [(Some("+2"), "text"), (Some("+3"), "text")]);
         }
     }
 

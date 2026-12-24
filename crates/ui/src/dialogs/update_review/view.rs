@@ -148,7 +148,7 @@ fn footer(s: &State, dialog: &UpdateReview, k: &Kit) -> El {
     let ready = matches!(dialog.phase, Phase::Ready { .. });
     let mut apply = Button::new(label)
         .variant(variant)
-        .aria_disabled(!ready || s.gate.refuses_update_all(&s.snapshot))
+        .aria_disabled(!ready || s.gate.blocked_or_syncing(&s.snapshot))
         .on_press(update);
     if updating {
         apply = apply.leading(Spinner::new().build(k).key("update-review-updating"));

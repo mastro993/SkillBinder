@@ -1,6 +1,6 @@
 # Found skills on pages: design reference
 
-This folder holds the prototype the user approved on 2026-11-26 for [the found-skills-on-pages spec](../../specs/found-skills-on-pages.md) ([ADR 0036](../../adr/0036-pages-list-their-found-and-ignored-skills.md)). It extends the approved workspace, agent, and Universal pages ([scoped-pages](../scoped-pages/README.md)). Build the same layout, copy, states, and behavior with GPUI Kit and the design system's components first. Small visual differences from Kit are fine. The rules are in [decisions.md](decisions.md), and where the prototype and decisions.md disagree, decisions.md holds.
+This folder holds the prototype the user approved on 2026-11-26 for [the found-skills-on-pages spec](../../specs/found-skills-on-pages.md) ([ADR 0036](../../adr/0036-pages-list-their-found-and-ignored-skills.md)). It extends the approved workspace, agent, and Universal pages ([scoped-pages](../scoped-pages/README.md)). Build the same layout, copy, states, and behavior with Rune's kit and the design system's components first. Small visual differences from the kit are fine. The rules are in [decisions.md](decisions.md), and where the prototype and decisions.md disagree, decisions.md holds.
 
 ## Chosen variant
 
@@ -18,7 +18,3 @@ This folder holds the prototype the user approved on 2026-11-26 for [the found-s
 python3 -I docs/design/scoped-pages/source/kit/inline.py docs/design/found-skills-on-pages/source/one-list.html docs/design/found-skills-on-pages/prototypes/one-list.html
 python3 -I docs/design/scoped-pages/source/kit/inline.py docs/design/found-skills-on-pages/source/place-pages.html docs/design/found-skills-on-pages/prototypes/place-pages.html
 ```
-
-## Known differences
-
-- **U4 keyboard focus:** Ignore and Import… each show while the row is hovered or while that button holds keyboard focus, so tabbing from Ignore to Import… hides Ignore. Showing both while either holds focus would need GPUI's `in_focus` on their wrapper, which takes a focus handle per row kept on the view. Every focused button is visible, so the per-button reveal stays, as on Library rows.

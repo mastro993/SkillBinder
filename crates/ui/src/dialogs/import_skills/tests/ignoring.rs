@@ -61,7 +61,7 @@ fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked(
         !world.shows("import-ignored-row-review"),
         "the Ignored group starts closed"
     );
-    assert!(world.shows("import-flash-0"), "its header flashes");
+    assert!(world.shows("flash-0"), "its header flashes");
     let last = world.keys("import-");
     let group = last.iter().position(|key| key == "import-ignored");
     let rows = last.iter().rposition(|key| key.starts_with("import-row-"));
@@ -80,7 +80,7 @@ fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked(
         .update(move |s, _| ignored(s, opened, Ok(()), None));
     world.frame();
     assert_eq!(world.text_of("import-ignored-count").as_deref(), Some("3"));
-    assert!(world.shows("import-flash-1"), "each flash plays anew");
+    assert!(world.shows("flash-1"), "each flash plays anew");
 
     world.rt.click("import-ignored-toggle");
     world.frame();
@@ -102,10 +102,7 @@ fn ignored_rows_move_to_a_collapsed_group_and_stop_ignoring_returns_them_ticked(
         "ticked",
         "it comes back ticked"
     );
-    assert!(
-        world.shows("import-flash-2"),
-        "the row brought back flashes"
-    );
+    assert!(world.shows("flash-2"), "the row brought back flashes");
 }
 
 #[test]
