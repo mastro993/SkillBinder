@@ -73,9 +73,11 @@ pub(super) fn workspace(driver: &Driver) -> Result<(), String> {
     settled(driver, &skill, "Removed", false)?;
     driver.press(UNDO)?;
     let restored = skill.clone();
-    driver.expect("Undo restores the deleted skill", move |_, frame| {
+    // A scan can bring the row back before Undo returns, and the page refuses Delete until then.
+    driver.expect("Undo restores the deleted skill", move |s, frame| {
         ensure(lists(frame, &restored), "its row is not back")?;
-        ensure(!frame.shows("toast-message"), "the toast is still up")
+        ensure(!frame.shows("toast-message"), "the toast is still up")?;
+        ensure(!s.gate.blocked(&s.snapshot), "it still runs")
     })?;
     driver.press(&delete)?;
     settled(driver, &skill, "Removed", false)
