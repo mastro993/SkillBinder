@@ -10,15 +10,17 @@ mod sections;
 
 use crate::logos::reader_logo;
 use crate::pages::workspace::targets::NAME_SEPARATOR;
+use crate::skill_list::opener::{Opener, rest_fill};
 use crate::snapshot_query::SkillPlaces;
 use crate::state::State;
-use rune::{Cursor, El, el, icon, row};
-use rune_kit::headless::Button;
-use rune_kit::{FocusRingMetrics, Kit, Placement, popover};
+use rune::{El, el, icon, row};
+use rune_kit::{Kit, Placement, popover};
 use skillbinder_design::avatar_stack::avatar_stack;
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::icons::{ARROW_DOWN, CODE_FOLDER, PLUS};
-use skillbinder_design::library::{DASH, DASH_GAP, DASHED_INK, POPOVER_WIDTH, WORKSPACE_CHIP_MAX};
+use skillbinder_design::library::{
+    AVATAR_LIMIT, DASH, DASH_GAP, DASHED_INK, POPOVER_WIDTH, WORKSPACE_CHIP_MAX,
+};
 use skillbinder_design::logo::Logo;
 use skillbinder_design::tokens::{icon as glyph, radius, space};
 use skillbinder_proto::SkillId;
@@ -55,7 +57,6 @@ pub(crate) fn trigger(
 ) -> El {
     let Fit { narrow, grid } = fit;
     let skill = places.skill.clone();
-    let blocked = s.gate.blocked(&s.snapshot);
     let (content, label) = match places.is_active() {
         true => (
             held(places, open, narrow, k),
@@ -63,43 +64,19 @@ pub(crate) fn trigger(
         ),
         false => (turn_on(k), format!("Turn on {skill}")),
     };
-    let mut button = Button::new(content).label(label).expanded(open);
-    if !blocked {
-        let toggled = skill.clone();
-        button = button.on_press(move |s: &mut State| toggle(s, &toggled));
-    }
-    let ring = k
-        .metrics
-        .focus_ring
-        .unwrap_or_else(|| FocusRingMetrics::kit(k));
-    let fill = if open { k.c.hover } else { k.c.page.alpha(0.0) };
-    // An active skill's area has 6-point corners; an inactive one's is the dashed circle.
-    let corners = match places.is_active() {
-        true => radius::SM,
-        false => radius::FULL,
+    let toggled = skill.clone();
+    let opener = Opener {
+        key: trigger_key(&skill),
+        label,
+        open,
+        inert: s.gate.blocked(&s.snapshot),
+        corners: match places.is_active() {
+            true => radius::SM,
+            false => radius::FULL,
+        },
+        tile: grid.then(|| skill.clone()),
     };
-    let shown = k
-        .focus_ring(button.build(), ring.width, ring.offset)
-        .radius(corners)
-        .fill(fill)
-        .cursor(if blocked {
-            Cursor::Default
-        } else {
-            Cursor::Pointer
-        })
-        .key(trigger_key(&skill))
-        .shrink()
-        .min_w(0.0);
-    let shown = match blocked {
-        true => shown,
-        false => shown.hover_fill(k.c.hover),
-    };
-    // The avatars' rings follow the nearest hover group: the trigger in a list row, whose hover
-    // fill stops short of it, and the whole tile in a grid.
-    let shown = match grid {
-        true => shown.hover_group_shared(tile_group(&skill)),
-        false => shown.hover_group_pointer(),
-    };
+    let shown = opener.build(content, move |s| toggle(s, &toggled), k);
     let shown = match places.is_active() {
         true => shown,
         false => shown.help("Turn on"),
@@ -163,10 +140,7 @@ fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
     };
     let tooltip = format!("Your agents\n{names}");
     let stack = (!logos.is_empty()).then(|| {
-        // The fill behind the stack: the page, or the hover fill while the trigger is open or
-        // its hover group is hovered.
-        let rest = if open { k.c.hover } else { k.c.page };
-        avatar_stack(&logos, rest, k.c.hover, k)
+        avatar_stack(&logos, AVATAR_LIMIT, rest_fill(open, k), k.c.hover, k)
             .key(format!("place-agents-{skill}"))
             .help(tooltip)
     });

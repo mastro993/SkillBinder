@@ -4,9 +4,11 @@
 //! The design crate draws a [`Logo`] but knows neither the artwork nor the readers.
 
 use crate::pages::library::copies::Reader;
-use rune::Icon;
+use rune::{El, Icon};
+use rune_kit::Kit;
 use skillbinder_design::icons::{LAYERS, SQUARE_TERMINAL};
 use skillbinder_design::logo::Logo;
+use skillbinder_design::tokens::{icon as glyph, opacity};
 
 macro_rules! logos {
     ($table:ident, $suffix:literal, [$($id:literal),* $(,)?]) => {
@@ -113,6 +115,18 @@ pub(crate) fn reader_logo(reader: &Reader) -> Logo {
     match reader {
         Reader::Universal(_) => Logo::Glyph(&LAYERS),
         Reader::Agent(id) => agent_logo(id),
+    }
+}
+
+/// What a pill that turns a directory on and off draws for its `reader`: the logo in its own
+/// colors while `on`, muted and gray while off.
+pub(crate) fn toggled_logo(reader: &Reader, on: bool, k: &Kit) -> El {
+    let logo = reader_logo(reader);
+    let ink = if on { k.c.text_base } else { k.c.text_muted };
+    let mark = logo.el(glyph::MD, ink, !on);
+    match !on && logo.is_color() {
+        true => mark.opacity(opacity::INACTIVE),
+        false => mark,
     }
 }
 

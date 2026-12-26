@@ -2,10 +2,10 @@
 //! folder alone. The removal runs in the dialog, which closes once it is done; a scan then
 //! stops listing the workspace's skills.
 
-use super::{DialogState, close};
+use super::{DialogState, close, footer, workspace_name};
 use crate::state::State;
 use rune::machine::Attempt;
-use rune::{El, col, row, text};
+use rune::{El, col, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::{AppResult, WorkspaceId};
@@ -35,33 +35,22 @@ pub(crate) fn ask(s: &mut State, id: WorkspaceId) {
 }
 
 pub(super) fn view(s: &State, dialog: &RemoveWorkspace, k: &Kit, layer: &mut Vec<El>) {
-    let workspaces = &s.snapshot.workspaces;
-    let name = workspaces
-        .iter()
-        .find(|workspace| workspace.id == dialog.id)
-        .map_or("this workspace", |workspace| workspace.name.as_str());
+    let name = workspace_name(s, &dialog.id);
     let pending = dialog.pending.is_some();
-    let footer = row()
-        .w_full()
-        .padding(space::XL)
-        .gap(space::MD)
-        .justify_end()
-        .child(
-            Button::new("Cancel")
-                .variant(ButtonVariant::Ghost)
-                .disabled(pending)
-                .on_press(close)
-                .build(k)
-                .key("workspace-remove-cancel"),
-        )
-        .child(
-            Button::new("Remove workspace")
-                .variant(ButtonVariant::Danger)
-                .disabled(pending || s.gate.blocked(&s.snapshot))
-                .on_press(confirm)
-                .build(k)
-                .key("workspace-remove-confirm"),
-        );
+    let footer = footer(
+        Button::new("Cancel")
+            .variant(ButtonVariant::Ghost)
+            .disabled(pending)
+            .on_press(close)
+            .build(k)
+            .key("workspace-remove-cancel"),
+        Button::new("Remove workspace")
+            .variant(ButtonVariant::Danger)
+            .disabled(pending || s.gate.blocked(&s.snapshot))
+            .on_press(confirm)
+            .build(k)
+            .key("workspace-remove-confirm"),
+    );
     let note = "Removes the workspace from SkillBinder. Files in the folder are not touched.";
     let mut body = col()
         .gap(space::MD)

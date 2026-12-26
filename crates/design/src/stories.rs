@@ -19,7 +19,7 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 16] = [
+const STORIES: [Stateless; 17] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
@@ -32,6 +32,7 @@ const STORIES: [Stateless; 16] = [
     ("Atoms/SectionHeader", components::section_headers),
     ("Molecules/SkillCard", components::skill_cards),
     ("Molecules/CardList", cards),
+    ("Molecules/SplitButton", components::split_buttons),
     ("Atoms/Notice", notices),
     ("Atoms/Flash", flashes),
     ("Molecules/Breadcrumb", components::breadcrumbs),

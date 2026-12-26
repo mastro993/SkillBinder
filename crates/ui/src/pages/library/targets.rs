@@ -1,13 +1,22 @@
 //! Which agents the active preset holds a library skill for, and the targets after choosing a
 //! pill. Agents reading one directory are one pill, since the directory holds the copy.
 
-use std::collections::BTreeSet;
-
+use super::copies::AgentRow;
 use skillbinder_proto::Targets;
+use std::collections::BTreeSet;
 
 /// Whether `targets` hold the skill for any of `ids`.
 pub(crate) fn held(targets: Option<&Targets>, ids: &[String]) -> bool {
     targets.is_some_and(|targets| ids.iter().any(|id| targets.includes(id)))
+}
+
+/// The id of every agent reading `row`'s directory: its own, and those of the other `rows`
+/// whose directory is a link to it or that it links to.
+pub(crate) fn sharing(row: &AgentRow, rows: &[AgentRow]) -> Vec<String> {
+    rows.iter()
+        .filter(|other| other.resolved == row.resolved)
+        .flat_map(|other| other.ids.iter().cloned())
+        .collect()
 }
 
 /// The targets after choosing a pill reading for `ids`: they leave when the skill is held for

@@ -192,7 +192,7 @@ enum Landing {
 /// Updates the skill to the version shown, as the window's short work, unless other work or a Git
 /// operation runs.
 fn update(s: &mut State) {
-    if s.gate.refuses_update_all(&s.snapshot) {
+    if s.gate.blocked_or_syncing(&s.snapshot) {
         return;
     }
     let attempt = s.attempts.next();

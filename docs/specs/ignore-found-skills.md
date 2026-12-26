@@ -134,7 +134,7 @@ flowchart LR
 
 ## The Rune build
 
-The ignore controls are ported with the Import skills dialog; [scan-and-import](scan-and-import.md#the-rune-build) says how. Storage, the engine, the snapshot, the command line, and the MCP server are unchanged.
+The dialog's ignore controls are ported with the Import skills dialog; [scan-and-import](scan-and-import.md#the-rune-build) says how. The place pages' are ported with those pages; [found-skills-on-pages](found-skills-on-pages.md#the-rune-build) says how. Storage, the engine, the snapshot, the command line, and the MCP server are unchanged.
 
 ## Assumptions
 

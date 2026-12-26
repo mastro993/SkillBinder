@@ -8,9 +8,8 @@ use crate::pages::import::list::{Selection, import_label};
 use crate::state::State;
 use rune::{El, ScrollSpec, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Kit, Spinner, TextInput};
-use skillbinder_design::dialog::window_sized;
+use skillbinder_design::dialog::{SEARCH_WIDTH, window_sized};
 use skillbinder_design::icons::SEARCH;
-use skillbinder_design::import::SEARCH_WIDTH;
 use skillbinder_design::notice::{danger_notice, warning_notice};
 use skillbinder_design::tokens::{icon as glyph, space, text as style};
 use skillbinder_proto::{FoundImport, MAX_IMPORT};
@@ -46,7 +45,7 @@ pub(in crate::dialogs) fn view(
         .height(height)
         .click_outside(false)
         .on_close(close)
-        .focus_return(dialog.opener)
+        .focus_return(dialog.opener.as_str())
         .child(body)
         .footer(footer(s, dialog, k))
         .build(k, layer);

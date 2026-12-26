@@ -2,6 +2,7 @@
 
 use super::{create_preset, row_key, settled};
 use crate::preferences;
+use crate::snapshot_query::fixture::places;
 use crate::state::{Route, State, menu};
 use crate::testing::World;
 use rune::{Key, MenuItem, Runtime, Shortcut};
@@ -246,4 +247,20 @@ fn preference_saves_are_queued_in_order_before_they_return() {
     let world = world.relaunch();
     let width = world.rt.state.sidebar.pane.width();
     assert!((width - 270.0).abs() < f32::EPSILON, "{width}");
+}
+
+#[test]
+fn back_waits_for_an_open_dialog_to_close() {
+    let mut world = World::showing(places().build());
+    world.rt.click("nav-workspace-atlas-web");
+    world.frame();
+    let page = route(&world.rt);
+    world.rt.click("add-skill");
+    world.frame();
+    choose(&mut world, "Back");
+    assert!(world.shows("skill-picker-dialog"), "the picks stay");
+    assert_eq!(route(&world.rt), page);
+    world.press(Key::Escape);
+    choose(&mut world, "Back");
+    assert_eq!(route(&world.rt), Some(Route::Library));
 }

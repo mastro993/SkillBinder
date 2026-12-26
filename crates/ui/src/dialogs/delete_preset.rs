@@ -3,14 +3,14 @@
 //! what that adds and removes for your agents, and the change runs under the progress strip
 //! (ADR 0007); deleting another preset runs in the dialog.
 
-use super::{DialogState, close};
+use super::{DialogState, close, footer};
 use crate::activity::{Activity, Landing};
 use crate::presets::switch_note;
 use crate::short_work;
 use crate::state::State;
 use crate::strip::block;
 use rune::machine::Attempt;
-use rune::{El, col, row, text};
+use rune::{El, col, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::{AppResult, DeletePreview, OrganizationChange, PresetId};
@@ -49,27 +49,20 @@ pub(crate) fn ask(s: &mut State, id: PresetId) {
 pub(super) fn view(s: &State, dialog: &DeletePreset, k: &Kit, layer: &mut Vec<El>) {
     let preview = &dialog.preview;
     let pending = dialog.pending.is_some();
-    let footer = row()
-        .w_full()
-        .padding(space::XL)
-        .gap(space::MD)
-        .justify_end()
-        .child(
-            Button::new("Cancel")
-                .variant(ButtonVariant::Ghost)
-                .disabled(pending)
-                .on_press(close)
-                .build(k)
-                .key("preset-delete-cancel"),
-        )
-        .child(
-            Button::new("Delete preset")
-                .variant(ButtonVariant::Danger)
-                .disabled(pending || s.gate.blocked(&s.snapshot))
-                .on_press(confirm)
-                .build(k)
-                .key("preset-delete-confirm"),
-        );
+    let footer = footer(
+        Button::new("Cancel")
+            .variant(ButtonVariant::Ghost)
+            .disabled(pending)
+            .on_press(close)
+            .build(k)
+            .key("preset-delete-cancel"),
+        Button::new("Delete preset")
+            .variant(ButtonVariant::Danger)
+            .disabled(pending || s.gate.blocked(&s.snapshot))
+            .on_press(confirm)
+            .build(k)
+            .key("preset-delete-confirm"),
+    );
     let mut body = col().gap(space::MD).padding(space::XL).child(
         text(format!(
             "Delete {}? Its {} skills stay in the library.",

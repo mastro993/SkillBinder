@@ -5,15 +5,19 @@
 mod activity;
 mod commands;
 mod dialogs;
+mod flash;
 mod logos;
 mod name_field;
 mod pages;
+mod place;
 mod place_popover;
 mod preferences;
 mod presets;
+mod removal;
 mod reorder;
 mod shell;
 mod short_work;
+mod skill_list;
 mod skill_updates;
 #[cfg(feature = "native-test")]
 pub mod smoke;
@@ -26,6 +30,7 @@ mod test_controls;
 mod testing;
 mod toasts;
 mod tray;
+mod workspace_icon;
 
 pub use commands::{Commands, Connection, Session};
 pub use state::{Launch, OnQuit, Services, State, app};

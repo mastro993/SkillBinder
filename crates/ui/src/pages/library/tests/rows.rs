@@ -1,6 +1,7 @@
 use super::library;
 use crate::activity::Activity;
 use crate::dialogs::DialogState;
+use crate::pages::Menu;
 use crate::snapshot_query::fixture::{Fixture, HOME, id};
 use crate::testing::World;
 use rune::{Key, PointerPress};
@@ -184,7 +185,7 @@ fn menu_at(world: &mut World, slug: &str) {
     let skill = id(slug);
     world.rt.update(move |s, _| {
         if let Some(window) = &mut s.window {
-            window.pages.library.menu = Some(super::super::Menu::Skill {
+            window.pages.menu = Some(Menu::Skill {
                 id: skill.clone(),
                 at: press,
                 moving: true,
@@ -242,7 +243,7 @@ fn move_to_folder_checks_the_skills_folder_and_files_it_as_short_work() {
         .state
         .window
         .as_ref()
-        .map(|w| w.pages.library.menu.is_some());
+        .map(|w| w.pages.menu.is_some());
     assert_eq!(menu, Some(false), "the menu closed");
     let mut moved = library();
     if let Some(library) = &mut moved.library

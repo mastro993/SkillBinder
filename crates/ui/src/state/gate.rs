@@ -43,7 +43,8 @@ impl Gate {
             || snapshot.updating.is_some()
     }
 
-    pub(crate) fn refuses_update_all(&self, snapshot: &AppSnapshot) -> bool {
+    /// Whether it refuses what a running Sync refuses too: Update all, and ignoring a found skill.
+    pub(crate) fn blocked_or_syncing(&self, snapshot: &AppSnapshot) -> bool {
         self.blocked(snapshot) || snapshot.syncing.is_some()
     }
 
@@ -109,11 +110,11 @@ mod tests {
     }
 
     #[test]
-    fn a_git_operation_refuses_update_all_but_not_a_change() {
+    fn a_git_operation_blocked_or_syncing_but_not_a_change() {
         let mut snapshot = Fixture::new().build();
-        assert!(!Gate::default().refuses_update_all(&snapshot));
+        assert!(!Gate::default().blocked_or_syncing(&snapshot));
         snapshot.syncing = Some(skillbinder_proto::SyncAction::Push);
-        assert!(Gate::default().refuses_update_all(&snapshot));
+        assert!(Gate::default().blocked_or_syncing(&snapshot));
         assert!(!Gate::default().blocked(&snapshot));
     }
 }

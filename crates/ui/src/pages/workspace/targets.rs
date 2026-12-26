@@ -151,6 +151,51 @@ pub(crate) fn offered_folders(
     )
 }
 
+/// The folders a workspace holds skills in: the directories it uses, `.agents/skills` first, then
+/// by name, those that resolve to one folder sharing an entry, which keeps the first one's name
+/// and logo.
+pub(crate) fn folders(agents: &[AgentOption], workspace: &Workspace, home: &str) -> Vec<Entry> {
+    Entry::grouped(
+        dir_rows(agents, workspace, home)
+            .into_iter()
+            .filter(|row| workspace.dirs.contains(&row.dir))
+            .map(|row| (row.row, vec![row.dir])),
+    )
+}
+
+/// The `folders` that hold the skill for `targets`, among the directories the workspace `uses`.
+pub(crate) fn held_folders<'a>(
+    targets: &WorkspaceTargets,
+    folders: &'a [Entry],
+    uses: &BTreeSet<String>,
+) -> Vec<&'a Entry> {
+    let holds = |folder: &&Entry| held(Some(targets), &folder.keys, uses);
+    folders.iter().filter(holds).collect()
+}
+
+/// The targets after the All agents item: all agents from a specific list, or from all agents
+/// exactly the directories held now, every one the workspace `uses`.
+pub(crate) fn all_agents_toggled(
+    targets: &WorkspaceTargets,
+    uses: &BTreeSet<String>,
+) -> WorkspaceTargets {
+    match targets {
+        WorkspaceTargets::AllAgents => WorkspaceTargets::Dirs(uses.clone()),
+        WorkspaceTargets::Dirs(_) => WorkspaceTargets::AllAgents,
+    }
+}
+
+/// What the agents button reads: "All agents", the one `held` folder's name, how many it holds,
+/// or "No agents".
+pub(crate) fn targets_label(targets: &WorkspaceTargets, held: &[&Entry]) -> String {
+    match (targets, held) {
+        (WorkspaceTargets::AllAgents, _) => "All agents".to_owned(),
+        (WorkspaceTargets::Dirs(_), []) => "No agents".to_owned(),
+        (WorkspaceTargets::Dirs(_), [folder]) => folder.row.name.clone(),
+        (WorkspaceTargets::Dirs(_), folders) => format!("{} agents", folders.len()),
+    }
+}
+
 /// Whether `targets` hold the skill in any of `group`, among the directories the workspace
 /// `uses`.
 pub(crate) fn held(

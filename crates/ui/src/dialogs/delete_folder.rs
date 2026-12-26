@@ -1,8 +1,8 @@
-use super::{DialogState, close};
+use super::{DialogState, close, footer};
 use crate::pages::library::tab_key;
 use crate::state::State;
 use rune::machine::Attempt;
-use rune::{El, col, row, text};
+use rune::{El, col, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::{AppResult, FolderId, OrganizationChange};
@@ -44,27 +44,20 @@ pub(super) fn view(s: &State, dialog: &DeleteFolder, k: &Kit, layer: &mut Vec<El
         skills.iter().filter(filed).count()
     });
     let pending = dialog.pending.is_some();
-    let footer = row()
-        .w_full()
-        .padding(space::XL)
-        .gap(space::MD)
-        .justify_end()
-        .child(
-            Button::new("Cancel")
-                .variant(ButtonVariant::Ghost)
-                .disabled(pending)
-                .on_press(close)
-                .build(k)
-                .key("folder-delete-cancel"),
-        )
-        .child(
-            Button::new("Delete folder")
-                .variant(ButtonVariant::Danger)
-                .disabled(pending || s.gate.blocked(&s.snapshot))
-                .on_press(confirm)
-                .build(k)
-                .key("folder-delete-confirm"),
-        );
+    let footer = footer(
+        Button::new("Cancel")
+            .variant(ButtonVariant::Ghost)
+            .disabled(pending)
+            .on_press(close)
+            .build(k)
+            .key("folder-delete-cancel"),
+        Button::new("Delete folder")
+            .variant(ButtonVariant::Danger)
+            .disabled(pending || s.gate.blocked(&s.snapshot))
+            .on_press(confirm)
+            .build(k)
+            .key("folder-delete-confirm"),
+    );
     let mut body = col().gap(space::MD).padding(space::XL).child(
         text(format!(
             "Delete {name}? Its {skills} skills stay in the library."

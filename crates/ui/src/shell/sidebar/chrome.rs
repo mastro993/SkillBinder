@@ -1,9 +1,10 @@
 //! The sidebar's toggle, Back, and Forward: at the end of the band over the sidebar while it
 //! shows, and at the start of the page's header while it is hidden, where the toggle stays at
-//! the same place past the traffic lights. ⌘B and View > Toggle Sidebar toggle it too, and like
-//! Back and Forward they wait while the progress strip, or a dialog whose operation runs, holds
-//! the window.
+//! the same place past the traffic lights. ⌘B and View > Toggle Sidebar toggle it too, and wait
+//! while the progress strip, or a dialog whose operation runs, holds the window. Back and Forward
+//! wait for any open dialog to close.
 
+use crate::dialogs::DialogState;
 use crate::preferences;
 use crate::state::{Nav, State, WindowState};
 use rune::{Cx, El, Tx, el, row};
@@ -121,11 +122,18 @@ pub(crate) fn toggle(s: &mut State, tx: &mut Tx) {
 }
 
 pub(crate) fn go_back(s: &mut State, tx: &mut Tx) {
-    s.navigate(Nav::back);
-    tx.animated();
+    walk(s, tx, Nav::back);
 }
 
 pub(crate) fn go_forward(s: &mut State, tx: &mut Tx) {
-    s.navigate(Nav::forward);
-    tx.animated();
+    walk(s, tx, Nav::forward);
+}
+
+/// Moves through the history as `step` says, unless a dialog is open.
+fn walk(s: &mut State, tx: &mut Tx, step: fn(&mut Nav) -> bool) {
+    let window = s.window.as_ref();
+    if window.is_some_and(|window| matches!(window.dialog, DialogState::None)) {
+        s.navigate(step);
+        tx.animated();
+    }
 }

@@ -3,7 +3,7 @@
 
 use super::driver::{Driver, ensure};
 use crate::state::{Route, State};
-use rune::{Key, KeyEvent, Mods};
+use rune::Key;
 use skillbinder_proto::SkillId;
 
 const CRUMB: &str = "crumb-library";
@@ -24,16 +24,8 @@ pub(super) fn steps(driver: &Driver) -> Result<(), String> {
             "its frontmatter is not on screen",
         )
     })?;
-    driver.act(|_, tx| tx.focus(CRUMB, true));
-    driver.expect("Library in the header takes focus", |_, frame| {
-        ensure(frame.focus_within(CRUMB), "focus is elsewhere")
-    })?;
-    driver.act(|_, tx| {
-        tx.send_key(KeyEvent {
-            key: Key::Enter,
-            mods: Mods::NONE,
-        });
-    });
+    driver.focus(CRUMB)?;
+    driver.key(Key::Enter);
     driver.expect("Return leads back to Library", |_, frame| {
         ensure(frame.shows("library"), "Library is not on screen")
     })

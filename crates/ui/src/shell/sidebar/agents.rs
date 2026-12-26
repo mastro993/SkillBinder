@@ -6,7 +6,8 @@
 use super::{go, section as titled};
 use crate::logos::mono_reader_logo;
 use crate::pages::library::copies::{AgentRow, Reader, agent_rows};
-use crate::presets::resolved_active;
+use crate::pages::library::targets::sharing;
+use crate::presets::active_preset;
 use crate::snapshot_query::agent_skills;
 use crate::state::{Route, State};
 use rune::El;
@@ -55,17 +56,8 @@ fn agent_row(
 /// The skills the row's page lists: those the active preset holds for its agents, or for any
 /// agent reading the same directory, which share them.
 fn count(snapshot: &AppSnapshot, row: &AgentRow, rows: &[AgentRow]) -> usize {
-    let Some(library) = &snapshot.library else {
+    let Some(active) = active_preset(snapshot) else {
         return 0;
     };
-    let presets = &library.library.presets;
-    let Some(active) = resolved_active(presets, &library.library.active_preset) else {
-        return 0;
-    };
-    let sharing: Vec<String> = rows
-        .iter()
-        .filter(|other| other.resolved == row.resolved)
-        .flat_map(|other| other.ids.iter().cloned())
-        .collect();
-    agent_skills(snapshot, &active.id, &sharing).len()
+    agent_skills(snapshot, &active.id, &sharing(row, rows)).len()
 }

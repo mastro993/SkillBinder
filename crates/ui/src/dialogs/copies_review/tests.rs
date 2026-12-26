@@ -334,6 +334,18 @@ fn a_list_taller_than_the_window_scrolls_to_every_answer() {
 }
 
 #[test]
+fn the_review_waits_for_short_work_which_may_ask_about_the_copies_itself() {
+    let mut world = World::showing(Fixture::new().build());
+    let running = world.rt.state.attempts.next();
+    world.rt.state.gate.attempt = Some(running);
+    world.publish(waiting(CopyState::Conflict));
+    assert!(!world.shows("copies-review-dialog"));
+    world.rt.state.gate.attempt = None;
+    world.frame();
+    assert!(world.shows("copies-review-dialog"));
+}
+
+#[test]
 fn with_no_copy_waiting_the_review_opens_nothing() {
     let world = opened(Fixture::new().build());
     assert!(!world.shows("copies-review-done"));

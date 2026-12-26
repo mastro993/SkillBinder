@@ -67,6 +67,8 @@ The pages change as the prototype shows: [`docs/design/found-skills-on-pages/pro
 
 ## Design
 
+This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says where its parts are now.
+
 ```mermaid
 flowchart LR
   SC[AppSnapshot.scan] --> Q[snapshot_query::found_here]
@@ -96,6 +98,15 @@ flowchart LR
   - `prepare_found` sends only those keys' versions to `prepare_found_import`, and `list::groups` and `default_ticks` see only those skills.
   - So the 500 cap, versions, acknowledgement, and placement rules are unchanged.
 - **Rollout**: UI only, with no stored data and no feature flag.
+
+## The Rune build
+
+The place pages are on Rune with [the shared skill list](shared-skill-list.md#the-rune-build). What they list and the rules above are unchanged.
+
+- **Derivation.** `crates/ui/src/snapshot_query/found_here.rs` gives a place's found skills, one `FoundRow` per key, each marked `ignored` or not. `Resolved::found` (`place.rs`) says whether the scan found a location in the place. `snapshot_query/place_list.rs` merges the rows into the page's one list.
+- **Rows** (`pages/place/found.rs`). A found skill is a rune-kit list row, or a skill card in Grid, with the validation glyph and a chip: outline "Not in library", or neutral "Ignored". Its buttons, a ghost Ignore and an outline Import…, or Stop ignoring, both show while the row is hovered or holds the keyboard focus.
+- **Ignoring** (`pages/place/ignoring.rs`). Ignore, Ignore all found, and Stop ignoring save through `Client::set_ignored` as the window's short work. While a change blocks the window or Sync runs, the buttons are disabled and a press saves nothing. The row that Stop ignoring brings back flashes once.
+- **Narrowed import.** `import_skills::open` takes the keys to offer. The scan still covers every place, and the dialog's list, ticks, and counts see only those skills.
 
 ## Assumptions
 

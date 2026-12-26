@@ -12,6 +12,7 @@ use crate::reorder::Span;
 use crate::short_work;
 use crate::snapshot_query::workspace_skills;
 use crate::state::{Route, State};
+use crate::workspace_icon::workspace_icon;
 use rune::{Cx, Drag, El, FileDialogOptions, FileDialogResult, Tx};
 use rune_kit::shell::RowStatus;
 use rune_kit::{IconButton, IconButtonVariant, Kit, SidebarRow, SidebarSection};
@@ -19,6 +20,7 @@ use skillbinder_client::Client;
 use skillbinder_design::icons::{ALERT_CIRCLE, PLUS};
 use skillbinder_design::sidebar::FIELD_INSET;
 use skillbinder_design::status_glyph::{Status, status_glyph};
+use skillbinder_design::tokens::icon as glyph;
 use skillbinder_proto::{
     AppError, AppResult, ErrorCategory, SidebarSection as Section, Workspace, WorkspaceId,
 };
@@ -95,23 +97,6 @@ pub(super) fn section(
         .rows(drawn)
 }
 
-/// The workspace's image on its color, once it is ready, or its glyph in its color.
-pub(super) fn row_icon(s: &State, workspace: &Workspace, selected: bool, k: &Kit) -> El {
-    let tile = workspace.color.map(|color| preset_ink(Some(color), k));
-    let image = workspace
-        .image
-        .as_deref()
-        .and_then(|path| s.images.icon(path, tile));
-    image.unwrap_or_else(|| {
-        let ink = match (workspace.color, selected) {
-            (Some(color), _) => preset_ink(Some(color), k),
-            (None, true) => k.c.icon_base,
-            (None, false) => k.c.icon_muted,
-        };
-        rows::row_glyph(workspace_glyph(workspace.icon), ink)
-    })
-}
-
 /// A workspace's row, which opens its page; a drag among `spans` moves it.
 fn workspace_row(
     s: &State,
@@ -122,12 +107,16 @@ fn workspace_row(
 ) -> El {
     let target = Route::Workspace(workspace.id.clone());
     let selected = route == &target;
+    let ink = match selected {
+        true => k.c.icon_base,
+        false => k.c.icon_muted,
+    };
     let count = workspace_skills(&s.snapshot, workspace).len();
     let name = s.window.as_ref().map_or(workspace.name.as_str(), |w| {
         w.sidebar.workspaces.name(&workspace.id, &workspace.name)
     });
     let mut row = SidebarRow::new(name)
-        .avatar(row_icon(s, workspace, selected, k))
+        .avatar(workspace_icon(s, workspace, ink, glyph::MD, k))
         .selected(selected)
         .on_select(go(target));
     let missing = "The workspace folder is missing.";

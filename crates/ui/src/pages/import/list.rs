@@ -80,6 +80,16 @@ pub(crate) struct Group<'a> {
     pub rows: Vec<Row<'a>>,
 }
 
+/// `found` with only the found skills `only`, or every one of them without it. Its plan keeps its
+/// items, which only a listed skill's row takes.
+pub(crate) fn narrowed(mut found: FoundImport, only: Option<&BTreeSet<String>>) -> FoundImport {
+    if let Some(only) = only {
+        let candidates = &mut found.scan.candidates;
+        candidates.retain(|candidate| only.contains(&candidate.key));
+    }
+    found
+}
+
 /// Each found skill of `found` not in library with the plan's item for it, in scan order.
 fn found_rows(found: &FoundImport) -> impl Iterator<Item = Row<'_>> {
     let listed: Vec<&Candidate> = found

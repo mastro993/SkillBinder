@@ -29,12 +29,15 @@ pub const GRID_GAP: f32 = space::LG;
 pub const NARROW_LIST: f32 = 440.0;
 /// Below this content width a skill list's toolbar folds its segments into one menu button: the
 /// widest toolbar, a place page's, measured with its narrowest search, its four segments, the
-/// Updates chip, and List and Grid (583), with room for longer counts.
-pub const FOLD_SEGMENTS: f32 = 640.0;
+/// Updates chip, and List and Grid (683), with room for longer counts.
+pub const FOLD_SEGMENTS: f32 = 740.0;
 /// Below this width a grid tile counts a skill's workspaces in one chip.
 pub const NARROW_TILE: f32 = 200.0;
 /// Narrowest the toolbar's search gets before the toolbar folds or clips.
 pub const SEARCH_MIN_WIDTH: f32 = 100.0;
+/// The share of its line a folder's or a plugin's chip takes before its name truncates, which
+/// leaves the skill's name the rest.
+pub const NAME_CHIP_SHARE: f32 = 0.5;
 /// Widest a workspace's name runs in a skill's place trigger before it truncates.
 pub const WORKSPACE_CHIP_MAX: f32 = 140.0;
 /// Width of the name field that adds or renames a folder in place of its tab.

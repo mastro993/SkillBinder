@@ -4,27 +4,11 @@
 //! flashes once (I4, I7), in the dialog that started the save alone.
 
 use super::{ImportSkills, edit, open_in};
+use crate::flash::Flash;
 use crate::state::State;
 use rune::machine::Attempt;
 use skillbinder_proto::{AppResult, MAX_IMPORT};
 use std::collections::BTreeSet;
-
-/// What flashes once, and which flash it is.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Flash {
-    /// A skill's key, or `None` for the Ignored header.
-    key: Option<String>,
-    /// Numbers the dialog's flashes, so each one plays from the start.
-    count: u64,
-}
-
-impl Flash {
-    /// The flash's element key, new for each flash, when it flashes the skill `key`, or the
-    /// Ignored header for `None`.
-    pub(super) fn on(&self, key: Option<&str>) -> Option<String> {
-        (self.key.as_deref() == key).then(|| format!("import-flash-{}", self.count))
-    }
-}
 
 /// Ignores `rows`, each a slug and its key, dropping their ticks at once.
 pub(super) fn ignore_found(s: &mut State, rows: &[(String, String)]) {
@@ -79,7 +63,9 @@ pub(super) fn stopped(
 /// is saved; the snapshot it published lists the skill in its new place. A refusal shows why.
 pub(super) fn ignored(s: &mut State, opened: Attempt, result: AppResult<()>, key: Option<String>) {
     match result {
-        Ok(()) => edit_in(s, opened, |dialog| flash(dialog, key)),
+        Ok(()) => edit_in(s, opened, |dialog| {
+            dialog.flash = Some(Flash::after(dialog.flash.as_ref(), key));
+        }),
         Err(error) => {
             if let Some(window) = &mut s.window {
                 window.error = Some(error);
@@ -100,12 +86,6 @@ fn edit_in(s: &mut State, opened: Attempt, change: impl FnOnce(&mut ImportSkills
             change(dialog);
         }
     });
-}
-
-/// Starts the dialog's next flash, on the skill `key` or the Ignored header.
-fn flash(dialog: &mut ImportSkills, key: Option<String>) {
-    let count = dialog.flash.as_ref().map_or(0, |flash| flash.count + 1);
-    dialog.flash = Some(Flash { key, count });
 }
 
 /// Drops the ignored `keys` from the ticks.
@@ -149,19 +129,5 @@ mod tests {
         let mut full = Some((0..MAX_IMPORT).map(|n| n.to_string()).collect());
         retick(&mut full, "a");
         assert!(full.is_some_and(|ticked| !ticked.contains("a")));
-    }
-
-    #[test]
-    fn each_flash_plays_from_the_start_on_its_own_place() {
-        let mut dialog = ImportSkills::new("library-scan", Attempt::default());
-        flash(&mut dialog, None);
-        let first = dialog.flash.clone();
-        flash(&mut dialog, Some("a".to_owned()));
-        let second = dialog.flash.clone();
-        let on = |flash: &Option<Flash>, key| flash.as_ref().and_then(|flash| flash.on(key));
-        assert_eq!(on(&first, None), Some("import-flash-0".to_owned()));
-        assert_eq!(on(&first, Some("a")), None);
-        assert_eq!(on(&second, Some("a")), Some("import-flash-1".to_owned()));
-        assert_eq!(on(&second, None), None);
     }
 }

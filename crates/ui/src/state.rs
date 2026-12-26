@@ -13,6 +13,7 @@ use crate::dialogs::DialogState;
 use crate::pages::Pages;
 use crate::shell::sidebar;
 use crate::tray::{self, ShowIcon, TrayState};
+use crate::workspace_icon::Images;
 use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
 use rune_kit::diff::DiffState;
@@ -62,7 +63,7 @@ pub struct State {
     /// The preferences asked for and not yet saved.
     pub(crate) prefs: crate::preferences::Writes,
     /// Workspace image icons, decoded off the UI thread.
-    pub(crate) images: crate::shell::sidebar::Images,
+    pub(crate) images: Images,
     /// The changes the update review shows, or showed last.
     pub(crate) diff: DiffState,
     /// Commands connected now, and requests still running (ADR 0022).
@@ -157,7 +158,7 @@ pub(crate) fn app_on(
         attempts: Seq::new(),
         sidebar,
         prefs: crate::preferences::Writes::default(),
-        images: crate::shell::sidebar::Images::default(),
+        images: Images::default(),
         diff: DiffState::default(),
         connected: 0,
         open_failed: None,
@@ -218,6 +219,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
                 window.leave_page();
             }
             window.pages.follow(&s.snapshot);
+            window.dialog.follow(&s.snapshot);
         }
         crate::pages::skill::follow(s, &previous);
         if let Some(outcome) = finished {
@@ -231,10 +233,10 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let before = shown(s);
     crate::strip::tick(s, clock, tx);
     crate::toasts::tick(s, clock, tx);
-    crate::dialogs::copies_review::prompt(s);
+    let prompted = crate::dialogs::copies_review::prompt(s);
     let moved = shown(s) != before;
     tray::follow(s);
-    changed || moved
+    changed || moved || prompted
 }
 
 /// Closing the window while a command needs the app hides it instead, so the app runs on for
