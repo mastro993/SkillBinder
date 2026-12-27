@@ -159,7 +159,7 @@ fn toggle(s: &mut State, dir: &str) {
     edit(s, |frame| frame.unticked = Some(unticked));
 }
 
-/// Continue: saves the choice, ticked or not.
+/// Saves the choice, ticked or not, then moves on to an import that scans again.
 fn save(s: &mut State) {
     let Some(place) = shown(s) else {
         return;
@@ -168,18 +168,13 @@ fn save(s: &mut State) {
     let (offered, chosen) = choice(&rows, &unticked(s, &rows, &place));
     let client = s.svc.client.clone();
     let saving = async move { client.choose_agents(offered, chosen).await };
-    short_work::run(s, saving, |s, result| {
-        if result.is_ok() {
-            saved(s);
+    short_work::run(s, saving, |s, saved| {
+        if saved.is_ok() {
+            edit(s, |frame| {
+                frame.back_to = None;
+                frame.unticked = None;
+                frame.import = None;
+            });
         }
-    });
-}
-
-/// The choice was saved: the frame moves on, to an import that scans again.
-fn saved(s: &mut State) {
-    edit(s, |frame| {
-        frame.back_to = None;
-        frame.unticked = None;
-        frame.import = None;
     });
 }

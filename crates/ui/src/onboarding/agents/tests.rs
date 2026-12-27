@@ -1,4 +1,4 @@
-use super::{choice, saved, saved_unticked};
+use super::{choice, saved_unticked};
 use crate::onboarding::tests::{at, heading, step};
 use crate::pages::library::copies::found_rows;
 use crate::snapshot_query::fixture::{Fixture, HOME};
@@ -110,7 +110,7 @@ fn found_agents_show_as_tiles_all_ticked_with_universal_spanning_the_row() {
 
 #[test]
 fn a_tile_toggles_and_continue_saves_with_none_ticked() {
-    let mut world = World::showing(found(false, false));
+    let mut world = World::onboarding(found(false, false));
     world.frame();
     world.rt.click("onboarding-agent-cursor");
     world.frame();
@@ -140,19 +140,28 @@ fn a_tile_toggles_and_continue_saves_with_none_ticked() {
     world.rt.click("onboarding-agent-cursor");
     world.frame();
     assert!(ticked(&world).is_empty(), "no tile changes meanwhile");
-    // The engine of a test world knows none of the fixture's folders, so it refuses the choice.
+    world.until("the choice is saved", |rt| rt.state.gate.attempt.is_none());
+    world.frame();
+    assert!(!world.shows("global-error"));
+}
+
+#[test]
+fn a_refused_choice_says_why_and_keeps_its_ticks() {
+    // This world's engine finished onboarding, so it takes no choice.
+    let mut world = World::showing(found(false, false));
+    world.frame();
+    world.rt.click("onboarding-agent-cursor");
+    world.frame();
+    world.rt.click("onboarding-next");
     world.until("the save returns", |rt| rt.state.gate.attempt.is_none());
     world.frame();
     assert!(world.shows("global-error"));
-    assert!(
-        ticked(&world).is_empty(),
-        "a refused choice stays as it was"
-    );
+    assert_eq!(ticked(&world).len(), 2);
 }
 
 #[test]
 fn gone_back_to_it_shows_the_saved_choice_and_continue_saves_it_again() {
-    let mut world = World::showing(found(true, false));
+    let mut world = World::onboarding(found(true, false));
     world.frame();
     world.rt.click("onboarding-back");
     world.frame();
@@ -167,7 +176,8 @@ fn gone_back_to_it_shows_the_saved_choice_and_continue_saves_it_again() {
     assert!(!world.shows("onboarding-continue"), "one Continue, its own");
     world.rt.click("onboarding-agent-cursor");
     world.frame();
-    world.rt.update(|s, _| saved(s));
+    world.rt.click("onboarding-next");
+    world.until("the choice is saved", |rt| rt.state.gate.attempt.is_none());
     world.publish(found(true, true));
     assert_eq!(heading(&world).0, step(2, 3, "").0, "it leads on again");
     world.rt.click("onboarding-back");

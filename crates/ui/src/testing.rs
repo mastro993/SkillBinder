@@ -66,6 +66,18 @@ impl World {
         Self::new(None, Launch::Background, tray)
     }
 
+    /// The app at its first launch showing only `snapshot`, so its engine takes onboarding's
+    /// changes.
+    pub(crate) fn onboarding(snapshot: AppSnapshot) -> Self {
+        Self::open(
+            folder(),
+            Some(snapshot),
+            Launch::Window,
+            FakeTray::default(),
+            (false, |_| {}),
+        )
+    }
+
     /// The app showing only `snapshot`, whatever its engine publishes.
     pub(crate) fn showing(snapshot: AppSnapshot) -> Self {
         Self::new(Some(snapshot), Launch::Window, FakeTray::default())

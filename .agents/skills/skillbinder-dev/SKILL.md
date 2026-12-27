@@ -20,7 +20,7 @@ Run the commands below from the checkout's root. [Launch on the synthetic world]
    cargo install --git https://github.com/anomalyco/rune --rev <RUNE_REV> --locked rune-cli
    ```
 
-2. **Onboard a new world once**, while it isn't running. A world is new when `.skillbinder-dev/<name>/` doesn't exist yet or you just used `--fresh`. Onboarding is not on Rune yet, so a new world stays on "Loading the library…" until this run finishes it:
+2. **Skip a new world's onboarding**, while it isn't running, unless onboarding is what you check. A world is new when `.skillbinder-dev/<name>/` doesn't exist yet or you just used `--fresh`, and it opens on onboarding until this run, or Skip and Continue in its window, finishes it:
 
    ```sh
    cargo run -p xtask --locked -- dev <name> -- --smoke-test --allow-unported
@@ -34,7 +34,7 @@ Run the commands below from the checkout's root. [Launch on the synthetic world]
    cargo run -p xtask --locked -- dev <name> -- --mcp
    ```
 
-   It stays attached until the app quits. Once cargo has built xtask, xtask prints the world's absolute path (`<world>` below), its projects folder, its Sync remote's `file://` URL, the command line, and `Inspector: rune inspect --socket <path>`; `<socket>` below is that path. Only then does cargo build and start the app, which prints its own `Inspector:` line on stderr once it runs. The socket line arrives before the app is built, so retry `rune inspect --socket <socket> wait --key skill-list-search --timeout 30` while it can't connect. If it times out, read `tree`: "Loading the library…" there means the world was never onboarded, so quit, do step 2, and launch again. The window opens without taking focus; leave it in the background. Launching a world that already runs only brings its window forward.
+   It stays attached until the app quits. Once cargo has built xtask, xtask prints the world's absolute path (`<world>` below), its projects folder, its Sync remote's `file://` URL, the command line, and `Inspector: rune inspect --socket <path>`; `<socket>` below is that path. Only then does cargo build and start the app, which prints its own `Inspector:` line on stderr once it runs. The socket line arrives before the app is built, so retry `rune inspect --socket <socket> wait --key skill-list-search --timeout 30` while it can't connect. If it times out, read `tree`: an element keyed `onboarding` means the world is still onboarding, so finish it in the window, or quit, do step 2, and launch again. The window opens without taking focus; leave it in the background. Launching a world that already runs only brings its window forward.
 
 4. **Fill the library and add the workspaces once**, while the app runs, on the world's command line:
 
@@ -63,7 +63,7 @@ rune inspect --socket <socket> snap <new path>.png
 
 - `tree` answers `{frame, idle, revision, window, tree: {elements, accessibility}}`, each element with `key`, `path`, `role`, `label`, `description`, `text`, `focused`, and `rect`.
 - `tree` reads the last drawn frame. In the background (replies say `"offscreen": true`) it can lag behind a change made outside the window, such as on the command line: `wait` for the text or key you expect first, which draws a new frame.
-- Keys to know: `nav-library`, `nav-explore`, `nav-sync`, `nav-settings`, `nav-universal`, `nav-agent-<id>`, `nav-workspace-<id>`, `skill-list-search`, `test-controls`.
+- Keys to know: `onboarding` (its steps' controls start with `onboarding-` or `git-`), `nav-library`, `nav-explore`, `nav-sync`, `nav-settings`, `nav-universal`, `nav-agent-<id>`, `nav-workspace-<id>`, `skill-list-search`, `test-controls`.
 - `input` takes a JSON array of events: `{"type":"click","key":"…"}`, `{"type":"type","text":"…"}`, `{"type":"key","name":"Escape"}` (a key's `name` is case-sensitive).
 - `wait` takes `--text` (visible text) or `--key`, never an accessible description; `--timeout` is in seconds.
 
@@ -87,6 +87,7 @@ rm -rf "$data"
 `fixtures/synthetic/README.md` lists what the world holds and which states it exercises (updates, Blocked, Invalid, same-slug conflicts, Explore's catalog, a repository to add). Its knobs, as app arguments after `--` unless noted:
 
 - **No Git:** `--git-dir <empty folder>`; link a `git` executable into it later to bring Git back.
+- **Onboarding's command and agents steps:** `--app-bundle .skillbinder-dev/<name>/data/fixture-applications/SkillBinder.app`, with an executable at its `Contents/MacOS/skillbinder-cli`. Three buttons reach past the world to the user's own machine, so press them only when the user asked: Install Git starts the system's real installer, and Set up opens the user's Cursor or VS Code while its tile is ticked. Untick those two first.
 - **Beta:** `--app-version 0.1.1-beta.12`.
 - **App updates:** `--app-bundle .skillbinder-dev/<name>/data/fixture-applications/SkillBinder.app` (create the folder); the world's `app-updates/` offers the update.
 - **Offline:** rename the world's `catalog/` or `app-updates/` folder.
