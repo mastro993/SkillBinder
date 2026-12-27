@@ -3,12 +3,15 @@
 use super::story;
 use crate::avatar_stack::avatar_stack;
 use crate::breadcrumb::{breadcrumb, crumb};
+use crate::card_list::card_list;
 use crate::chip::{ChipTone, chip};
 use crate::code_block::code_block;
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::EmptyState;
+use crate::header_tab::{TabState, header_tab, tab_divider};
 use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, PLUS, UPLOAD_CIRCLE};
 use crate::library::AVATAR_LIMIT;
+use crate::list_row::ListRow;
 use crate::logo::Logo;
 use crate::markdown::skill_file;
 use crate::section_header::section_header;
@@ -20,7 +23,7 @@ use crate::toggle_chip::ToggleChip;
 use crate::tokens::{icon, space, text as style};
 use rune::{El, Icon, col, row, text};
 use rune_kit::diff::DiffState;
-use rune_kit::{Button, Kit};
+use rune_kit::{Button, ControlSize, Kit, Switch};
 
 static CLAUDE: Icon = Icon::svg(
     "claude-code",
@@ -242,4 +245,50 @@ pub(super) fn sample_diff() -> DiffState {
 pub(super) fn diff(state: &DiffState, k: &Kit) -> El {
     let page = col().w_full().h_full().padding(space::XL).fill(k.c.page);
     page.child(diff_view("diff", state, k))
+}
+
+/// The chosen tab, one to choose, and an inactive one.
+pub(super) fn header_tabs(k: &Kit) -> El {
+    let tab = |name, state| header_tab(name, state, |_: &mut (), _| {}, k).key(name);
+    let tabs = row()
+        .gap(space::XS)
+        .items_center()
+        .child(tab("All", TabState::Selected))
+        .child(tab_divider(k))
+        .child(tab("Agents", TabState::Idle))
+        .child(tab("Updates", TabState::Inactive));
+    story(k, tabs)
+}
+
+/// A setting with a switch, an agent after its logo, a path over a command to copy, and a fact.
+pub(super) fn list_rows(k: &Kit) -> El {
+    let switch = Switch::new(true).label("Check automatically").hide_label();
+    let connect = Button::new("Connect")
+        .control_size(ControlSize::Small)
+        .build(k);
+    let logo = avatar_stack(&[Logo::Mono(&CLAUDE)], 1, k.c.page, k.c.page, k);
+    let path = text("~/Library/SkillBinder/skills")
+        .font(style::MONO_SM)
+        .color(k.c.text_muted);
+    let command = code_block(
+        "command",
+        "sudo apt install git",
+        false,
+        |_: &mut (), _| {},
+        k,
+    );
+    let rows = [
+        ListRow::new("check", "Check automatically")
+            .detail("At launch and every hour.")
+            .trailing(switch.build(k)),
+        ListRow::new("agent", "Claude Code")
+            .leading(logo)
+            .detail("Not connected")
+            .trailing(connect),
+        ListRow::new("folder", "Library folder")
+            .line(path)
+            .under([command]),
+        ListRow::new("version", "Version").fact("version-value", "0.2.0"),
+    ];
+    story(k, card_list(rows.map(|row| row.build(k)), k))
 }
