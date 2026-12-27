@@ -89,7 +89,7 @@ pub(super) fn card(scan: &ScanSnapshot, snapshot: &AppSnapshot, k: &Kit) -> El {
         .collect();
     let line = text(summary.text())
         .key("onboarding-summary-text")
-        .font(style::BODY_MD)
+        .font(style::TITLE_SM)
         .color(k.c.text_base)
         .wrap()
         .grow(1.0)

@@ -93,6 +93,8 @@ pub(crate) fn view(s: &State, k: &Kit) -> El {
         .items_center()
         .scroll(ScrollSpec::default())
         .scroll_edge_fade(FADE)
+        // A tile the focus brings into view stops clear of the fade.
+        .scroll_margin(FADE)
         .child(
             col()
                 .key("onboarding-content")
