@@ -4,6 +4,7 @@
 use super::{at, heading, step};
 use crate::snapshot_query::fixture::Fixture;
 use crate::testing::World;
+use rune::Key;
 use skillbinder_proto::OnboardingStep::{Agents, Git, Import};
 use skillbinder_proto::{AppSnapshot, GitInstall};
 
@@ -53,6 +54,10 @@ fn on_linux_the_package_command_copies_and_the_step_then_waits_for_git() {
         world.text_of("git-command-command").as_deref(),
         Some("sudo apt install git")
     );
+    for key in ["git-command-copy", "onboarding-skip-git", "git-download"] {
+        world.press(Key::Tab);
+        assert!(world.focus_within(key), "Tab goes on to {key}");
+    }
     world.rt.click("git-command-copy");
     world.frame();
     assert_eq!(

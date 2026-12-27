@@ -97,7 +97,11 @@ fn return_presses_the_focused_button_and_escape_does_nothing() {
     let mut world = World::fresh(without_git);
     world.frame();
     world.press(Key::Tab);
-    assert!(world.focus_within("onboarding-skip-git"), "after the lead");
+    // On Linux the engine offers the package manager's command, whose Copy comes first.
+    if world.shows("git-command-copy") {
+        world.press(Key::Tab);
+    }
+    assert!(world.focus_within("onboarding-skip-git"));
     world.press(Key::Escape);
     assert_eq!(heading(&world), step(1, 3, "Install Git"));
     world.press(Key::Enter);
