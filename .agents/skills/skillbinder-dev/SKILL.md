@@ -63,7 +63,7 @@ rune inspect --socket <socket> snap <new path>.png
 
 - `tree` answers `{frame, idle, revision, window, tree: {elements, accessibility}}`, each element with `key`, `path`, `role`, `label`, `description`, `text`, `focused`, and `rect`.
 - `tree` reads the last drawn frame. In the background (replies say `"offscreen": true`) it can lag behind a change made outside the window, such as on the command line: `wait` for the text or key you expect first, which draws a new frame.
-- Keys to know: `onboarding` (its steps' controls start with `onboarding-` or `git-`), `nav-library`, `nav-explore`, `nav-sync`, `nav-settings`, `nav-universal`, `nav-agent-<id>`, `nav-workspace-<id>`, `skill-list-search`, `test-controls`.
+- Keys to know: `onboarding` (its steps' controls start with `onboarding-` or `git-`), `nav-library`, `nav-explore`, `nav-sync`, `nav-settings`, `nav-universal`, `nav-agent-<id>`, `nav-workspace-<id>`, `skill-list-search`, `settings-search`, `settings-<section>-tab` (`all`, `general`, `agents`, `library`, `updates`, `troubleshooting`), `test-controls`.
 - `input` takes a JSON array of events: `{"type":"click","key":"…"}`, `{"type":"type","text":"…"}`, `{"type":"key","name":"Escape"}` (a key's `name` is case-sensitive).
 - `wait` takes `--text` (visible text) or `--key`, never an accessible description; `--timeout` is in seconds.
 
