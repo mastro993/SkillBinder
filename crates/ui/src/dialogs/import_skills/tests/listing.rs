@@ -1,7 +1,7 @@
 //! Opening, the grouped list, the cap, and the search (criteria 1 to 4).
 
 use super::super::Phase;
-use super::{DIALOG, check, dialog, found, land, name_of, open, scan, version, world};
+use super::{DIALOG, check, dialog, found, land, open, scan, version, world};
 use crate::testing::World;
 use rune::Key;
 use skillbinder_proto::{AppError, ValidationStatus};
@@ -95,7 +95,7 @@ fn rows_group_by_place_with_tri_state_checks_and_inactive_rows() {
     assert_eq!(check(&world, "import-check-group-0"), "partly");
     assert_eq!(check(&world, "import-check-group-1"), "ticked");
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import 3 skills")
     );
 
@@ -117,7 +117,7 @@ fn rows_group_by_place_with_tri_state_checks_and_inactive_rows() {
     world.frame();
     assert!(!world.disabled("import-apply"));
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import 4 skills")
     );
 
@@ -131,7 +131,7 @@ fn rows_group_by_place_with_tri_state_checks_and_inactive_rows() {
     );
     assert_eq!(check(&world, "import-check-group-1"), "unticked");
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import 1 skill")
     );
 
@@ -168,7 +168,7 @@ fn over_one_import_s_worth_ticked_the_cap_shows_and_import_is_inactive() {
         "the first 500 tick"
     );
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import 500 skills")
     );
     assert!(!world.shows("import-cap"));
@@ -204,7 +204,7 @@ fn a_search_narrows_the_rows_while_select_all_still_covers_hidden_ticks() {
     );
     assert_eq!(check(&world, "import-check-all"), "ticked");
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import 3 skills")
     );
 
@@ -221,7 +221,7 @@ fn a_search_narrows_the_rows_while_select_all_still_covers_hidden_ticks() {
         "Select all unticks the hidden ones too"
     );
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import skills")
     );
 

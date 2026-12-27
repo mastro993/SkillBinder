@@ -4,10 +4,13 @@
 
 mod activity;
 mod commands;
+mod copied;
 mod dialogs;
 mod flash;
+mod git_setup;
 mod logos;
 mod name_field;
+mod onboarding;
 mod pages;
 mod place;
 mod place_popover;

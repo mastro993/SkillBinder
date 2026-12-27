@@ -8,6 +8,8 @@ mod settings;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use link::open as open_link;
+
 use crate::{places::Places, programs::Installers};
 use skillbinder_proto::{AppError, AppResult, McpClient, McpClientState, McpClientStatus};
 use std::{

@@ -31,6 +31,9 @@ pub(crate) enum DialogState {
     /// The edited copies a removal left.
     CopyChanged(copy_changed::CopyChanged),
     ImportSkills(Box<ImportSkills>),
+    /// Onboarding's Review list: the Import skills dialog over the import step's own list, which
+    /// outlives it (O7).
+    FirstImport,
     DeletePreset(delete_preset::DeletePreset),
     RemoveFromWorkspace(remove_from_workspace::RemoveFromWorkspace),
     RemoveWorkspace(remove_workspace::RemoveWorkspace),
@@ -52,6 +55,7 @@ impl DialogState {
             | DialogState::CopyChanged(_)
             | DialogState::RemoveFromWorkspace(_)
             | DialogState::ImportSkills(_)
+            | DialogState::FirstImport
             | DialogState::SkillPicker(_) => false,
         }
     }
@@ -66,6 +70,7 @@ impl DialogState {
             | DialogState::DeleteFolder(_)
             | DialogState::CopiesReview(_)
             | DialogState::ImportSkills(_)
+            | DialogState::FirstImport
             | DialogState::DeletePreset(_)
             | DialogState::RemoveFromWorkspace(_)
             | DialogState::RemoveWorkspace(_)
@@ -91,6 +96,12 @@ pub(crate) fn view(
         DialogState::CopiesReview(review) => copies_review::view(s, review, k, layer),
         DialogState::CopyChanged(dialog) => copy_changed::view(s, dialog, k, layer),
         DialogState::ImportSkills(dialog) => import_skills::view(s, dialog, window, k, layer),
+        DialogState::FirstImport => {
+            let first = s.window.as_ref().and_then(|w| w.onboarding.import.as_ref());
+            if let Some(list) = first {
+                import_skills::view(s, list, window, k, layer);
+            }
+        }
         DialogState::DeletePreset(dialog) => delete_preset::view(s, dialog, k, layer),
         DialogState::RemoveFromWorkspace(dialog) => {
             remove_from_workspace::view(s, dialog, k, layer);

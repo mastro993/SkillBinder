@@ -4,7 +4,7 @@ Rules every prototype in this folder obeys. Behavior comes from [the onboarding 
 
 ## General
 
-- **G1** Build with GPUI Kit components first (Switch, Button, Avatar, Dialog, notification; the agent tile is built from them, P3), styled through their public API. The prototypes are a design reference, not pixel specs.
+- **G1** Build with rune-kit components first (Switch, Button, Avatar, Dialog, notification; the agent tile is built from them, P3), styled through their public API. The prototypes are a design reference, not pixel specs.
 - **G2** Use the glossary's terms: your agents, import, library, Settings. Never "enabled agent", "managed agent", "Discovery", or "install" for skills; installing Git is fine.
 - **G3** No new artwork: Hugeicons already retained and agent logos only. Copy and Download Git are text buttons.
 

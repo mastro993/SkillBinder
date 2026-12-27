@@ -14,6 +14,8 @@ pub enum Status {
     Warning,
     /// Something broken: `danger-text`.
     Danger,
+    /// Something done: `success-text`.
+    Success,
 }
 
 impl Status {
@@ -23,6 +25,7 @@ impl Status {
             Self::Info => k.c.info.fg,
             Self::Warning => k.c.warning.fg,
             Self::Danger => k.c.danger.fg,
+            Self::Success => k.c.success.fg,
         }
     }
 }
@@ -55,7 +58,12 @@ mod tests {
     use rune::El;
     use rune_kit::Kit;
 
-    const ALL: [Status; 3] = [Status::Info, Status::Warning, Status::Danger];
+    const ALL: [Status; 4] = [
+        Status::Info,
+        Status::Warning,
+        Status::Danger,
+        Status::Success,
+    ];
     const TIP: &str = "Changed outside SkillBinder\nReinstall restores it";
 
     fn glyphs(k: &Kit) -> El {

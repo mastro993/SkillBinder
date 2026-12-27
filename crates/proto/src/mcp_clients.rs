@@ -79,12 +79,12 @@ pub struct McpClientStatus {
 }
 
 /// What Connect did.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum McpConnect {
     /// The agent's installer connected it.
     Connected,
-    /// The agent asks the user itself: the app opens this install link.
-    Open(String),
+    /// The agent asks the user itself: its install link opened in it.
+    Opened,
     /// The user cancelled installing the command first, so nothing changed.
     CommandMissing,
 }

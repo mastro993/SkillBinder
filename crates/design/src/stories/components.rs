@@ -4,6 +4,7 @@ use super::story;
 use crate::avatar_stack::avatar_stack;
 use crate::breadcrumb::{breadcrumb, crumb};
 use crate::chip::{ChipTone, chip};
+use crate::code_block::code_block;
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::EmptyState;
 use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, PLUS, UPLOAD_CIRCLE};
@@ -11,6 +12,7 @@ use crate::library::AVATAR_LIMIT;
 use crate::logo::Logo;
 use crate::markdown::skill_file;
 use crate::section_header::section_header;
+use crate::select_tile::SelectTile;
 use crate::skill_card::skill_card;
 use crate::split_button::SplitButton;
 use crate::status_glyph::{Status, status_glyph};
@@ -96,7 +98,13 @@ pub(super) fn toggle_chips(k: &Kit) -> El {
 
 /// A glyph in each status.
 pub(super) fn status_glyphs(k: &Kit) -> El {
-    let each = [Status::Info, Status::Warning, Status::Danger].map(|status| {
+    let each = [
+        Status::Info,
+        Status::Warning,
+        Status::Danger,
+        Status::Success,
+    ]
+    .map(|status| {
         let key = format!("{status:?}");
         status_glyph(key, status, &ALERT_CIRCLE, "Changed outside SkillBinder", k)
     });
@@ -138,6 +146,50 @@ pub(super) fn split_buttons(k: &Kit) -> El {
     };
     let each = [split("active", false), split("inert", true)];
     story(k, row().gap(space::XL).items_center().children(each))
+}
+
+/// Tiles that pick several, on, off, and with a corner in place of the indicator, over tiles that
+/// pick one of a set.
+pub(super) fn select_tiles(k: &Kit) -> El {
+    let logo = || {
+        let logos = [Logo::Color(&CLAUDE_COLOR)];
+        avatar_stack(&logos, AVATAR_LIMIT, k.c.page, k.c.page, k)
+    };
+    let line = |words: &str, font| text(words).font(font).color(k.c.text_muted);
+    let folder = || line("~/.claude/skills", style::MONO_SM);
+    let pick = |tile: SelectTile| tile.media(logo()).detail(folder(), "~/.claude/skills");
+    let done = line("Connected", style::BODY_SM).color(k.c.success.fg);
+    let many = [
+        pick(SelectTile::checkbox("on", "Claude Code", true)).on_select(|_: &mut ()| {}),
+        pick(SelectTile::checkbox("off", "Claude Code", false)).on_select(|_: &mut ()| {}),
+        SelectTile::checkbox("corner", "Claude Code", true)
+            .media(logo())
+            .corner(done),
+    ];
+    let one = [("This device", true), ("The remote", false)].map(|(name, picked)| {
+        SelectTile::radio(name, name, picked)
+            .detail(line("Changed today", style::BODY_SM), "Changed today")
+            .on_select(|_: &mut ()| {})
+    });
+    let tiles = |each: Vec<SelectTile>| {
+        let each = each.into_iter().map(|tile| tile.build(k));
+        row().w(560.0).gap(space::MD).children(each)
+    };
+    story(k, lines([tiles(many.into()), tiles(one.into())]))
+}
+
+/// A command to copy, and one just copied.
+pub(super) fn code_blocks(k: &Kit) -> El {
+    let block = |key: &str, copied: bool| {
+        let on_copy = |_: &mut (), _: &mut _| {};
+        code_block(key, "sudo apt install git", copied, on_copy, k)
+    };
+    let sample = col()
+        .w(384.0)
+        .gap(space::LG)
+        .child(block("command", false))
+        .child(block("copied", true));
+    story(k, sample)
 }
 
 /// A tile as it is while active and as an inactive skill's.

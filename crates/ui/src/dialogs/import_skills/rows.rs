@@ -1,10 +1,10 @@
 //! The dialog's list (D3 to D7, I10): Select all, or "No new skills found." when every found
 //! skill is ignored, then each place's header with its tri-state checkbox, glyph, name, count,
-//! and Ignore all, then its rows, then the Ignored group. A row is ticked with its checkbox or a
-//! press anywhere on it outside its controls.
+//! and Ignore all, which onboarding's list leaves out (O7), then its rows, then the Ignored
+//! group. A row is ticked with its checkbox or a press anywhere on it outside its controls.
 
 use super::ignored::{flashing, group as ignored_group, ignore_all_button, ignore_button};
-use super::{ImportSkills, tick_every, toggle, versions};
+use super::{End, ImportSkills, tick_every, toggle, versions};
 use crate::dialogs::tick_row::tick_row;
 use crate::pages::import::list::{Count, Group, Place, Row, groups, ignored_rows, rows, tickable};
 use crate::state::State;
@@ -47,7 +47,9 @@ pub(super) fn view(s: &State, dialog: &ImportSkills, found: &FoundImport, k: &Ki
             continue;
         }
         matched = true;
-        items.push(group_head(s, index, group, ticked, k));
+        if dialog.end == End::Import {
+            items.push(group_head(s, index, group, ticked, k));
+        }
         items.extend(
             shown
                 .into_iter()

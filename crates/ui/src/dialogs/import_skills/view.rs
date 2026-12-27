@@ -2,7 +2,7 @@
 //! holding Scanning…, the reason a scan failed, No new skills found., or the search over the
 //! list, which scrolls under it, then the footer. A press outside does nothing.
 
-use super::{ImportSkills, Phase, edit, import, prepare, rows};
+use super::{End, ImportSkills, Phase, edit, import, prepare, rows};
 use crate::dialogs::close;
 use crate::pages::import::list::{Selection, import_label};
 use crate::state::State;
@@ -76,10 +76,7 @@ fn ready(s: &State, dialog: &ImportSkills, found: &FoundImport, k: &Kit) -> El {
         .on_edit_opt(|s: &mut State| super::open_in(s.window.as_mut()).map(|d| &mut d.search))
         .build(k)
         .key("import-search");
-    let changed = dialog.changed.then(|| {
-        let line = "The list changed since the scan. Check it and import again.";
-        warning_notice("import-changed", line, k)
-    });
+    let changed = dialog.changed.then(|| changed_line(k));
     let top = col()
         .px(space::XL)
         .gap(space::LG)
@@ -108,8 +105,15 @@ fn ready(s: &State, dialog: &ImportSkills, found: &FoundImport, k: &Kit) -> El {
         .child(list)
 }
 
+/// The line saying Import was refused because the list changed (D11).
+pub(crate) fn changed_line(k: &Kit) -> El {
+    let line = "The list changed since the scan. Check it and import again.";
+    warning_notice("import-changed", line, k)
+}
+
 /// The footer of each phase: Close and Retry once a scan failed, Close once it found nothing,
-/// else the cap note or the acknowledgement at the start, then Cancel and Import at the end.
+/// else the cap note or the acknowledgement at the start, then Cancel and Import, or Done, at the
+/// end.
 fn footer(s: &State, dialog: &ImportSkills, k: &Kit) -> El {
     let bar = row()
         .w_full()
@@ -142,6 +146,10 @@ fn footer(s: &State, dialog: &ImportSkills, k: &Kit) -> El {
     };
     let chosen = found.map(|found| dialog.chosen(found, &s.snapshot));
     let note = chosen.as_ref().and_then(|chosen| notice(dialog, chosen, k));
+    let bar = bar.children(note).child(el().grow(1.0));
+    if dialog.end == End::Done {
+        return bar.child(button("Done", "import-done", ButtonVariant::Submit));
+    }
     let count = chosen.as_ref().map_or(0, |chosen| chosen.ids.len());
     let ready = chosen
         .as_ref()
@@ -157,9 +165,7 @@ fn footer(s: &State, dialog: &ImportSkills, k: &Kit) -> El {
         .on_press(import)
         .build(k)
         .key("import-apply");
-    bar.children(note)
-        .child(el().grow(1.0))
-        .child(button("Cancel", "import-cancel", ButtonVariant::Neutral))
+    bar.child(button("Cancel", "import-cancel", ButtonVariant::Neutral))
         .child(apply)
 }
 

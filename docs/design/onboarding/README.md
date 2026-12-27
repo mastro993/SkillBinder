@@ -1,6 +1,6 @@
 # Onboarding design reference
 
-This folder holds the prototypes the user approved, five on 2026-11-17 and `connect.html` on 2026-11-22, for [the onboarding spec](../../specs/onboarding.md) ([ADR 0010](../../adr/0010-onboarding-steps-derived-from-state.md), [ADR 0011](../../adr/0011-git-is-optional.md), [ADR 0012](../../adr/0012-chosen-agents.md)). Build the same layout, hierarchy, copy, icons, states, and behavior, using GPUI Kit components first and styling them through their public API. Small visual differences from Kit's defaults are fine. The rules are in [decisions.md](decisions.md), and the Mobbin references behind each variant are in [references.md](references.md). The import step keeps its approved design in [scan-import](../scan-import/README.md) (O1, O2, O4, O5, O7). Paths below are relative to this folder.
+This folder holds the prototypes the user approved, five on 2026-11-17 and `connect.html` on 2026-11-22, for [the onboarding spec](../../specs/onboarding.md) ([ADR 0010](../../adr/0010-onboarding-steps-derived-from-state.md), [ADR 0011](../../adr/0011-git-is-optional.md), [ADR 0012](../../adr/0012-chosen-agents.md)). Build the same layout, hierarchy, copy, icons, states, and behavior, using rune-kit components first and styling them through their public API. Small visual differences from the kit's defaults are fine. The rules are in [decisions.md](decisions.md), and the Mobbin references behind each variant are in [references.md](references.md). The import step keeps its approved design in [scan-import](../scan-import/README.md) (O1, O2, O4, O5, O7). Paths below are relative to this folder.
 
 ## Chosen variants
 
@@ -57,18 +57,18 @@ python3 -I docs/design/scoped-pages/source/kit/inline.py docs/design/onboarding/
 
 | Element | Renders with |
 |---|---|
-| Step frame, eyebrow, title, lead | The existing onboarding column in `crates/ui/src/native_view/onboarding.rs` |
-| Back, Skip, Continue, Install Git, Download Git, Copy, Check again | the design system's `Button` (Kit `Button` with its label); Back keeps the arrow-left glyph |
-| Step slide | GPUI animation with the theme's fast duration, skipped under reduced motion |
-| Status lines (waiting, found, failed, too old) | The import step's status line with the app's loading glyph animation (`library_updates.rs`), check-circle, or alert-circle |
-| Linux command box | A bordered row in the muted surface with monospace text and a small Kit `Button` "Copy"; copying uses GPUI's clipboard |
-| Download Git | GPUI `open_url` to `https://git-scm.com/downloads` |
-| Agent tile | **New app element** built from Kit pieces, since Kit has no selectable tile: a focusable bordered `div` with the theme radius, a Kit `Avatar` (`AvatarStack`), and the check glyph in a ring; Enter and Space toggle. Confirmed 2026-11-17 (P3, P6). |
-| Universal tile's logo stack | Kit `Avatar`s in a stack, as the import summary card does |
-| Settings Agents rows | A bordered list in `settings.rs` with Kit `Avatar` and Kit `Switch` (`gpui_kit::component::switch`) |
-| Settings Git row | The Application section's row, with a Kit `Button` and the waiting line |
+| Step frame, eyebrow, title, lead | `crates/ui/src/onboarding/view.rs`, on the `skillbinder_design::onboarding` metrics, with the design system's `section_header` as the eyebrow |
+| Back, Skip, Continue, Install Git, Download Git, Check again | rune-kit's `Button`: `Submit` for the primary, `Ghost` for Skip, `Neutral` for the rest; Back keeps the arrow-left glyph |
+| Step change | A crossfade, as between pages, which reduced motion switches at once |
+| Status lines (waiting, found, failed, too old) | The design system's notices: `working_notice` behind the kit's spinner, `page_notice` with check-circle or alert-circle, `quiet_notice` for too old |
+| Linux command box | The design system's `code_block`, whose Copy is rune-kit's `CopyButton` |
+| Download Git | Opens `https://git-scm.com/downloads` in the browser |
+| Agent tile | The design system's `SelectTile`, since the kit has no selectable tile: a bordered box that is one checkbox, with the design system's `avatar_stack` and the kit's checkbox box as its indicator; Enter and Space toggle. Confirmed 2026-11-17 (P3, P6). |
+| Universal tile's logo stack | `avatar_stack`, as the import summary card does |
+| Settings Agents rows | A bordered list with the agents' avatars and the kit's `Switch` |
+| Settings Git row | The Application section's row, with the kit's `Button` and the waiting line |
 | Turning an agent on | The existing progress strip (`progress_strip.rs`) |
-| New agent notice | Kit `Notification` from the toasts' seam (`toasts.rs`): bottom-right with its own id, no auto-hide, and a custom body, stacked with the change toasts |
+| New agent notice | The kit's toast from the toasts' seam (`toasts.rs`): bottom-right with its own id, no auto-hide, and a custom body, stacked with the change toasts |
 
 No new artwork. Every glyph is retained in `assets/hugeicons/` (arrow-left, check, check-circle, alert-circle, loading, layers, square-terminal), and every logo is in `assets/agent-logos/`. Register any glyph missing from `crates/ui/src/assets.rs`, since an unregistered path fails explicitly.
 

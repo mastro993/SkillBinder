@@ -232,7 +232,8 @@ pub(crate) fn prompt(s: &mut State) -> bool {
         | DialogState::RemoveWorkspace(_)
         | DialogState::SkillPicker(_)
         | DialogState::UpdateReview(_)
-        | DialogState::ImportSkills(_) => false,
+        | DialogState::ImportSkills(_)
+        | DialogState::FirstImport => false,
     }
 }
 

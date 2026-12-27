@@ -1,7 +1,7 @@
 //! The dialog a place's page opened: a found row's lists only that row's skill, and the Add
 //! menu's every skill the page offers (U6).
 
-use super::{DIALOG, check, found, land, name_of, version, world};
+use super::{DIALOG, check, found, land, version, world};
 use crate::activity::Activity;
 use crate::state::Change;
 use crate::testing::World;
@@ -22,7 +22,7 @@ fn page(found: &FoundImport, ignored: &[&str]) -> World {
 fn a_found_rows_import_lists_ticks_and_imports_only_its_skill() {
     let all = found(vec![version("lint", false), version("review", false)]);
     let mut world = page(&all, &[]);
-    assert_eq!(name_of(&world, IMPORT).as_deref(), Some("Import review"));
+    assert_eq!(world.name_of(IMPORT).as_deref(), Some("Import review"));
     world.rt.click(IMPORT);
     world.frame();
     assert!(world.shows("import-scanning"), "it scans afresh");

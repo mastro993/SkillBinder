@@ -1,7 +1,8 @@
 //! The window: the sidebar, and beside it the page's header over the page, with the open dialog
 //! on top. A page fills its header's title slot and actions, a toolbar that stays put, and the
 //! content that scrolls under it, at most [`page::COLUMN`] wide. Every route is matched here; one
-//! not ported to Rune yet shows a view naming its page (ADR 0044).
+//! not ported to Rune yet shows a view naming its page (ADR 0044). Until onboarding finishes, it
+//! shows in place of all of them.
 
 pub(crate) mod sidebar;
 #[cfg(test)]
@@ -12,7 +13,7 @@ use crate::pages::agents::skills::{UNIVERSAL, agent_name};
 use crate::pages::{library, place, skill};
 use crate::place::Place;
 use crate::state::{Route, State, WindowState};
-use crate::{dialogs, strip, toasts};
+use crate::{dialogs, onboarding, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
 use rune_kit::{Callout, Kit, SplitView, ToastRegion};
 use skillbinder_design::kit::kit;
@@ -31,6 +32,10 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     // The Windows caption buttons sit over the header's trailing end.
     let caption = cx.chrome_insets().trailing;
     let mut layer = Vec::new();
+    if !s.snapshot.bootstrap.onboarding.finished {
+        over(s, window, cx.window_size(), &k, &mut layer);
+        return rune_kit::root(first_run(s, &k), layer);
+    }
     let route = window.nav.route();
     let shown = page(s, window, route, &k, cx, &mut layer);
     let controls = sidebar::page_controls(s, &k, cx);
@@ -43,9 +48,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     } = shown;
     // The sidebar's menus open under the dialogs and the strip, which block them too.
     let side = sidebar::view(s, route, &k, cx, &mut layer);
-    dialogs::view(s, &window.dialog, cx.window_size(), &k, &mut layer);
-    layer.extend(notices(s, window, &k));
-    layer.extend(top(s, window, &k));
+    over(s, window, cx.window_size(), &k, &mut layer);
     let column = col()
         .key("column")
         .grow(1.0)
@@ -76,6 +79,24 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         .on_sidebar_width_change(sidebar::resized)
         .build(&k);
     rune_kit::root(body, layer)
+}
+
+/// What shows over the window's content: the open dialog, then the notices, then the strip.
+fn over(s: &State, window: &WindowState, size: (f32, f32), k: &Kit, layer: &mut Vec<El>) {
+    dialogs::view(s, &window.dialog, size, k, layer);
+    layer.extend(notices(s, window, k));
+    layer.extend(top(s, window, k));
+}
+
+/// Onboarding, under a bar that is only the window's own: its buttons, and what drags it.
+fn first_run(s: &State, k: &Kit) -> El {
+    let bar = el().key("header").w_full().h(HEADER_HEIGHT).window_drag();
+    col()
+        .w_full()
+        .h_full()
+        .fill(k.c.page)
+        .child(bar)
+        .child(onboarding::view(s, k))
 }
 
 /// What a page shows in the column: its header's title slot, in place of the page's name, and

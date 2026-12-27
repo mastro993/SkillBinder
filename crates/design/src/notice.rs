@@ -1,33 +1,25 @@
 //! Atom. A notice: the `alert-circle` glyph at `sm` and a line in a status tone, on no fill. The
 //! warning tone says why something needs the user, the danger tone why something cannot go ahead,
-//! and the info tone what changed. In a row or a popover it is a `caption` line; [`page_notice`]
-//! is a page's or a dialog's, in `body-sm`, and wraps beside its glyph. Its text carries the key,
-//! so the inspector reads the message under it.
+//! the info tone what changed, and the success tone, with the `check-circle` glyph, what is done.
+//! In a row or a popover it is a `caption` line; [`page_notice`] is a page's or a dialog's, in
+//! `body-sm`, and wraps beside its glyph. [`quiet_notice`] and [`working_notice`] are its muted
+//! forms: a fact that is no status, and work in flight behind Kit's spinner. Its text carries the
+//! key, so the inspector reads the message under it.
 
-use crate::icons::ALERT_CIRCLE;
+use crate::icons::{ALERT_CIRCLE, CHECK_CIRCLE};
 use crate::status_glyph::Status;
 use crate::tokens::{icon as glyph, space, text as style};
-use rune::{El, TextStyle, icon, row, text};
-use rune_kit::Kit;
+use rune::{Color, El, Icon, TextStyle, icon, row, text};
+use rune_kit::{Kit, Spinner};
 
 /// Says why something needs the user, keyed `key`.
 pub fn warning_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
-    notice(
-        Status::Warning,
-        style::CAPTION,
-        text(message.into()).key(key.into()),
-        k,
-    )
+    caption(Status::Warning, key.into(), message.into(), k)
 }
 
 /// Says why something cannot go ahead, such as a blocked skill's validation, keyed `key`.
 pub fn danger_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
-    notice(
-        Status::Danger,
-        style::CAPTION,
-        text(message.into()).key(key.into()),
-        k,
-    )
+    caption(Status::Danger, key.into(), message.into(), k)
 }
 
 /// Says `message` across a page or a dialog, in `status`'s tone, keyed `key`.
@@ -37,15 +29,43 @@ pub fn page_notice(
     message: impl Into<String>,
     k: &Kit,
 ) -> El {
-    let key = key.into();
-    let frame = format!("{key}-notice");
-    let words = text(message.into()).key(key);
-    notice(status, style::BODY_SM, words.wrap().min_w(0.0).shrink(), k).key(frame)
+    let art = match status {
+        Status::Success => &CHECK_CIRCLE,
+        Status::Info | Status::Warning | Status::Danger => &ALERT_CIRCLE,
+    };
+    let tone = status.tone(k);
+    page(key.into(), message.into(), mark(art, tone), tone)
 }
 
-fn notice(status: Status, font: TextStyle, words: El, k: &Kit) -> El {
+/// Says `message` across a page in the muted tone, keyed `key`.
+pub fn quiet_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
+    let tone = k.c.text_muted;
+    page(key.into(), message.into(), mark(&ALERT_CIRCLE, tone), tone)
+}
+
+/// Says what a page waits on, `message`, in the muted tone behind Kit's spinner, keyed `key`.
+pub fn working_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
+    let spinner = Spinner::new().build(k).a11y_hidden();
+    page(key.into(), message.into(), spinner, k.c.text_muted)
+}
+
+fn mark(art: &'static Icon, tone: Color) -> El {
+    icon(art, glyph::SM).color(tone).a11y_hidden()
+}
+
+fn caption(status: Status, key: String, message: String, k: &Kit) -> El {
     let tone = status.tone(k);
-    let mark = icon(&ALERT_CIRCLE, glyph::SM).color(tone).a11y_hidden();
+    let words = text(message).key(key);
+    notice(mark(&ALERT_CIRCLE, tone), style::CAPTION, words, tone)
+}
+
+fn page(key: String, message: String, mark: El, tone: Color) -> El {
+    let frame = format!("{key}-notice");
+    let words = text(message).key(key).wrap().min_w(0.0).shrink();
+    notice(mark, style::BODY_SM, words, tone).key(frame)
+}
+
+fn notice(mark: El, font: TextStyle, words: El, tone: Color) -> El {
     let mark = row().h(font.line_height).items_center().child(mark);
     row()
         .gap(space::XS)
@@ -57,7 +77,7 @@ fn notice(status: Status, font: TextStyle, words: El, k: &Kit) -> El {
 
 #[cfg(test)]
 mod tests {
-    use super::{danger_notice, page_notice, warning_notice};
+    use super::{danger_notice, page_notice, quiet_notice, warning_notice, working_notice};
     use crate::status_glyph::Status;
     use crate::testing::drawn;
     use crate::tokens::text as style;
@@ -98,16 +118,35 @@ mod tests {
         holds.";
 
     fn page(k: &Kit) -> El {
-        let each = [Status::Info, Status::Warning, Status::Danger];
-        let each = each.map(|status| page_notice(format!("{status:?}"), status, LONG, k));
-        rune::col().w_full().children(each)
+        let each = TONES.map(|status| page_notice(format!("{status:?}"), status, LONG, k));
+        rune::col()
+            .w_full()
+            .children(each)
+            .child(quiet_notice("Quiet", LONG, k))
+            .child(working_notice("Working", LONG, k))
     }
+
+    const TONES: [Status; 4] = [
+        Status::Info,
+        Status::Warning,
+        Status::Danger,
+        Status::Success,
+    ];
 
     #[test]
     fn a_pages_notice_wraps_beside_its_glyph_in_each_tone() {
         for dark in [false, true] {
+            let k = crate::kit::kit(dark);
             let elements = drawn(page, dark);
-            for key in ["Info", "Warning", "Danger"] {
+            let tones = [
+                ("Info", k.c.info.fg),
+                ("Warning", k.c.warning.fg),
+                ("Danger", k.c.danger.fg),
+                ("Success", k.c.success.fg),
+                ("Quiet", k.c.text_muted),
+                ("Working", k.c.text_muted),
+            ];
+            for (key, tone) in tones {
                 let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
                 let Some(line) = found else {
                     panic!("the notice {key} is missing");
@@ -115,6 +154,7 @@ mod tests {
                 assert_eq!(line.text.as_deref(), Some(LONG));
                 assert!(line.rect[3] >= 2.0 * style::BODY_SM.line_height, "wraps");
                 assert!(line.rect[0] > 0.0, "beside its glyph");
+                assert_eq!(line.text_color, Some(tone), "{key}");
             }
         }
     }
