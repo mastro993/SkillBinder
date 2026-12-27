@@ -169,7 +169,6 @@ pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
     if was.git_version.is_some() || now.git_version.is_none() {
         return;
     }
-    window.git.stop_waiting();
     let shown = place(&was.onboarding, window.onboarding.back_to);
     let git = shown.filter(|place| !now.onboarding.finished && place.step == OnboardingStep::Git);
     if let Some(place) = git {

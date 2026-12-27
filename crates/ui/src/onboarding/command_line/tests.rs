@@ -1,4 +1,4 @@
-use super::{Line, installed_command, installs_to, landed};
+use super::{Line, installed_command, installs_to};
 use crate::onboarding::offers::{Install, Read};
 use crate::onboarding::tests::{at, heading, step};
 use crate::onboarding::{Held, Until, edit, shown};
@@ -86,14 +86,6 @@ fn the_line_follows_install_then_the_commands_state() {
     for state in [None, Some(CommandLineState::NotInstalled)] {
         assert_eq!(Line::of(&Install::Idle, state), Line::Place, "{state:?}");
     }
-}
-
-#[test]
-fn only_a_command_in_place_has_landed() {
-    assert!(landed(&status(CommandLineState::Installed)));
-    assert!(landed(&status(CommandLineState::NotOnPath)));
-    assert!(!landed(&status(CommandLineState::NotInstalled)));
-    assert!(!landed(&status(CommandLineState::OtherApp)));
 }
 
 #[test]

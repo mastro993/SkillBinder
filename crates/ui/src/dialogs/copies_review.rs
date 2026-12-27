@@ -228,6 +228,7 @@ pub(crate) fn prompt(s: &mut State) -> bool {
         DialogState::CopyChanged(_)
         | DialogState::DeleteFolder(_)
         | DialogState::DeletePreset(_)
+        | DialogState::FirstLaunch(_)
         | DialogState::RemoveFromWorkspace(_)
         | DialogState::RemoveWorkspace(_)
         | DialogState::SkillPicker(_)

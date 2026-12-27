@@ -3,8 +3,6 @@
 
 mod app_update;
 
-pub(super) use app_update::restart_waits;
-
 use crate::dialogs::copies_review::waiting_copies;
 use crate::presets::resolved_active;
 use crate::skill_updates::{available, summary};

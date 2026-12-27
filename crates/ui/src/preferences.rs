@@ -14,19 +14,23 @@ pub(crate) struct Writes {
     asked: u64,
 }
 
-/// Saves the preferences asked for last, or the stored ones, as `edit` changes them. `refused`
-/// runs if the save is refused.
+/// The preferences as last asked for, or the stored ones, so a choice shows before its save lands
+/// and goes back if the save is refused.
+pub(crate) fn chosen(s: &State) -> &Preferences {
+    let wanted = s.prefs.wanted.as_ref();
+    wanted.map_or(&s.snapshot.preferences, |(_, wanted)| wanted)
+}
+
+/// Saves the preferences [`chosen`] last, as `edit` changes them. `refused` runs if the save is
+/// refused.
 pub(crate) fn save(
     s: &mut State,
     edit: impl FnOnce(&mut Preferences),
     refused: impl FnOnce(&mut State) + Send + 'static,
 ) {
-    let writes = &mut s.prefs;
-    let mut next = writes.wanted.as_ref().map_or_else(
-        || s.snapshot.preferences.clone(),
-        |(_, wanted)| wanted.clone(),
-    );
+    let mut next = chosen(s).clone();
     edit(&mut next);
+    let writes = &mut s.prefs;
     writes.asked += 1;
     let asked = writes.asked;
     writes.wanted = Some((asked, next.clone()));
@@ -44,9 +48,7 @@ fn landed(s: &mut State, asked: u64, result: AppResult<()>, refused: impl FnOnce
         s.prefs.wanted = None;
     }
     if let Err(error) = result {
-        if let Some(window) = &mut s.window {
-            window.error = Some(error);
-        }
+        s.show_error(error);
         refused(s);
     }
 }

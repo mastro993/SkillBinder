@@ -3,11 +3,11 @@
 //! package manager's command on the clipboard, only starts the wait. The app then checks for Git
 //! every 3 seconds on the window's clock, and on focus, until it is found.
 
-use super::{Action, CHECK_EVERY, DOWNLOAD_URL};
-use crate::onboarding;
-use crate::state::State;
+use super::{Action, CHECK_EVERY, DOWNLOAD_URL, Status};
+use crate::state::{Route, State};
+use crate::{onboarding, toasts};
 use rune::{Tx, WakeKey};
-use skillbinder_proto::AppError;
+use skillbinder_proto::{AppError, AppSnapshot};
 
 /// The checks' frames, apart from every other timer's.
 const WAKE: WakeKey = WakeKey::new(4);
@@ -55,9 +55,36 @@ pub(super) fn could_not_start(s: &mut State, error: AppError) {
     }
 }
 
-/// Whether the app checks for Git: while none is found and onboarding's Git step shows.
+/// Whether the app checks for Git: while none is found, and onboarding's Git step shows or
+/// Settings waits on it.
 fn checks(s: &State) -> bool {
-    s.snapshot.bootstrap.git_version.is_none() && onboarding::shows_git(s)
+    s.snapshot.bootstrap.git_version.is_none() && (onboarding::shows_git(s) || settings_waits(s))
+}
+
+/// Whether Settings shows and waits on Git after an action on its Git row.
+fn settings_waits(s: &State) -> bool {
+    let waits = s.window.as_ref().is_some_and(|window| {
+        window.git.waiting.is_some() && window.nav.route() == &Route::Settings
+    });
+    s.snapshot.bootstrap.onboarding.finished && waits
+}
+
+/// Follows the snapshot that replaced `previous`: once Git is found nothing waits on it, and
+/// Settings, waiting on it, says so in a toast.
+pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
+    let Some(version) = &s.snapshot.bootstrap.git_version else {
+        return;
+    };
+    if previous.bootstrap.git_version.is_some() {
+        return;
+    }
+    let toast = settings_waits(s).then(|| Status::Ready(version.clone()).text());
+    if let Some(window) = &mut s.window {
+        window.git.stop_waiting();
+        if let Some(toast) = toast {
+            toasts::show(window, toast);
+        }
+    }
 }
 
 /// Checks for Git now, as the window regains focus, if the app checks for it at all.

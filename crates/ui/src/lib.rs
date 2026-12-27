@@ -3,6 +3,9 @@
 //! side (ADR 0022).
 
 mod activity;
+mod agent_choice;
+mod app_update;
+mod appearance;
 mod commands;
 mod copied;
 mod dialogs;
@@ -10,6 +13,7 @@ mod flash;
 mod git_setup;
 mod logos;
 mod name_field;
+mod notices;
 mod onboarding;
 mod pages;
 mod place;

@@ -13,12 +13,11 @@ use crate::short_work;
 use crate::snapshot_query::library_folders;
 use crate::state::State;
 use rune::{Cx, Drag, El, Phase, TextEdit, Tx, el, row};
-use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, MenuItem, context_menu,
-};
+use rune_kit::{IconButton, IconButtonVariant, Kit, MenuItem, context_menu};
+use skillbinder_design::header_tab::{TabState, header_tab, tab_divider};
 use skillbinder_design::icons::{DELETE, PENCIL_EDIT, PLUS};
 use skillbinder_design::library::{FOLDER_FIELD_WIDTH, TILE_GAP};
-use skillbinder_design::tokens::{opacity, space};
+use skillbinder_design::tokens::opacity;
 use skillbinder_proto::{Folder, FolderId, LibrarySnapshot, OrganizationChange};
 
 /// The folders being named, created, or dragged.
@@ -125,7 +124,7 @@ pub(super) fn tabs(
         .gap(TILE_GAP)
         .items_center()
         .child(tab_button("All skills", None, tab.is_none(), k).key(tab_key(None)))
-        .child(el().w(1.0).h(space::LG).fill(k.c.border_base))
+        .child(tab_divider(k))
         .children(tabs)
         .children(creating)
         .child(end);
@@ -141,22 +140,17 @@ pub(super) fn tabs(
 /// A tab: the chosen one filled, the others ghost. Choosing it closes the place popover.
 fn tab_button(name: &str, id: Option<&FolderId>, selected: bool, k: &Kit) -> El {
     let tab = id.cloned();
-    let variant = match selected {
-        true => ButtonVariant::Neutral,
-        false => ButtonVariant::Ghost,
+    let state = match selected {
+        true => TabState::Selected,
+        false => TabState::Idle,
     };
-    Button::new(name)
-        .variant(variant)
-        .control_size(ControlSize::Small)
-        .on_press(move |s: &mut State| {
-            if let Some(page) = page(s) {
-                page.tab = tab.clone();
-            }
-            place_popover::close(s);
-        })
-        .build(k)
-        .role("tab")
-        .a11y_selected(selected)
+    let choose = move |s: &mut State, _: &mut Tx| {
+        if let Some(page) = page(s) {
+            page.tab = tab.clone();
+        }
+        place_popover::close(s);
+    };
+    header_tab(name, state, choose, k)
 }
 
 /// A folder's tab, which a double-click renames and a drag moves among the `spans` the tabs

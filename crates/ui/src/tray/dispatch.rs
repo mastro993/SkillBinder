@@ -2,8 +2,8 @@
 //! window shows, refused as the window refuses it (spec rules 10, 12, and 13, A7; ADR 0043).
 
 use super::TrayAction;
-use super::menu::restart_waits;
 use crate::activity::{Activity, Landing};
+use crate::app_update::restart;
 use crate::pages::library::updates::{show_updates, update_all};
 use crate::presets::resolved_active;
 use crate::state::State;
@@ -56,16 +56,4 @@ pub(crate) fn activate_preset(s: &mut State, id: PresetId) {
         changed.map(|_| Landing::default())
     };
     block(s, activity, switch, |_, _| {});
-}
-
-/// Asks the engine to install the ready app update at quit, then quits, unless one of Restart's
-/// blockers runs. An engine that refuses opens the window, where Settings shows why.
-fn restart(s: &mut State) {
-    if restart_waits(&s.snapshot, &s.gate) {
-        return;
-    }
-    match s.svc.client.request_restart() {
-        Ok(()) => s.svc.app.quit(),
-        Err(_) => s.open_window(),
-    }
 }
