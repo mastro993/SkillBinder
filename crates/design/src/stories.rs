@@ -10,7 +10,7 @@ mod tests;
 use crate::card_list::card_list;
 use crate::flash::flash;
 use crate::kit::kit;
-use crate::notice::{danger_notice, page_notice, warning_notice};
+use crate::notice::{danger_notice, page_notice, quiet_notice, warning_notice, working_notice};
 use crate::status_glyph::Status;
 use crate::tokens::{radius, space, text as style};
 use rune::{El, Playground, Story, col, el, text};
@@ -19,7 +19,7 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 17] = [
+const STORIES: [Stateless; 19] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
@@ -33,6 +33,8 @@ const STORIES: [Stateless; 17] = [
     ("Molecules/SkillCard", components::skill_cards),
     ("Molecules/CardList", cards),
     ("Molecules/SplitButton", components::split_buttons),
+    ("Molecules/SelectTile", components::select_tiles),
+    ("Molecules/CodeBlock", components::code_blocks),
     ("Atoms/Notice", notices),
     ("Atoms/Flash", flashes),
     ("Molecules/Breadcrumb", components::breadcrumbs),
@@ -86,7 +88,7 @@ fn cards(k: &Kit) -> El {
     story(k, card_list(rows, k))
 }
 
-/// The warning and the danger notice a row shows, then a page's in each tone.
+/// The warning and the danger notice a row shows, then a page's in each tone and its muted forms.
 fn notices(k: &Kit) -> El {
     let notices = col()
         .gap(space::XS)
@@ -99,7 +101,10 @@ fn notices(k: &Kit) -> El {
             Status::Danger,
             "Couldn't fetch it",
             k,
-        ));
+        ))
+        .child(page_notice("ready", Status::Success, "Git is ready", k))
+        .child(quiet_notice("old", "Git 2.30.1 is too old", k))
+        .child(working_notice("working", "Checking for Git…", k));
     story(k, notices)
 }
 
