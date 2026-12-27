@@ -121,7 +121,14 @@ fn the_primary_sets_up_the_ticked_agents_retries_failures_and_leads_on_once_all_
         primary(&shown, &none, &links),
         Primary::TryAgain(vec![Codex])
     );
-    links.insert(Codex, Link::Connected);
+    // Unticked, the one that failed holds nothing: Set up connected every other.
+    assert_eq!(primary(&shown, &[Codex].into(), &links), Primary::Continue);
+    links.remove(&Cursor);
+    assert_eq!(
+        primary(&shown, &[Codex].into(), &links),
+        Primary::SetUp(vec![Cursor])
+    );
+    links.extend([(Codex, Link::Connected), (Cursor, Link::Opened)]);
     assert_eq!(primary(&shown, &none, &links), Primary::Continue);
     assert_eq!(primary(&[], &none, &BTreeMap::new()), Primary::Continue);
 }
@@ -209,6 +216,34 @@ fn a_set_up_that_connects_every_agent_moves_on_after_a_moment() {
     assert!(world.rt.state.gate.attempt.is_none());
     world.pass(1.1);
     assert!(world.rt.state.gate.attempt.is_some(), "it settles the step");
+    world.until("the step settles", |rt| rt.state.gate.attempt.is_none());
+    world.publish(steps(true));
+    assert_eq!(heading(&world), step(3, 3, "Import your skills"));
+}
+
+#[test]
+fn an_agent_unticked_after_it_failed_no_longer_holds_the_step() {
+    let mut world = offering(false, &[(ClaudeCode, NotConnected), (Cursor, NotConnected)]);
+    world.rt.update(|s, _| {
+        edit(s, |frame| {
+            let failed = Link::Failed("claude failed.".to_owned());
+            frame.offers.links = [(ClaudeCode, failed), (Cursor, Link::Connected)].into();
+        });
+        super::setting_up::tried(s);
+    });
+    world.frame();
+    assert_eq!(
+        world.name_of("onboarding-set-up").as_deref(),
+        Some("Try again")
+    );
+    world.rt.click("onboarding-connect-claude-code");
+    world.frame();
+    assert!(!world.disabled("onboarding-connect-continue"));
+    assert!(!world.shows("onboarding-set-up"));
+
+    // The rest connected with Try again: the step moves on by itself.
+    world.rt.update(|s, _| super::setting_up::tried(s));
+    world.pass(1.2);
     world.until("the step settles", |rt| rt.state.gate.attempt.is_none());
     world.publish(steps(true));
     assert_eq!(heading(&world), step(3, 3, "Import your skills"));

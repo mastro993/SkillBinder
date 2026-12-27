@@ -3,6 +3,7 @@
 
 use super::super::offers::{Link, reread_command};
 use super::super::{Held, edit, shown};
+use super::any_failed;
 use crate::short_work;
 use crate::state::State;
 use skillbinder_proto::{AppResult, McpClient, McpConnect};
@@ -65,14 +66,11 @@ fn set_link(s: &mut State, client: McpClient, link: Option<Link>) {
     });
 }
 
-/// With every agent connected, the step moves on after a moment; with a failure it stays.
+/// With every ticked agent connected, the step moves on after a moment; with a failure it stays.
 pub(super) fn tried(s: &mut State) {
     reread_command(s);
-    let place = shown(s);
-    edit(s, |frame| {
-        let mut links = frame.offers.links.values();
-        if !links.any(|link| matches!(link, Link::Failed(_))) {
-            frame.held = place.map(Held::moment);
-        }
-    });
+    if !any_failed(s) {
+        let place = shown(s);
+        edit(s, |frame| frame.held = place.map(Held::moment));
+    }
 }

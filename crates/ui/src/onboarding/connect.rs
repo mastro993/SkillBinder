@@ -68,8 +68,29 @@ enum Primary {
     SetUp(Vec<McpClient>),
     /// Connects these agents again, after a failure.
     TryAgain(Vec<McpClient>),
-    /// Every agent shown is connected, or none is shown: settles the step.
+    /// Every agent shown is connected, none is shown, or Set up connected every one still ticked:
+    /// settles the step.
     Continue,
+}
+
+/// Whether Set up failed for an agent `shown` and still ticked. One unticked since holds nothing.
+fn failed(
+    shown: &[(McpClient, bool)],
+    unticked: &BTreeSet<McpClient>,
+    links: &BTreeMap<McpClient, Link>,
+) -> bool {
+    shown.iter().any(|(client, _)| {
+        !unticked.contains(client) && matches!(links.get(client), Some(Link::Failed(_)))
+    })
+}
+
+/// [`failed`] in the window.
+fn any_failed(s: &State) -> bool {
+    offers(s).is_some_and(|offers| {
+        let clients = offers.clients.known();
+        let shown = clients.map(|clients| shown(clients, &s.snapshot.agents));
+        shown.is_some_and(|shown| failed(&shown, &offers.unticked, &offers.links))
+    })
 }
 
 /// What the primary does: connects the ticked agents not connected yet, or, with none left,
@@ -90,7 +111,10 @@ fn primary(
         .filter(|(client, read)| !connected(client, *read) && !unticked.contains(client))
         .map(|(client, _)| *client)
         .collect();
-    if links.values().any(|link| matches!(link, Link::Failed(_))) {
+    let set_up = |(client, _): &(McpClient, bool)| connected(client, false);
+    if targets.is_empty() && shown.iter().any(set_up) {
+        Primary::Continue
+    } else if failed(shown, unticked, links) {
         Primary::TryAgain(targets)
     } else {
         Primary::SetUp(targets)
