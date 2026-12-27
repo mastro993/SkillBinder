@@ -19,6 +19,7 @@ pub mod library;
 pub mod logo;
 pub mod markdown;
 pub mod notice;
+pub mod onboarding;
 pub mod page;
 pub mod progress;
 pub mod section_header;

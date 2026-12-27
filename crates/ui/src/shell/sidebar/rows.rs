@@ -86,8 +86,8 @@ pub(super) fn field_row(key: &str, glyph_of: El, field: El) -> El {
         .child(field)
 }
 
-/// A row's count, with a comma between each group of three digits.
-pub(super) fn count(value: usize) -> String {
+/// A count as the app shows it, with a comma between each group of three digits.
+pub(crate) fn count(value: usize) -> String {
     let digits = value.to_string();
     let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
     for (at, digit) in digits.chars().enumerate() {

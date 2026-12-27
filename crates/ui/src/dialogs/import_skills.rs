@@ -2,18 +2,20 @@
 //! every found skill not in library (ADR 0009), and imports the ticked ones under the progress
 //! strip. Ignored skills are listed apart and never offered (ADR 0033, I1 to I12). Library's Scan
 //! for skills and its empty state open it; a place's page opens it with only its own found skills
-//! (ADR 0036, U6).
+//! (ADR 0036, U6). Onboarding's import step holds a list of its own, which its Review list opens
+//! ending with Done (O7).
 
 mod entry;
 mod ignore;
 mod ignored;
 mod rows;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod versions;
 mod view;
 
 pub(crate) use entry::{scan_action, scan_button};
+pub(crate) use view::changed_line;
 pub(super) use view::view;
 
 use super::DialogState;
@@ -27,12 +29,23 @@ use crate::strip;
 use rune::TextEdit;
 use rune::machine::Attempt;
 use skillbinder_proto::{
-    AppResult, AppSnapshot, CandidateId, ErrorCategory, FoundImport, ImportPlan,
+    AppResult, AppSnapshot, CandidateId, ErrorCategory, FoundImport, ImportPlan, ImportSelection,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+/// How the dialog ends (O7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum End {
+    /// Library's: Cancel, and "Import N skills", which imports the ticked skills.
+    Import,
+    /// Onboarding's Review list: Done alone, which keeps the ticks and chosen versions for the
+    /// step, whose Import is the one that imports. Your agents are its one place, so the list
+    /// names none.
+    Done,
+}
+
 /// Where the dialog is.
-enum Phase {
+pub(crate) enum Phase {
     /// The scan and its plan are being prepared.
     Scanning,
     /// The scan or the preparation failed, for this reason.
@@ -47,6 +60,7 @@ pub(crate) struct ImportSkills {
     opened: Attempt,
     /// The keys of the only found skills it lists; `None` lists every one.
     only: Option<BTreeSet<String>>,
+    end: End,
     phase: Phase,
     /// Ticked found skills by key; `None` until the first list shows and ticks its defaults.
     ticked: Option<BTreeSet<String>>,
@@ -73,10 +87,11 @@ pub(crate) struct ImportSkills {
 impl ImportSkills {
     /// The dialog `opened` in its Scanning state, with nothing ticked until its first list
     /// shows.
-    fn new(opener: String, only: Option<BTreeSet<String>>, opened: Attempt) -> Self {
+    fn new(opener: &str, only: Option<BTreeSet<String>>, end: End, opened: Attempt) -> Self {
         Self {
             opened,
             only,
+            end,
             phase: Phase::Scanning,
             ticked: None,
             choices: BTreeMap::new(),
@@ -88,8 +103,24 @@ impl ImportSkills {
             pending: None,
             ignored_open: false,
             flash: None,
-            opener,
+            opener: opener.to_owned(),
         }
+    }
+
+    pub(crate) fn phase(&self) -> &Phase {
+        &self.phase
+    }
+
+    /// Whether the shown list was prepared again because an import found it changed (D11).
+    pub(crate) fn changed(&self) -> bool {
+        self.changed
+    }
+
+    /// What Import takes from `found`, and whether it can run now.
+    pub(crate) fn offer(&self, found: &FoundImport, snapshot: &AppSnapshot) -> (Selection, bool) {
+        let chosen = self.chosen(found, snapshot);
+        let ready = chosen.ready(self.acknowledge_invalid) && !self.busy();
+        (chosen, ready)
     }
 
     /// What Import takes from `found` with the dialog's ticks, never an ignored skill.
@@ -105,7 +136,7 @@ impl ImportSkills {
     }
 
     /// Whether the shown list is being prepared again.
-    fn refreshing(&self) -> bool {
+    pub(crate) fn refreshing(&self) -> bool {
         self.pending.is_some() && matches!(self.phase, Phase::Ready(_))
     }
 
@@ -145,15 +176,18 @@ impl ImportSkills {
     }
 }
 
-/// The open Import skills dialog in `window`.
+/// The list an edit or an answer goes to in `window`: the open Import skills dialog, else
+/// onboarding's, which never shows beside it. That one outlives Review list's dialog, so ticks
+/// need no copying and an answer that lands after Done still reaches the step (O7).
 fn open_in(window: Option<&mut WindowState>) -> Option<&mut ImportSkills> {
-    match &mut window?.dialog {
+    let window = window?;
+    match &mut window.dialog {
         DialogState::ImportSkills(dialog) => Some(dialog),
-        _ => None,
+        _ => window.onboarding.import.as_deref_mut(),
     }
 }
 
-/// Runs `edit` on the open dialog.
+/// Runs `edit` on the list [`open_in`] finds.
 fn edit(s: &mut State, edit: impl FnOnce(&mut ImportSkills)) {
     if let Some(dialog) = open_in(s.window.as_mut()) {
         edit(dialog);
@@ -171,14 +205,42 @@ pub(crate) fn open(s: &mut State, opener: &str, only: Option<BTreeSet<String>>) 
     let Some(window) = &mut s.window else {
         return;
     };
-    let dialog = ImportSkills::new(opener.to_owned(), only, opened);
+    let dialog = ImportSkills::new(opener, only, End::Import, opened);
     window.dialog = DialogState::ImportSkills(Box::new(dialog));
     prepare(s);
 }
 
+/// Gives onboarding's import step its list in the Scanning state, unless it has one, and starts
+/// the scan. The control keyed `review` opens it, and takes the focus back.
+pub(crate) fn start_first(s: &mut State, review: &str) {
+    let window = s.window.as_mut();
+    let Some(window) = window.filter(|window| window.onboarding.import.is_none()) else {
+        return;
+    };
+    let list = ImportSkills::new(review, None, End::Done, s.attempts.next());
+    window.onboarding.import = Some(Box::new(list));
+    prepare(s);
+}
+
+/// Opens onboarding's list in the dialog, its Ignored group collapsed (I5) and nothing left to
+/// flash.
+pub(crate) fn review_first(s: &mut State) {
+    if s.gate.blocked(&s.snapshot) {
+        return;
+    }
+    let Some(window) = &mut s.window else {
+        return;
+    };
+    if let Some(list) = window.onboarding.import.as_deref_mut() {
+        list.ignored_open = false;
+        list.flash = None;
+        window.dialog = DialogState::FirstImport;
+    }
+}
+
 /// Scans and prepares the plan, with the dialog's version choices. A shown list stays while it
 /// is prepared again.
-fn prepare(s: &mut State) {
+pub(crate) fn prepare(s: &mut State) {
     let attempt = s.attempts.next();
     let Some(dialog) = open_in(s.window.as_mut()) else {
         return;
@@ -267,42 +329,58 @@ fn version_planned(s: &mut State, attempt: Attempt, result: AppResult<ImportPlan
     }
 }
 
-/// Imports the ticked skills under the progress strip, closing the dialog; an expired plan is
-/// prepared again with the same ticks instead (D11). Nothing runs while Import is unavailable.
-fn import(s: &mut State) {
+/// The ticked skills Import applies, or `None` while it is unavailable; an expired plan is
+/// prepared again with the same ticks instead (D11).
+pub(crate) fn ticked(s: &mut State) -> Option<ImportSelection> {
     if s.gate.blocked(&s.snapshot) {
-        return;
+        return None;
     }
     let snapshot = &s.snapshot;
-    let Some(dialog) = open_in(s.window.as_mut()) else {
-        return;
+    let list = open_in(s.window.as_mut())?;
+    let Phase::Ready(found) = &list.phase else {
+        return None;
     };
-    let Phase::Ready(found) = &dialog.phase else {
-        return;
-    };
-    let chosen = dialog.chosen(found, snapshot);
-    if !chosen.ready(dialog.acknowledge_invalid) || dialog.busy() {
-        return;
+    let (chosen, ready) = list.offer(found, snapshot);
+    if !ready {
+        return None;
     }
     let now = u64::try_from(chrono::Utc::now().timestamp()).unwrap_or(u64::MAX);
     if now >= found.plan.expires_at {
-        dialog.changed = true;
-        prepare(s);
-        return;
+        prepare_changed(s);
+        return None;
     }
-    let (plan, acknowledged) = (found.plan.id.clone(), dialog.acknowledge_invalid);
+    Some(ImportSelection {
+        plan: found.plan.id.clone(),
+        skills: chosen.ids,
+        acknowledge_invalid: list.acknowledge_invalid,
+    })
+}
+
+/// Prepares the list again, saying that it changed (D11).
+pub(crate) fn prepare_changed(s: &mut State) {
+    edit(s, |list| list.changed = true);
+    prepare(s);
+}
+
+/// Imports the ticked skills under the progress strip, closing the dialog.
+fn import(s: &mut State) {
+    let Some(import) = ticked(s) else {
+        return;
+    };
     let Some(window) = &mut s.window else {
         return;
     };
     let DialogState::ImportSkills(dialog) = std::mem::take(&mut window.dialog) else {
         return;
     };
-    let (client, skills) = (s.svc.client.clone(), chosen.ids);
+    let client = s.svc.client.clone();
     let activity = Activity::Importing {
-        skills: skills.len(),
+        skills: import.skills.len(),
     };
     let imported = async move {
-        let outcome = client.apply_import(plan, skills, acknowledged).await?;
+        let outcome = client
+            .apply_import(import.plan, import.skills, import.acknowledge_invalid)
+            .await?;
         Ok(Landing {
             imported: outcome.imported.len(),
         })
@@ -314,7 +392,7 @@ fn import(s: &mut State) {
 
 /// The import returned: a refusal because the list changed reopens `dialog` in place of the
 /// error, preparing it again with the same ticks.
-fn returned(s: &mut State, mut dialog: Box<ImportSkills>, result: AppResult<Landing>) {
+fn returned(s: &mut State, dialog: Box<ImportSkills>, result: AppResult<Landing>) {
     let Err(error) = result else {
         return;
     };
@@ -325,9 +403,8 @@ fn returned(s: &mut State, mut dialog: Box<ImportSkills>, result: AppResult<Land
         return;
     }
     window.error = None;
-    dialog.changed = true;
     window.dialog = DialogState::ImportSkills(dialog);
-    prepare(s);
+    prepare_changed(s);
 }
 
 /// Ticks or unticks the skill `key`.

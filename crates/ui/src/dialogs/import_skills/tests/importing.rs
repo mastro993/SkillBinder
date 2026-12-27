@@ -2,7 +2,7 @@
 //! between, and leaving without importing (criteria 6 and 7).
 
 use super::super::{Phase, version_planned};
-use super::{DIALOG, check, description_of, dialog, found, name_of, open, version, world};
+use super::{DIALOG, check, description_of, dialog, found, open, version, world};
 use crate::activity::Activity;
 use crate::pages::import::found::location_label;
 use crate::snapshot_query::fixture::HOME;
@@ -22,7 +22,7 @@ fn import_closes_the_dialog_under_the_strip_and_a_refused_plan_reopens_with_its_
     world.rt.click("import-check-lint");
     world.frame();
     assert_eq!(
-        name_of(&world, "import-apply").as_deref(),
+        world.name_of("import-apply").as_deref(),
         Some("Import 2 skills")
     );
 
@@ -113,7 +113,7 @@ fn a_row_with_versions_plans_the_one_chosen() {
     planned.plan.items[0].replaces = vec![format!("{HOME}/code/web/.agents/skills")];
     open(&mut world, planned);
     assert_eq!(
-        name_of(&world, "import-versions-toggle-review").as_deref(),
+        world.name_of("import-versions-toggle-review").as_deref(),
         Some("2 versions")
     );
     world.rt.click("import-versions-toggle-review");
@@ -124,10 +124,7 @@ fn a_row_with_versions_plans_the_one_chosen() {
     );
 
     // Both read "Modified at an unknown time", so their descriptions tell them apart.
-    assert_eq!(
-        name_of(&world, &first_radio),
-        name_of(&world, &second_radio)
-    );
+    assert_eq!(world.name_of(&first_radio), world.name_of(&second_radio));
     let snapshot = &world.rt.state.snapshot;
     let (here, there) = (
         location_label(&first.locations[0], snapshot),

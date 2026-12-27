@@ -41,3 +41,16 @@ fn a_background_launch_has_no_window_until_a_command_opens_it() {
     world.frame();
     assert!(world.rt.state.window.is_some());
 }
+
+#[test]
+fn regaining_the_focus_refreshes_the_app_as_launch_does() {
+    let mut world = World::live();
+    let scans = world.scans();
+    world.until("launch scans", |_| scans() == 1);
+    world.rt.window_focus(true);
+    world.pass(0.5);
+    assert_eq!(scans(), 1, "the first focus is the launch's own");
+    world.rt.window_focus(false);
+    world.rt.window_focus(true);
+    world.until("the window's return scans again", |_| scans() == 2);
+}

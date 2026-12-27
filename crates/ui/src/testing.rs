@@ -1,5 +1,5 @@
 //! The world headless runtime tests run in (ADR 0046): the real app over an engine in a temporary
-//! folder, onboarded with no agents and an empty library, with no window, GPU, or tray host: a
+//! folder, onboarded with no agents and an empty library unless it is fresh, with no window, GPU, or tray host: a
 //! fake stands in for the menu bar icon. Updates the app
 //! sends itself land at the next frame, as they do on the UI thread. The app's tasks run on a
 //! single-threaded runtime that only [`World::until`] drives, so a test sees an operation pending
@@ -25,20 +25,35 @@ const PATIENCE: Duration = Duration::from_secs(20);
 
 pub(crate) struct World {
     pub(crate) rt: Runtime<State>,
-    _engine: Engine,
+    engine: Engine,
     pub(crate) commands: Commands,
     pub(crate) tray: FakeTray,
     /// How many times the app's quit hook ran.
     quits: Arc<AtomicUsize>,
     runtime: tokio::runtime::Runtime,
     shown: Option<watch::Sender<Arc<AppSnapshot>>>,
+    configure: Configure,
     _folder: tempfile::TempDir,
 }
+
+/// What a test changes in its engine's configuration, at each launch.
+type Configure = fn(&mut EngineConfig);
 
 impl World {
     /// The app showing what its engine publishes.
     pub(crate) fn live() -> Self {
         Self::new(None, Launch::Window, FakeTray::default())
+    }
+
+    /// The app at its first launch, before onboarding, on an engine `configure` changed.
+    pub(crate) fn fresh(configure: Configure) -> Self {
+        Self::open(
+            folder(),
+            None,
+            Launch::Window,
+            FakeTray::default(),
+            (false, configure),
+        )
     }
 
     /// The app started for the `skillbinder` command, with no window.
@@ -57,16 +72,16 @@ impl World {
     }
 
     fn new(fixture: Option<AppSnapshot>, launch: Launch, tray: FakeTray) -> Self {
-        let folder = tempfile::tempdir().unwrap_or_else(|error| panic!("the world: {error}"));
-        Self::open(folder, fixture, launch, tray, true)
+        Self::open(folder(), fixture, launch, tray, (true, |_| {}))
     }
 
     /// The app again over the same engine folder, as after quitting and launching it again.
     pub(crate) fn relaunch(self) -> Self {
         let Self {
             rt,
-            _engine: engine,
+            engine,
             runtime,
+            configure,
             _folder: folder,
             ..
         } = self;
@@ -77,7 +92,13 @@ impl World {
         }
         drop(engine);
         drop(runtime);
-        Self::open(folder, None, Launch::Window, FakeTray::default(), false)
+        Self::open(
+            folder,
+            None,
+            Launch::Window,
+            FakeTray::default(),
+            (false, configure),
+        )
     }
 
     fn open(
@@ -85,7 +106,7 @@ impl World {
         fixture: Option<AppSnapshot>,
         launch: Launch,
         tray: FakeTray,
-        onboard: bool,
+        (onboard, configure): (bool, Configure),
     ) -> Self {
         let failed = |error: &dyn std::fmt::Display| -> ! { panic!("the world: {error}") };
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -93,7 +114,8 @@ impl World {
             .build()
             .unwrap_or_else(|error| failed(&error));
         let path = folder.path();
-        let config = EngineConfig::isolated(path.join("data"), path.join("home"));
+        let mut config = EngineConfig::isolated(path.join("data"), path.join("home"));
+        configure(&mut config);
         let log = Logger::open_session(&config).unwrap_or_else(|error| failed(&error));
         let engine = Engine::open(config, log).unwrap_or_else(|error| failed(&error));
         let client = runtime
@@ -125,14 +147,21 @@ impl World {
         rt.frame(FRAME);
         Self {
             rt,
-            _engine: engine,
+            engine,
             commands,
             tray,
             quits,
             runtime,
             shown,
+            configure,
             _folder: folder,
         }
+    }
+
+    /// What counts the engine's completed scans.
+    pub(crate) fn scans(&self) -> impl Fn() -> u64 + use<> {
+        let engine = self.engine.clone();
+        move || engine.completed_scans().unwrap_or_default()
     }
 
     /// How many times the app's quit hook ran.
@@ -237,6 +266,17 @@ impl World {
         })
     }
 
+    /// What assistive technology names the element keyed `key`, such as a button's label.
+    pub(crate) fn name_of(&self, key: &str) -> Option<String> {
+        let elements = self.rt.elements();
+        let keyed = |element: &&rune::ElementInfo| element.key.as_deref() == Some(key);
+        elements
+            .iter()
+            .filter(|element| !element.exiting)
+            .find(keyed)
+            .and_then(|element| element.accessible_name.clone())
+    }
+
     /// Whether an element shows exactly `text`.
     pub(crate) fn shows_text(&self, text: &str) -> bool {
         let elements = self.rt.elements();
@@ -273,4 +313,8 @@ impl World {
         let keys = shown.filter_map(|element| element.key);
         keys.filter(|key| key.starts_with(prefix)).collect()
     }
+}
+
+fn folder() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap_or_else(|error| panic!("the world: {error}"))
 }

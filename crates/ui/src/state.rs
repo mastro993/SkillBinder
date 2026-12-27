@@ -95,6 +95,14 @@ pub(crate) struct WindowState {
     pub(crate) update_outcome: Option<UpdateOutcome>,
     /// The copies that asked the user already, so the review opens by itself once for each.
     pub(crate) asked: Vec<crate::dialogs::copies_review::Asked>,
+    /// What onboarding keeps while it shows in place of the shell (ADR 0010).
+    pub(crate) onboarding: crate::onboarding::Frame,
+    /// What installing Git waits on (ADR 0011).
+    pub(crate) git: crate::git_setup::GitSetup,
+    /// The command copied last, while its Copy says so.
+    pub(crate) copied: Option<crate::copied::Copied>,
+    /// The window lost focus since the app last refreshed.
+    left_focus: bool,
 }
 
 /// The app on `client`, starting as `launch` says; `on_quit` runs as it quits.
@@ -133,6 +141,7 @@ pub(crate) fn app_on(
         .on_close_request(on_close_request)
         .on_close(on_close)
         .on_reopen(on_reopen)
+        .on_focus(on_focus)
         .on_quit(quit);
     let ready = app.handle();
     app = app.on_ready(move |_| ready.update(|s, _| s.opening = false));
@@ -197,8 +206,8 @@ fn setup(s: &mut State, waker: Waker) {
     });
 }
 
-/// Takes the newest snapshot, runs the strip's and the toast's frame at `clock`, and follows the
-/// snapshot and the gate in the menu bar menu (ADR 0047).
+/// Takes the newest snapshot, runs the frame at `clock` of the strip, the toast, and whatever else
+/// keeps time, and follows the snapshot and the gate in the menu bar menu (ADR 0047).
 fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     // `keep_running` keeps Rune from finishing the app when it cannot create the launch window.
     if s.opening
@@ -222,6 +231,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
             window.dialog.follow(&s.snapshot);
         }
         crate::pages::skill::follow(s, &previous);
+        crate::onboarding::follow(s, &previous);
         if let Some(outcome) = finished {
             crate::skill_updates::show_outcome(s, outcome);
         }
@@ -235,8 +245,28 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     crate::toasts::tick(s, clock, tx);
     let prompted = crate::dialogs::copies_review::prompt(s);
     let moved = shown(s) != before;
+    let stepped = crate::onboarding::tick(s, clock, tx);
+    crate::git_setup::tick(s, clock, tx);
+    let uncopied = crate::copied::tick(s, clock, tx);
     tray::follow(s);
-    changed || moved || prompted
+    changed || moved || prompted || stepped || uncopied
+}
+
+/// The window gained or lost the focus. Regaining it refreshes the app, as launch does, since
+/// skills, agents, and Git may have changed outside it.
+fn on_focus(s: &mut State, focused: bool, _: &mut Tx) {
+    let Some(window) = &mut s.window else {
+        return;
+    };
+    if !focused {
+        window.left_focus = true;
+        return;
+    }
+    if std::mem::take(&mut window.left_focus) {
+        s.svc.client.refresh_app();
+        // Before the library exists the refresh does not look for Git.
+        crate::git_setup::check_now(s);
+    }
 }
 
 /// Closing the window while a command needs the app hides it instead, so the app runs on for

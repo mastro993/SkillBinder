@@ -1,6 +1,7 @@
 //! The Import skills dialog headless (ADR 0046, layer 1). `crates/ui` writes no skill files, so a
 //! fixture snapshot shows found skills and the dialog's preparation lands a fixture plan through
 //! its own landing; the client's real answers are used where an empty engine gives them.
+//! Onboarding's import step shares the fixtures, whose list it holds.
 
 mod ignoring;
 mod importing;
@@ -14,10 +15,10 @@ use rune::rune_json::Value;
 use skillbinder_proto::*;
 
 /// Kit's key for the dialog's panel.
-const DIALOG: &str = "import-skills-dialog";
+pub(crate) const DIALOG: &str = "import-skills-dialog";
 
 /// A found version of `slug`, read by your agents when `global`, else by the workspace `web`.
-fn version(slug: &str, global: bool) -> Candidate {
+pub(crate) fn version(slug: &str, global: bool) -> Candidate {
     let (path, global_agents, workspaces) = match global {
         true => (
             format!("{HOME}/.agents/skills/{slug}"),
@@ -55,7 +56,7 @@ fn version(slug: &str, global: bool) -> Candidate {
 }
 
 /// `candidates` found, each importable one planned with its validation.
-fn found(candidates: Vec<Candidate>) -> FoundImport {
+pub(crate) fn found(candidates: Vec<Candidate>) -> FoundImport {
     let items = candidates
         .iter()
         .filter(|candidate| {
@@ -100,11 +101,14 @@ fn world(found: &FoundImport, ignored: &[&str]) -> World {
     World::showing(snapshot)
 }
 
-/// The open dialog.
-fn dialog(world: &World) -> &ImportSkills {
-    match &world.rt.state.window.as_ref().map(|window| &window.dialog) {
-        Some(DialogState::ImportSkills(dialog)) => dialog,
-        _ => panic!("the Import skills dialog is open"),
+/// The open dialog's list, else onboarding's.
+pub(crate) fn dialog(world: &World) -> &ImportSkills {
+    let Some(window) = &world.rt.state.window else {
+        panic!("a window shows");
+    };
+    match (&window.dialog, &window.onboarding.import) {
+        (DialogState::ImportSkills(list), _) | (_, Some(list)) => list,
+        _ => panic!("the Import skills dialog is open, or the import step shows"),
     }
 }
 
@@ -116,8 +120,8 @@ fn scan(world: &mut World) {
     assert!(world.shows("import-scanning"), "it opens at once");
 }
 
-/// Lands the preparation the dialog waits for with `result`.
-fn land(world: &mut World, result: AppResult<FoundImport>) {
+/// Lands the preparation the list waits for with `result`.
+pub(crate) fn land(world: &mut World, result: AppResult<FoundImport>) {
     let Some(attempt) = dialog(world).pending else {
         panic!("the dialog waits for its preparation");
     };
@@ -133,7 +137,7 @@ fn open(world: &mut World, found: FoundImport) {
 }
 
 /// Whether the checkbox keyed `key` reads ticked, partly ticked, or neither.
-fn check(world: &World, key: &str) -> &'static str {
+pub(crate) fn check(world: &World, key: &str) -> &'static str {
     if world.has_state(key, "mixed") {
         "partly"
     } else if world.has_state(key, "checked") {
@@ -141,15 +145,6 @@ fn check(world: &World, key: &str) -> &'static str {
     } else {
         "unticked"
     }
-}
-
-/// What assistive technology names the element keyed `key`, such as a button's label.
-fn name_of(world: &World, key: &str) -> Option<String> {
-    let elements = world.rt.elements();
-    let keyed = elements
-        .into_iter()
-        .find(|element| element.key.as_deref() == Some(key));
-    keyed.and_then(|element| element.accessible_name)
 }
 
 /// What assistive technology reads as the description of the element keyed `key`.

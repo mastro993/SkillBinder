@@ -16,6 +16,7 @@ mod workspace_menu;
 mod workspaces;
 
 pub(crate) use chrome::{go_back, go_forward, page_controls, toggle};
+pub(crate) use rows::count;
 
 use crate::preferences;
 use crate::state::{Route, State};
