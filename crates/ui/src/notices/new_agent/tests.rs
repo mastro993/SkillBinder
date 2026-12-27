@@ -1,5 +1,6 @@
 use super::{found_line, pending, question};
 use crate::activity::Activity;
+use crate::shell::page_key;
 use crate::snapshot_query::fixture::{Fixture, HOME};
 use crate::state::Route;
 use crate::testing::World;
@@ -110,6 +111,25 @@ fn several_are_reviewed_in_settings_or_closed_as_not_now() {
     world.pass(1.0);
     assert_eq!(title(&world), None);
     assert_eq!(answered(&world), Some(&dirs(&["kiro-cli", "windsurf"])));
+}
+
+#[test]
+fn review_from_a_scrolled_settings_opens_the_agents_at_their_top() {
+    let more: Vec<_> = (0..30).map(|n| format!("agent-{n}")).collect();
+    let fresh: Vec<_> = more.iter().map(|id| (id.as_str(), id.as_str())).collect();
+    let mut world = World::showing(found(&fresh));
+    world.rt.click("nav-settings");
+    world.frame();
+    let page = page_key(&Route::Settings);
+    let offset = |world: &World| world.rt.scroll_offset_f64(&page).map(|(_, y)| y);
+    let scrolled = page.clone();
+    world.rt.update(move |_, tx| tx.scroll_page(scrolled, 2));
+    world.pass(1.0);
+    assert!(offset(&world) > Some(0.0), "it scrolled");
+    world.rt.click("agent-notice-review");
+    world.pass(1.0);
+    assert!(world.has_state("settings-agents-tab", "selected"));
+    assert_eq!(offset(&world), Some(0.0));
 }
 
 #[test]

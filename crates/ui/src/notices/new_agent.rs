@@ -76,7 +76,7 @@ pub(super) fn view(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
     let several = rows.len() > 1;
     let reply = |label, key, variant, answer| {
         let rows = rows.clone();
-        let press = move |s: &mut State, _: &mut Tx| reply(s, &rows, answer);
+        let press = move |s: &mut State, tx: &mut Tx| reply(s, &rows, answer, tx);
         button(label, key, variant, press, k)
     };
     let (neutral, submit) = (ButtonVariant::Neutral, ButtonVariant::Submit);
@@ -116,7 +116,7 @@ pub(super) fn view(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
 }
 
 /// Answers the notice for `rows`, unless a change blocks the app, when it keeps waiting.
-fn reply(s: &mut State, rows: &[AgentRow], answer: Answer) {
+fn reply(s: &mut State, rows: &[AgentRow], answer: Answer, tx: &mut Tx) {
     if s.gate.blocked(&s.snapshot) {
         return;
     }
@@ -128,7 +128,7 @@ fn reply(s: &mut State, rows: &[AgentRow], answer: Answer) {
         Answer::NotNow => decline(s, dirs(rows)),
         Answer::Review => {
             decline(s, dirs(rows));
-            settings::show_agents(s);
+            settings::show_agents(s, tx);
         }
     }
 }

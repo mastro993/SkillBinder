@@ -82,12 +82,10 @@ pub(crate) fn refocused(s: &mut State) {
 }
 
 /// Opens Settings on its Agents tab, for a link into Settings about agents.
-pub(crate) fn show_agents(s: &mut State) {
+pub(crate) fn show_agents(s: &mut State, tx: &mut Tx) {
     s.navigate(|nav| nav.go(Route::Settings));
-    if shows(s)
-        && let Some(page) = page(s)
-    {
-        page.tab = Some(Section::Agents);
+    if shows(s) {
+        choose(s, Some(Section::Agents), tx);
     }
 }
 
@@ -234,7 +232,13 @@ fn block(section: Section, groups: Vec<Group>, labeled: bool, k: &Kit) -> El {
         .w_full()
         .gap(space::SM)
         .children(label)
-        .child(col().w_full().gap(space::XL).children(groups))
+        .child(
+            col()
+                .key(format!("{key}-groups"))
+                .w_full()
+                .gap(space::XL)
+                .children(groups),
+        )
 }
 
 /// A group keyed `key`: its title and description, then its rows in a card, or what it shows with
