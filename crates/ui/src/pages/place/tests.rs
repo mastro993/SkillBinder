@@ -120,10 +120,22 @@ fn an_agents_page_lists_only_its_directorys_skills_and_its_plugins_read_only() {
     assert_eq!(entries(&world), listed);
     let managed = world.help_of("plugin-chip-fstack-tdd");
     assert_eq!(managed.as_deref(), Some("Managed by plugin fstack"));
-    click(&mut world, "plugin-skill-row-fstack-tdd");
     click(&mut world, "found-row-broken-frontmatter");
     let claude = Some(Route::Agent("claude-code".to_owned()));
-    assert_eq!(route(&world), claude, "neither opens a page");
+    assert_eq!(route(&world), claude, "a found skill opens no page");
+    click(&mut world, "plugin-skill-row-fstack-tdd");
+    let tdd = Route::PluginSkill(
+        skillbinder_proto::PluginId("fstack".to_owned()),
+        "tdd".to_owned(),
+    );
+    assert_eq!(
+        route(&world),
+        Some(tdd),
+        "a plugin skill opens its own page"
+    );
+    world.rt.state.navigate(crate::state::Nav::back);
+    world.frame();
+    assert_eq!(route(&world), claude);
     go(&mut world, CURSOR);
     assert_eq!(entries(&world), ["skill-row-sql-review"], "no plugin there");
     click(&mut world, "skill-row-sql-review");

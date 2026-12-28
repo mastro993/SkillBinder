@@ -5,12 +5,14 @@ mod delete_folder;
 pub(crate) mod delete_preset;
 pub(crate) mod first_launch;
 pub(crate) mod import_skills;
+pub(crate) mod install_plugin;
 pub(crate) mod remove_from_workspace;
 pub(crate) mod remove_repository;
 pub(crate) mod remove_workspace;
 pub(crate) mod skill_detail;
 pub(crate) mod skill_picker;
 mod tick_row;
+pub(crate) mod uninstall_plugin;
 pub(crate) mod update_review;
 
 pub(crate) use copies_review::Review;
@@ -36,6 +38,8 @@ pub(crate) enum DialogState {
     /// The edited copies a removal left.
     CopyChanged(copy_changed::CopyChanged),
     ImportSkills(Box<ImportSkills>),
+    /// A plugin row's Install, which asks first, naming what it runs (P11).
+    InstallPlugin(Box<install_plugin::Pending>),
     /// Onboarding's Review list: the Import skills dialog over the import step's own list, which
     /// outlives it (O7).
     FirstImport,
@@ -49,6 +53,8 @@ pub(crate) enum DialogState {
     /// What a skill of Explore is before it is installed.
     SkillDetail(Box<skill_detail::SkillDetail>),
     SkillPicker(Box<SkillPicker>),
+    /// A plugin row's Uninstall, which asks first (A1).
+    UninstallPlugin(uninstall_plugin::UninstallPlugin),
     /// The changes one skill's update makes, before it lands (ADR 0037).
     UpdateReview(UpdateReview),
 }
@@ -69,9 +75,11 @@ impl DialogState {
             | DialogState::CopyChanged(_)
             | DialogState::RemoveFromWorkspace(_)
             | DialogState::ImportSkills(_)
+            | DialogState::InstallPlugin(_)
             | DialogState::FirstImport
             | DialogState::SkillDetail(_)
-            | DialogState::SkillPicker(_) => false,
+            | DialogState::SkillPicker(_)
+            | DialogState::UninstallPlugin(_) => false,
         }
     }
 
@@ -86,6 +94,7 @@ impl DialogState {
             | DialogState::DeleteFolder(_)
             | DialogState::CopiesReview(_)
             | DialogState::ImportSkills(_)
+            | DialogState::InstallPlugin(_)
             | DialogState::FirstImport
             | DialogState::DeletePreset(_)
             | DialogState::FirstLaunch(_)
@@ -93,6 +102,7 @@ impl DialogState {
             | DialogState::RemoveRepository(_)
             | DialogState::RemoveWorkspace(_)
             | DialogState::SkillDetail(_)
+            | DialogState::UninstallPlugin(_)
             | DialogState::UpdateReview(_) => false,
         };
         if done {
@@ -116,6 +126,7 @@ pub(crate) fn view(
         DialogState::CopiesReview(review) => copies_review::view(s, review, k, layer),
         DialogState::CopyChanged(dialog) => copy_changed::view(s, dialog, k, layer),
         DialogState::ImportSkills(dialog) => import_skills::view(s, dialog, window, k, layer),
+        DialogState::InstallPlugin(pending) => install_plugin::view(s, pending, k, layer),
         DialogState::FirstImport => {
             let first = s.window.as_ref().and_then(|w| w.onboarding.import.as_ref());
             if let Some(list) = first {
@@ -131,6 +142,7 @@ pub(crate) fn view(
         DialogState::RemoveWorkspace(dialog) => remove_workspace::view(s, dialog, k, layer),
         DialogState::SkillDetail(detail) => skill_detail::view(s, detail, window, k, layer),
         DialogState::SkillPicker(picker) => skill_picker::view(s, picker, window, k, layer),
+        DialogState::UninstallPlugin(dialog) => uninstall_plugin::view(s, dialog, k, layer),
         DialogState::UpdateReview(dialog) => update_review::view(s, dialog, window, k, layer),
     }
 }

@@ -18,17 +18,18 @@ pub(crate) struct Copied {
 /// The block keyed `key` holding `command`; `after` runs once Copy put it on the clipboard.
 pub(crate) fn command(
     s: &State,
-    key: &'static str,
+    key: &str,
     command: &str,
     after: impl Fn(&mut State) + 'static,
     k: &Kit,
 ) -> El {
     let copied = s.window.as_ref().and_then(|window| window.copied.as_ref());
     let shown = copied.is_some_and(|copied| copied.key == key);
+    let copied_key = key.to_owned();
     let on_copy = move |s: &mut State, tx: &mut Tx| {
         if let Some(window) = &mut s.window {
             window.copied = Some(Copied {
-                key: key.to_owned(),
+                key: copied_key.clone(),
                 due: tx.clock() + CopyButton::DEFAULT_DURATION,
             });
         }

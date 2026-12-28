@@ -242,12 +242,14 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         let finished = crate::pages::library::updates::finished(&s.snapshot, &latest).cloned();
         let previous = std::mem::replace(&mut s.snapshot, latest);
         s.images.follow(&s.snapshot);
+        let mut arrived = false;
         if let Some(window) = &mut s.window {
-            if window.nav.follow(&s.snapshot) {
-                window.leave_page();
-            }
+            arrived = window.follow_route(&previous, &s.snapshot);
             window.pages.follow(&s.snapshot);
             window.dialog.follow(&s.snapshot);
+        }
+        if arrived {
+            crate::pages::plugins::opened(s);
         }
         crate::pages::skill::follow(s, &previous);
         crate::onboarding::follow(s, &previous);
@@ -394,11 +396,14 @@ impl State {
             && !window.dialog.holds()
             && step(&mut window.nav)
         {
+            let requested = window.nav.route().clone();
             window.nav.follow(&self.snapshot);
+            crate::pages::plugins::fell_back(window, &requested);
             window.leave_page();
             window.dialog = DialogState::None;
             window.error = None;
             crate::pages::skill::opened(self);
+            crate::pages::plugins::opened(self);
             crate::pages::settings::opened(self);
             crate::pages::explore::opened(self);
         }
@@ -417,6 +422,22 @@ impl WindowState {
             dialog,
             ..Self::default()
         }
+    }
+
+    /// Follows `snapshot` from `previous`: a plugin's page follows its plugin or keeps it, and a
+    /// page whose subject is gone falls back, a plugin's to Library's Plugins tab. Returns whether
+    /// the page changed.
+    fn follow_route(&mut self, previous: &AppSnapshot, snapshot: &AppSnapshot) -> bool {
+        let shown = self.nav.route().clone();
+        if !crate::pages::plugins::follow(self, previous, snapshot) {
+            self.nav.follow(snapshot);
+        }
+        crate::pages::plugins::fell_back(self, &shown);
+        let changed = self.nav.route() != &shown;
+        if changed {
+            self.leave_page();
+        }
+        changed
     }
 
     /// Drops what belongs to the page the window left.

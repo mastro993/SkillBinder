@@ -19,6 +19,7 @@ mod workspaces;
 pub(crate) use chrome::{go_back, go_forward, page_controls, toggle};
 pub(crate) use rows::count;
 
+use crate::snapshot_query::library_total;
 use crate::state::{Route, State};
 use crate::{appearance, preferences};
 use rune::{Cx, El, TextEdit, Tx, col, row};
@@ -107,10 +108,8 @@ pub(super) fn view(s: &State, route: &Route, k: &Kit, cx: &Cx<State>, layer: &mu
     };
     let snapshot = &s.snapshot;
     let explore = nav_row("Explore", &COMPASS, Route::Explore, route, k).key("nav-explore");
-    let skills = snapshot
-        .library
-        .as_ref()
-        .map_or(0, |library| library.library.skills.len());
+    // Library's count includes the plugin skills it lists (A17).
+    let skills = library_total(snapshot);
     let library = SidebarRow::new("Library")
         .icon(&LIBRARIES)
         .detail(rows::count(skills))
@@ -231,9 +230,13 @@ fn nav_row_with(
 }
 
 /// Whether the row opening `row` is selected on `route`: Library is selected on a skill's page
-/// too. Presets are activated in place and never select a page.
+/// and a plugin's pages too. Presets are activated in place and never select a page.
 fn selected(route: &Route, row: &Route) -> bool {
-    route == row || matches!((route, row), (Route::Skill(_), Route::Library))
+    let under_library = matches!(
+        route,
+        Route::Skill(_) | Route::Plugin(_) | Route::PluginSkill(..)
+    );
+    route == row || (under_library && row == &Route::Library)
 }
 
 /// Sync's mark: a spinner while it syncs, and a dot while changes wait for it.

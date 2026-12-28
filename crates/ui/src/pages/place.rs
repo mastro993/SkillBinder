@@ -25,6 +25,7 @@ use crate::skill_list::toolbar::{self, Filters, Segment};
 use crate::skill_list::{self, Fit, plugin_item, skill_menu};
 use crate::snapshot_query::{
     Blank, Entry, PlaceCounts, PlaceEntry, PlaceFilter, PlaceList, PlaceStatus, place_list,
+    plugin_skills, plugins_sharing,
 };
 use crate::state::{State, WindowState};
 use rune::{Cx, El, col, el, text};
@@ -34,7 +35,8 @@ use skillbinder_design::notice::page_notice;
 use skillbinder_design::page;
 use skillbinder_design::status_glyph::Status;
 use skillbinder_design::tokens::{icon as glyph, text as style};
-use skillbinder_proto::{LibrarySnapshot, LibraryView, Skill};
+use skillbinder_proto::{LibrarySnapshot, LibraryView, Plugin, Skill, SkillId};
+use std::collections::BTreeMap;
 
 /// The key of the page's column.
 const COLUMN: &str = "place";
@@ -77,6 +79,8 @@ struct Listing<'a> {
     library: &'a LibrarySnapshot,
     /// The folders the place holds skills in.
     folders: Vec<Entry>,
+    /// The plugins shipping each library skill's slug too, among the plugin skills loaded here.
+    sharing: BTreeMap<&'a SkillId, Vec<&'a Plugin>>,
     fit: Fit,
 }
 
@@ -115,6 +119,7 @@ pub(crate) fn view(
         place: &place,
         library,
         folders: place.folders(&s.snapshot),
+        sharing: plugins_sharing(&s.snapshot, plugin_skills(&s.snapshot, &place)),
         fit,
     };
     let blank = list.blank();
@@ -229,10 +234,18 @@ fn nothing_on(place: &Resolved, k: &Kit) -> El {
 /// the active preset.
 fn library_item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
     let (s, fit) = (listing.s, listing.fit);
+    let plugins = listing
+        .sharing
+        .get(&skill.id)
+        .map_or(&[][..], Vec::as_slice);
+    let also_in = plugin_item::also_in(&skill.id, plugins, false, k);
     let shown = Item {
         skill,
         faded: false,
-        marks: marks::view(listing, skill, k),
+        marks: marks::view(listing, skill, k)
+            .into_iter()
+            .chain(also_in)
+            .collect(),
         folder: None,
         end: end::view(listing, skill, k, layer),
     };

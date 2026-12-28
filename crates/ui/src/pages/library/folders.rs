@@ -1,10 +1,10 @@
-//! The folder tabs in Library's header: All skills, then the folders in their order. A click
+//! The tabs in Library's header: All skills, Plugins, then the folders in their order. A click
 //! chooses a tab. A double-click renames a folder in place: Enter saves, and Escape or leaving
 //! the field cancels. Dragging a tab along the strip moves it, and releasing it saves the order.
 //! Add folder names a new folder in place. A tab's menu renames or deletes its folder. Every
 //! save is the window's short work, refused while anything blocks.
 
-use super::{ask_delete, page};
+use super::{LibraryTab, ask_delete, page};
 use crate::name_field::NameField;
 use crate::pages::{Menu, Pages, close_menu, open_menu};
 use crate::place_popover;
@@ -14,8 +14,8 @@ use crate::snapshot_query::library_folders;
 use crate::state::State;
 use rune::{Cx, Drag, El, Phase, TextEdit, Tx, el, row};
 use rune_kit::{IconButton, IconButtonVariant, Kit, MenuItem, context_menu};
-use skillbinder_design::header_tab::{TabState, header_tab, tab_divider};
-use skillbinder_design::icons::{DELETE, PENCIL_EDIT, PLUS};
+use skillbinder_design::header_tab::{TabState, counted_header_tab, header_tab, tab_divider};
+use skillbinder_design::icons::{DELETE, PENCIL_EDIT, PLUS, PUZZLE};
 use skillbinder_design::library::{FOLDER_FIELD_WIDTH, TILE_GAP};
 use skillbinder_design::tokens::opacity;
 use skillbinder_proto::{Folder, FolderId, LibrarySnapshot, OrganizationChange};
@@ -58,11 +58,11 @@ pub(crate) fn tab_key(tab: Option<&FolderId>) -> String {
     tab.map_or_else(|| "folder-all".to_owned(), |id| format!("folder-{id}"))
 }
 
-/// The tab strip: All skills, a divider, the folders, then the name field or Add folder.
+/// The tab strip: All skills, Plugins, a divider, the folders, then the name field or Add folder.
 pub(super) fn tabs(
     s: &State,
     library: &LibrarySnapshot,
-    tab: Option<&FolderId>,
+    tab: &LibraryTab,
     pages: &Pages,
     k: &Kit,
     cx: &Cx<State>,
@@ -85,7 +85,8 @@ pub(super) fn tabs(
         }
         let slot = cx.layout(&tab_key(Some(&id))).map_or(0.0, |rect| rect[0]);
         let offset = folders.order.offset(&id, slot);
-        let drawn = folder_tab(folder, tab == Some(&id), spans.clone(), k).offset(offset, 0.0);
+        let chosen = tab == &LibraryTab::Folder(id.clone());
+        let drawn = folder_tab(folder, chosen, spans.clone(), k).offset(offset, 0.0);
         Some(menu(
             s,
             library,
@@ -102,7 +103,7 @@ pub(super) fn tabs(
         .as_ref()
         .filter(|name| stored.iter().all(|folder| folder.name != name.trim()));
     let creating = saving.map(|name| {
-        tab_button(name, None, false, k)
+        tab_button(name, LibraryTab::All, false, k)
             .key("folder-creating")
             .opacity(opacity::DISABLED)
     });
@@ -123,7 +124,11 @@ pub(super) fn tabs(
         .label("Folders")
         .gap(TILE_GAP)
         .items_center()
-        .child(tab_button("All skills", None, tab.is_none(), k).key(tab_key(None)))
+        .child(
+            tab_button("All skills", LibraryTab::All, tab == &LibraryTab::All, k)
+                .key(tab_key(None)),
+        )
+        .child(plugins_tab(s, tab == &LibraryTab::Plugins, k))
         .child(tab_divider(k))
         .children(tabs)
         .children(creating)
@@ -137,20 +142,35 @@ pub(super) fn tabs(
         .child(strip)
 }
 
-/// A tab: the chosen one filled, the others ghost. Choosing it closes the place popover.
-fn tab_button(name: &str, id: Option<&FolderId>, selected: bool, k: &Kit) -> El {
-    let tab = id.cloned();
-    let state = match selected {
+/// A tab: the chosen one filled, the others ghost.
+fn tab_button(name: &str, tab: LibraryTab, selected: bool, k: &Kit) -> El {
+    header_tab(name, tab_state(selected), choose(tab), k)
+}
+
+/// The Plugins tab, with the puzzle glyph and the number of plugins; it shows with no plugin agent
+/// chosen too.
+fn plugins_tab(s: &State, selected: bool, k: &Kit) -> El {
+    let count = ("library-plugins-count", s.snapshot.plugins.plugins.len());
+    let choose = choose(LibraryTab::Plugins);
+    counted_header_tab("Plugins", &PUZZLE, count, tab_state(selected), choose, k)
+        .key("library-plugins")
+}
+
+fn tab_state(selected: bool) -> TabState {
+    match selected {
         true => TabState::Selected,
         false => TabState::Idle,
-    };
-    let choose = move |s: &mut State, _: &mut Tx| {
+    }
+}
+
+/// Choosing `tab`, which closes the place popover.
+fn choose(tab: LibraryTab) -> impl Fn(&mut State, &mut Tx) + 'static {
+    move |s: &mut State, _: &mut Tx| {
         if let Some(page) = page(s) {
             page.tab = tab.clone();
         }
         place_popover::close(s);
-    };
-    header_tab(name, state, choose, k)
+    }
 }
 
 /// A folder's tab, which a double-click renames and a drag moves among the `spans` the tabs
@@ -162,7 +182,7 @@ fn folder_tab(
     k: &Kit,
 ) -> El {
     let (id, name) = (folder.id.clone(), folder.name.clone());
-    tab_button(&folder.name, Some(&folder.id), selected, k)
+    tab_button(&folder.name, LibraryTab::Folder(id.clone()), selected, k)
         .key(tab_key(Some(&folder.id)))
         .on_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| {
             if drag.phase == Phase::Down && drag.clicks >= 2 {

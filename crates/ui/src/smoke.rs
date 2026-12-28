@@ -8,6 +8,7 @@ mod explore;
 mod import;
 mod library;
 mod place;
+mod plugin;
 mod settings;
 mod skill;
 mod strip;
@@ -137,6 +138,8 @@ fn steps(route: &Route) -> Option<Steps> {
         Route::Skill(_) => Some(skill::steps),
         Route::Workspace(_) => Some(place::workspace),
         Route::Agent(_) | Route::Universal => Some(place::steps),
+        Route::Plugin(_) => Some(plugin::steps),
+        Route::PluginSkill(..) => Some(plugin::skill),
         Route::Settings => Some(settings::steps),
         Route::Sync => None,
     }
@@ -149,6 +152,7 @@ fn routes(snapshot: &AppSnapshot) -> Vec<Route> {
         Some(Route::Library),
         Some(Route::Explore),
         skills.map(|skill| Route::Skill(skill.id.clone())).next(),
+        (snapshot.plugins.plugins.first()).map(|plugin| Route::Plugin(plugin.id.clone())),
         (snapshot.workspaces.first()).map(|workspace| Route::Workspace(workspace.id.clone())),
         (!universal.is_empty()).then_some(Route::Universal),
         others.first().map(|agent| Route::Agent(agent.id.clone())),
