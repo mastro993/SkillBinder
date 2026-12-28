@@ -1,5 +1,81 @@
-use super::held_from;
-use skillbinder_proto::{AppSnapshot, SkillsShResult, normalized_url};
+//! What Explore shows of skills.sh during a search, derived from the snapshot alone: where its
+//! search stands, its results without the skills already shown, and "In library" for a result
+//! whose folder is not resolved yet.
+
+use super::{Found, Local, held_from};
+use skillbinder_proto::{
+    AppSnapshot, CatalogState, Resolution, SkillsShResult, SkillsShState, normalized_url,
+    result_key,
+};
+
+/// Where skills.sh stands for the search shown.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Remote<'a> {
+    /// Nothing is asked: the search is shorter than two characters.
+    Idle,
+    /// Its answer is on its way: the pause before asking, or the request.
+    Searching,
+    /// Its results in its order, without the skills the local results show.
+    Results(Vec<Found<'a>>),
+    /// The catalog is offline, or skills.sh could not be reached.
+    NeedsConnection,
+    /// skills.sh answered with an error or something the app cannot read.
+    Unavailable,
+}
+
+impl Remote<'_> {
+    /// The count its chip shows, once it answered.
+    pub(crate) fn count(&self) -> Option<usize> {
+        match self {
+            Self::Results(found) => Some(found.len()),
+            Self::Idle | Self::Searching | Self::NeedsConnection | Self::Unavailable => None,
+        }
+    }
+}
+
+/// skills.sh for `search`, already trimmed and lowercased, beside the matches of the catalog and
+/// your repositories.
+pub(crate) fn remote<'a>(snapshot: &'a AppSnapshot, local: Local<'_>, search: &str) -> Remote<'a> {
+    if search.chars().count() < 2 {
+        return Remote::Idle;
+    }
+    if snapshot.explore.state == CatalogState::Offline {
+        return Remote::NeedsConnection;
+    }
+    let skills_sh = &snapshot.explore.skills_sh;
+    if skills_sh.query != search {
+        return Remote::Searching;
+    }
+    match &skills_sh.state {
+        SkillsShState::Idle | SkillsShState::Searching => Remote::Searching,
+        SkillsShState::NeedsConnection => Remote::NeedsConnection,
+        SkillsShState::Unavailable => Remote::Unavailable,
+        SkillsShState::Results(results) => {
+            let shown: Vec<_> = local
+                .results(search, None)
+                .into_iter()
+                .map(|skill| (normalized_url(&skill.source.url), skill.key.as_str()))
+                .collect();
+            Remote::Results(
+                results
+                    .iter()
+                    .map(|result| resolved(snapshot, result))
+                    .filter(|found| !shown.contains(&found.identity()))
+                    .collect(),
+            )
+        }
+    }
+}
+
+/// `result` as its row shows it.
+fn resolved<'a>(snapshot: &'a AppSnapshot, result: &'a SkillsShResult) -> Found<'a> {
+    match snapshot.explore.resolutions.get(&result_key(result)) {
+        Some(Resolution::Resolved(skill)) => Found::Skill(skill.as_ref()),
+        Some(Resolution::Resolving | Resolution::NotFound | Resolution::Failed) | None => {
+            Found::Result(result)
+        }
+    }
+}
 
 /// Whether the library holds `result`'s `skillId` from its repository, before its folder is
 /// known.

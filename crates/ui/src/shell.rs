@@ -10,7 +10,7 @@ mod tests;
 
 use crate::dialogs::DialogState;
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
-use crate::pages::{library, place, settings, skill};
+use crate::pages::{explore, library, place, settings, skill};
 use crate::place::Place;
 use crate::state::{Route, State, WindowState};
 use crate::{appearance, dialogs, notices, onboarding, strip, toasts};
@@ -142,13 +142,14 @@ fn page(
     layer: &mut Vec<El>,
 ) -> Page {
     match route {
+        Route::Explore => explore::view(s, window, k),
         Route::Library => library::view(s, window, k, cx, layer),
         Route::Skill(id) => skill::view(s, window, id, k, layer),
         Route::Workspace(id) => place::view(s, window, &Place::Workspace(id.clone()), k, cx, layer),
         Route::Agent(id) => place::view(s, window, &Place::Agent(id.clone()), k, cx, layer),
         Route::Universal => place::view(s, window, &Place::Universal, k, cx, layer),
         Route::Settings => settings::view(s, window, k, layer),
-        Route::Explore | Route::Sync => Page::plain(unported(&title(s, route), k)),
+        Route::Sync => Page::plain(unported(&title(s, route), k)),
     }
 }
 

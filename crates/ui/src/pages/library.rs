@@ -9,14 +9,17 @@ pub(crate) mod copies;
 pub(crate) mod dates;
 mod folders;
 mod list;
+mod reveal;
 pub(crate) mod targets;
 #[cfg(test)]
 mod tests;
 pub(crate) mod updates;
 
 pub(crate) use folders::tab_key;
+pub(crate) use reveal::reveal;
 
 use crate::dialogs::{DeleteFolder, DialogState, import_skills};
+use crate::flash::Flash;
 use crate::presets::active_preset;
 use crate::shell::Page;
 use crate::skill_list::toolbar::{self, Filters, Segment};
@@ -46,12 +49,15 @@ pub(crate) struct LibraryPage {
     pub(crate) tab: Option<FolderId>,
     pub(crate) filter: LibraryFilter,
     pub(crate) folders: folders::Folders,
+    /// The skill Show in Library marks, until the window leaves the page.
+    flash: Option<Flash>,
 }
 
 impl LibraryPage {
-    /// The window left Library: a folder edit ends.
+    /// The window left Library: a folder edit ends, and no skill is marked.
     pub(crate) fn leave(&mut self) {
         self.folders.end_edit();
+        self.flash = None;
     }
 }
 

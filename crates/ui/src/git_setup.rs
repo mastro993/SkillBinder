@@ -8,7 +8,7 @@ mod tests;
 mod view;
 
 pub(crate) use flow::{check_now, follow, tick};
-pub(crate) use view::{button, command_box, status_line};
+pub(crate) use view::{button, command_box, line_button, status_line};
 
 use skillbinder_proto::{Bootstrap, GitInstall};
 use std::time::Duration;

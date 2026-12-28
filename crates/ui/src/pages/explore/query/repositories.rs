@@ -32,12 +32,20 @@ pub(crate) fn installable(snapshot: &AppSnapshot, repository: &Repository) -> us
         .count()
 }
 
+/// The row's summary of an ended Install all: "Installed 14", or "Installed 13 · 1 failed".
+pub(crate) fn summary(outcome: &InstallAllOutcome) -> String {
+    match outcome.failed.len() {
+        0 => format!("Installed {}", outcome.installed.len()),
+        failed => format!("Installed {} · {failed} failed", outcome.installed.len()),
+    }
+}
+
 /// The toast of an ended Install all: "Installed 14 skills", or "Installed 13 · 1 failed".
 pub(crate) fn toast(outcome: &InstallAllOutcome) -> String {
     match (outcome.installed.len(), outcome.failed.len()) {
         (1, 0) => "Installed 1 skill".to_owned(),
         (installed, 0) => format!("Installed {installed} skills"),
-        (installed, failed) => format!("Installed {installed} · {failed} failed"),
+        _ => summary(outcome),
     }
 }
 

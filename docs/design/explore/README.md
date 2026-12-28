@@ -1,6 +1,6 @@
 # Explore design reference
 
-This folder holds the four prototypes the user approved on 2026-11-19 for [the explore-and-install spec](../../specs/explore-and-install.md). Build the same layout, hierarchy, copy, icons, states, and behavior, using GPUI Kit components and the design system's components first, styled through their public API. Small visual differences from Kit's defaults are fine. The rules are in [decisions.md](decisions.md), and the Mobbin references behind each variant are in [references.md](references.md). Where a prototype and decisions.md disagree, decisions.md holds. Paths below are relative to this folder.
+This folder holds the four prototypes the user approved on 2026-11-19 for [the explore-and-install spec](../../specs/explore-and-install.md). Build the same layout, hierarchy, copy, icons, states, and behavior, using rune-kit's components and the design system's first, styled through their public API. Small visual differences from rune-kit's defaults are fine. The rules are in [decisions.md](decisions.md), and the Mobbin references behind each variant are in [references.md](references.md). Where a prototype and decisions.md disagree, decisions.md holds. Paths below are relative to this folder.
 
 ## Chosen variants
 
@@ -55,42 +55,44 @@ The link glyph beside the repository is the kit's hand-drawn `link` from `NEW_IC
 
 ## Component map
 
+The page is `crates/ui/src/pages/explore.rs` and its folder; the dialogs are `skill_detail`, `add_repository`, and `remove_repository` in `crates/ui/src/dialogs/`. Lowercase names are functions of `crates/design` ([README](../../../crates/design/README.md)).
+
 | Element | Renders with |
 |---|---|
-| Sidebar row | The first `nav_row`, with the `compass` glyph, already registered |
-| Search field | `SearchField`, placeholder "Search skills", filling the toolbar row (`library::TOOLBAR_HEIGHT`) |
-| Section headers | `SectionHeader` through `custom`, with an `Icon` glyph before the label; Add repository in its `action` |
-| Trending and result cards | New `SkillCard` organism, lifted from Library's tile: a `Surface` at `Level::Flat` in a grid on Library's grid metrics (`library::GRID_MIN`, `GRID_GAP`, `TILE_PADDING`, `TILE_GAP`). **Ask before building.** |
-| Result rows | `ListRow` in a `CardList`; Install in the row's trailing slot, so its clicks stay out of the row |
-| Install | `Button` `Secondary` `Sm`, with Kit's loading state and "Installing" while it runs; `inactive` with a `tooltip` for a collision or a missing Git |
-| In library | `Icon` `check` `Xs` and `Text` `caption`, muted |
-| Installs this week | `Icon` `fire` `Xs` in the warning text tone and `Text` `caption`, muted, with a `tooltip` |
-| Source tag | A Kit `Avatar` (creator), or the `github` glyph, `lock` for an SSH or scp-style URL, or `globe` for skills.sh, and `Text` `caption`, muted, with a `tooltip` naming the repository |
-| Source chips | `ToggleChip`, on while picked, each with its `Count` |
-| Creator chip | A `Surface` `Flat` button holding a Kit `Avatar`, the name, and "N skills"; in a horizontal scroll row |
-| Creator avatar | Kit `Avatar` with `name` (initials fallback) and `src` set to the cached local image, as the workspace image icons do (`workspace_icons.rs`) |
-| Scope header | Kit `Avatar` or glyph tile, `Text` title and muted subtitle, `Button::close` labeled "Clear filter" |
-| New mark | `Chip` `ChipVariant::Accent`, "New", added to `name_marks` in `library_items.rs` |
-| Offline line | `Notice` muted, with the `cloud` glyph |
-| Install Git line | `Notice` muted, with the `git-branch` glyph, and `Button` `Secondary` `Sm` running the app's existing Install Git action (`without_git.rs`) |
-| Install error line | `Notice` `Status::Danger`, with the `alert-circle` glyph |
-| Unavailable and no results | `EmptyState` with the `cloud` or `search` glyph and an outline Retry or Clear search |
-| Searching skills.sh | `Spinner` and `Text` `caption`, muted |
-| Detail dialog | Kit `Dialog` through the app's dialog state, framed by `DialogFrame` at `DialogSize::Window` (the Import skills dialog's size); `DialogHeader` with the name and Install, and its close button. Body, scrolled by the dialog as one: the description and SKILL.md beside a sidebar (`explore::DETAIL_SIDEBAR`) `explore::DETAIL_COLUMN_GAP` apart with no rule, holding About, Files, and Details as `Surface` `Flat` cards; Details lists each field's `caption` label over its value, a list as `Chip` `Neutral` in `mono-sm` |
-| Detail meta links | `Button` `Ghost` `Sm`: creator (`Avatar` and name), repository (glyph, `owner/repo`, link glyph) |
-| File list | Kit `tree` with the `folder`, `book`, and `code` glyphs and `chevron-right`; folder counts as `Count` |
-| SKILL.md | Kit `TextView::markdown`; Kit `Skeleton` lines while it loads |
-| Repository rows | `ListRow` in a `CardList`: a glyph tile leading, title `owner/repo` with `chevron-right`, subtitle "N skills" and the URL in `mono-sm`; trailing Install all and a ghost `delete` `Button` labeled "Remove <owner/repo>". Expanded skills are indented `ListRow`s |
-| Install all | `Button` `Secondary` `Sm`; while running, `Spinner` and `Text` `caption` with tabular figures; the summary as `Notice`, danger when an install failed |
-| Add repository dialog | `DialogFrame` `Standard` with `DialogHeader` "Add repository" and `DialogFooter` (Cancel, primary Add); Kit `Input` in `mono-sm`; status lines as `Notice`; the found slugs in a flat `Surface` of `mono-sm` lines, scrolling past five |
-| Remove confirmation | `DialogFrame` `Compact`, `DialogFooter` with a danger Remove |
-| Toasts | Kit `Notification` through `toasts.rs`. "Show in Library" is a new action beside its Undo |
+| Sidebar row | The first navigation row, with the compass glyph |
+| Search field | rune-kit's `TextInput`, placeholder "Search skills", in the toolbar row (`library::TOOLBAR_HEIGHT`) |
+| Section headers | `glyph_section_header`, with Add repository as its action |
+| Trending and result cards | `skill_card`, which Library's tiles share, in a grid on Library's metrics (`library::GRID_MIN`, `GRID_GAP`) |
+| Result rows | Rows in a `card_list` on Library's row metrics; Install at the row's end, so its clicks stay out of the row |
+| Install | rune-kit's small outline `Button`, with its loading state and "Installing" while it runs; disabled with a tooltip for a collision or a missing Git |
+| In library | The check glyph and `caption` text, muted |
+| Installs this week | The fire glyph in the warning text tone and `caption` text, muted, with a tooltip |
+| Source tag | An `avatar` (creator), or the github glyph, lock for an SSH or scp-style URL, or globe for skills.sh, and `caption` text, muted, with a tooltip naming the repository |
+| Source chips | `ToggleChip`, on while picked, each with its count |
+| Creator chip | A flat button holding an `avatar`, the name, and "N skills"; in a horizontal scroll row |
+| Creator avatar | `avatar`: the cached local image, decoded as the workspace images are (`crates/ui/src/images.rs`), or initials |
+| Scope header | An `avatar` or a glyph tile, the title, a muted subtitle, and an `IconButton` labeled "Clear filter" |
+| New mark | `chip` in the accent tone, "New", from `skill_list/marks.rs` |
+| Offline line | `glyph_notice` with the cloud glyph |
+| Install Git line | `glyph_notice` with the git-branch glyph, and the app's Install Git action (`git_setup/view.rs`) |
+| Install error line | `danger_notice` |
+| Unavailable and no results | `EmptyState` with the cloud or search glyph and an outline Retry or Clear search |
+| Searching skills.sh | `working_notice` |
+| Detail dialog | rune-kit's `Dialog` at the Import skills dialog's size (`dialog::window_sized`), its header holding the name, Install, and Close. Under it, scrolled as one, the description and SKILL.md beside a sidebar (`explore::DETAIL_SIDEBAR`) `explore::DETAIL_COLUMN_GAP` apart with no rule, holding About, Files, and Details as flat cards; Details lists each field's `caption` label over its value, a list as neutral `chip`s |
+| Detail meta links | rune-kit's small ghost `Button`: creator (`avatar` and name), repository (glyph and `owner/repo`) |
+| File list | rune-kit's `Tree` with the folder, book, and code glyphs; each folder with its count |
+| SKILL.md | `untrusted_markdown`, after `without_frontmatter`; rune-kit's `Skeleton` lines while it loads |
+| Repository rows | Rows in a `card_list`: a glyph tile, `owner/repo` with a chevron, "N skills" and the URL in mono, then Install all and an `IconButton` labeled "Remove <owner/repo>". Expanded skills are indented rows (`explore::REPOSITORY_INDENT`) |
+| Install all | rune-kit's small outline `Button`; while running, `Spinner` and `caption` text with tabular figures; then the summary, danger when an install failed |
+| Add repository dialog | rune-kit's `Dialog` with Cancel and a primary Add; its `TextInput` in mono; notices as status lines; the found slugs in a flat list of mono lines, scrolling past five |
+| Remove confirmation | rune-kit's `Dialog` at `dialog::CONFIRM_WIDTH`, with a danger Remove |
+| Toasts | `crates/ui/src/toasts.rs`, with Show in Library or Undo as the action |
 
-Glyphs: compass, fire, people (UserGroupIcon), git-branch, github, globe, cloud, check, alert-circle, plus, delete, close, folder, book, code, chevron-right, and lock (SquareLock02Icon) are retained and registered in `crates/ui/src/assets.rs`. The link glyph is not retained. Adding the Hugeicons link artwork needs its asset and an inventory entry, and **asks before building**. Until then, the repository link shows the github glyph with the tooltip "Open in browser".
+Glyphs: compass, fire, people (UserGroupIcon), git-branch, github, globe, cloud, check, alert-circle, plus, delete, close, folder, book, code, chevron-right, and lock (SquareLock02Icon) are retained and registered in `crates/design/src/icons.rs`. The link glyph is not retained, and adding it needs its Hugeicons asset and an inventory entry; until then, the repository link shows the github glyph with the tooltip "Open in browser".
 
 ## Tokens
 
-Every color, size, radius, and shadow uses existing `skillbinder_design` and Kit tokens. Muted foreground is for descriptions, counts, meta, and quiet lines; the accent soft fill and its text tone for the New chip; the warning text tone for the fire glyph; the danger text tone for error lines and a failed summary; `muted` for the glyph tiles and the skeleton; `hairline` for dividers. No new token is added. The page's own measurements, such as the detail dialog's 260-point sidebar, the creator chip's width, the avatar sizes (14, 16, 28, and 32), and the skill rows' indent under a repository, go in a new `crates/design/src/explore.rs` feature module as aliases of scale tokens. A measurement no scale token matches is listed as an exception in [off-token.md](../../design-system/off-token.md#exceptions).
+Every color, size, radius, and shadow uses existing `skillbinder_design` tokens. Muted foreground is for descriptions, counts, meta, and quiet lines; the accent soft fill and its text tone for the New chip; the warning text tone for the fire glyph; the danger text tone for error lines and a failed summary; `muted` for the glyph tiles and the skeleton; `hairline` for dividers. No new token is added. The page's own measurements, such as the detail dialog's 260-point sidebar, the creator chip's width, the avatar sizes (14, 16, 28, and 32), and the skill rows' indent under a repository, are in `crates/design/src/explore.rs` as aliases of scale tokens. A measurement no scale token matches is listed as an exception in [off-token.md](../../design-system/off-token.md#exceptions).
 
 ## Copy
 

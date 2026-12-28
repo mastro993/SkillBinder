@@ -11,8 +11,8 @@ use crate::tray::fake::FakeTray;
 use rune::rune_json::Value;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use skillbinder_client::Client;
-use skillbinder_engine::{Engine, EngineConfig, Logger};
-use skillbinder_proto::AppSnapshot;
+use skillbinder_engine::{Engine, EngineConfig, GitSearch, Logger};
+use skillbinder_proto::{AppSnapshot, PreviewState};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -43,6 +43,12 @@ impl World {
     /// The app showing what its engine publishes.
     pub(crate) fn live() -> Self {
         Self::new(None, Launch::Window, FakeTray::default())
+    }
+
+    /// The app showing what its engine publishes, on an engine `configure` changed.
+    pub(crate) fn configured(configure: Configure) -> Self {
+        let tray = FakeTray::default();
+        Self::open(folder(), None, Launch::Window, tray, (true, configure))
     }
 
     /// The app at its first launch, before onboarding, on an engine `configure` changed.
@@ -81,6 +87,14 @@ impl World {
     /// The app showing only `snapshot`, whatever its engine publishes.
     pub(crate) fn showing(snapshot: AppSnapshot) -> Self {
         Self::new(Some(snapshot), Launch::Window, FakeTray::default())
+    }
+
+    /// [`World::showing`] in a window `size` wide and tall.
+    pub(crate) fn showing_in(size: (f32, f32), snapshot: AppSnapshot) -> Self {
+        let mut world = Self::showing(snapshot);
+        world.rt.set_viewport(size, 1.0);
+        world.frame();
+        world
     }
 
     fn new(fixture: Option<AppSnapshot>, launch: Launch, tray: FakeTray) -> Self {
@@ -127,12 +141,20 @@ impl World {
             .unwrap_or_else(|error| failed(&error));
         let path = folder.path();
         let mut config = EngineConfig::isolated(path.join("data"), path.join("home"));
+        // An app showing a fixture's snapshot must never have its engine fetch what it names.
+        let offline = onboard && fixture.is_some();
+        if offline {
+            config.git_search = GitSearch::Directory(path.join("no-git"));
+        }
         configure(&mut config);
         let log = Logger::open_session(&config).unwrap_or_else(|error| failed(&error));
         let engine = Engine::open(config, log).unwrap_or_else(|error| failed(&error));
         let client = runtime
             .block_on(async {
                 if onboard {
+                    if offline {
+                        engine.skip_git().await?;
+                    }
                     engine
                         .choose_agents(BTreeSet::new(), BTreeSet::new())
                         .await?;
@@ -174,6 +196,12 @@ impl World {
     pub(crate) fn scans(&self) -> impl Fn() -> u64 + use<> {
         let engine = self.engine.clone();
         move || engine.completed_scans().unwrap_or_default()
+    }
+
+    /// How the engine's open preview goes, whatever snapshot the app shows.
+    pub(crate) fn engine_preview(&self) -> Option<PreviewState> {
+        let preview = self.engine.current_explore().preview;
+        preview.map(|preview| preview.state)
     }
 
     /// How many times the app's quit hook ran.

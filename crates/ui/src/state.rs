@@ -10,10 +10,11 @@ pub(crate) use nav::{Nav, Route};
 pub(crate) use ui::Ui;
 
 use crate::dialogs::DialogState;
+use crate::dialogs::skill_detail::Preview;
+use crate::images::Images;
 use crate::pages::Pages;
 use crate::shell::sidebar;
 use crate::tray::{self, ShowIcon, TrayState};
-use crate::workspace_icon::Images;
 use rune::machine::Seq;
 use rune::{App, AppHandle, AppSpec, CloseResponse, ColorScheme, MenuItem, Titlebar, Tx, Waker};
 use rune_kit::diff::DiffState;
@@ -69,10 +70,12 @@ pub struct State {
     pub(crate) said: crate::notices::Said,
     /// The global skill directories whose agents Settings turned off since launch.
     pub(crate) agents_turned_off: BTreeSet<String>,
-    /// Workspace image icons, decoded off the UI thread.
+    /// Workspaces' icons and creators' avatars, decoded off the UI thread.
     pub(crate) images: Images,
     /// The changes the update review shows, or showed last.
     pub(crate) diff: DiffState,
+    /// The preview Explore's detail dialog shows, or showed last.
+    pub(crate) preview: Preview,
     /// Commands connected now, and requests still running (ADR 0022).
     pub(crate) connected: usize,
     open_failed: Option<String>,
@@ -182,6 +185,7 @@ pub(crate) fn app_on(
         agents_turned_off: BTreeSet::new(),
         images: Images::default(),
         diff: DiffState::default(),
+        preview: Preview::default(),
         connected: 0,
         open_failed: None,
         opening: launch == Launch::Window,
@@ -231,6 +235,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         fail_launch(s, &reason, tx);
         return false;
     }
+    s.images.settle();
     let latest = s.svc.snapshots.borrow().clone();
     let changed = !Arc::ptr_eq(&latest, &s.snapshot);
     if changed {
@@ -264,9 +269,12 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let stepped = crate::onboarding::tick(s, clock, tx);
     crate::git_setup::tick(s, clock, tx);
     let uncopied = crate::copied::tick(s, clock, tx);
+    crate::pages::explore::tick(s, clock, tx);
+    let lists = crate::dialogs::add_repository::tick(s, clock, tx);
+    crate::dialogs::skill_detail::follow(s);
     crate::appearance::follow(s);
     tray::follow(s);
-    changed || moved || prompted || stepped || uncopied
+    changed || moved || prompted || stepped || uncopied || lists
 }
 
 /// The window gained or lost the focus. Regaining it refreshes the app, as launch does, since
@@ -392,6 +400,7 @@ impl State {
             window.error = None;
             crate::pages::skill::opened(self);
             crate::pages::settings::opened(self);
+            crate::pages::explore::opened(self);
         }
     }
 }

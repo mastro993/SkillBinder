@@ -225,12 +225,15 @@ pub(crate) fn prompt(s: &mut State) -> bool {
             window.asked.extend(taken);
             took
         }
-        DialogState::CopyChanged(_)
+        DialogState::AddRepository(_)
+        | DialogState::CopyChanged(_)
         | DialogState::DeleteFolder(_)
         | DialogState::DeletePreset(_)
         | DialogState::FirstLaunch(_)
         | DialogState::RemoveFromWorkspace(_)
+        | DialogState::RemoveRepository(_)
         | DialogState::RemoveWorkspace(_)
+        | DialogState::SkillDetail(_)
         | DialogState::SkillPicker(_)
         | DialogState::UpdateReview(_)
         | DialogState::ImportSkills(_)

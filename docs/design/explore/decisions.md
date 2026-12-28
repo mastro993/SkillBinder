@@ -5,7 +5,7 @@ The user settled these on 2026-11-19 in a feature-design session. Behavior comes
 ## General
 
 - **G1** The page is **Explore**: the first row of the sidebar, above Library, with the Hugeicons compass glyph. The app still opens on Library *(assumption)*. Never "Discover" or "Discovery" (ADR 0008 retired that page).
-- **G2** Build with GPUI Kit components first, styled through their public API, and the design system's components (`crates/design/README.md`). The prototypes are a design reference, not pixel specs.
+- **G2** Build with rune-kit's components first, styled through their public API, and the design system's components (`crates/design/README.md`). The prototypes are a design reference, not pixel specs.
 - **G3** Glossary terms: **install** (getting a skill from its source into the library), **catalog** (the curated list SkillBinder publishes), **creator** (a GitHub owner, such as anthropics or mattpocock), **repository** (a Git repository the user added), **trending**, **in library**, **New**. Never "store", "marketplace", "download", or "import" for this.
 - **G4** Installing puts the skill in the library only: inactive, in no preset and no workspace. Nothing is written to your agents or workspaces.
 
@@ -63,7 +63,7 @@ The user picked these on 2026-11-19. [README.md](README.md) describes each one a
 - Explore page B "Rail + list": an inner rail of sources beside dense rows, with search in the header.
 - Explore page C "Tabs + chips": Trending, Creators, and Repositories tabs beside search, over a card grid.
 - Skill detail B "Split pane": the list on the left and the detail filling the rest, always shown.
-- Skill detail C "Large dialog": a Kit dialog at the Import skills dialog's size, facts and files left, SKILL.md right.
+- Skill detail C "Large dialog": a dialog at the Import skills dialog's size, facts and files left, SKILL.md right.
 - Repositories B "Settings list": the list lives in Settings › Repositories, and Explore shows repositories only in its source filter.
 - Repositories C "Source menu": the source filter's menu lists repositories and creators, with an inline URL field at its foot.
 - New mark B "Glyph mark": a sparkles glyph beside the name, like the update glyph, with the tooltip "New".

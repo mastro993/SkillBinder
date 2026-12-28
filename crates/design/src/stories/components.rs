@@ -1,6 +1,7 @@
 //! The stories of the catalog's components that are not tokens, each drawn from the kit alone.
 
 use super::story;
+use crate::avatar::avatar;
 use crate::avatar_stack::avatar_stack;
 use crate::breadcrumb::{breadcrumb, crumb};
 use crate::card_list::card_list;
@@ -9,19 +10,19 @@ use crate::code_block::code_block;
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::EmptyState;
 use crate::header_tab::{TabState, header_tab, tab_divider};
-use crate::icons::{ALERT_CIRCLE, FOLDER, LAYERS, PLUS, UPLOAD_CIRCLE};
+use crate::icons::{ALERT_CIRCLE, FIRE, FOLDER, LAYERS, PLUS, UPLOAD_CIRCLE};
 use crate::library::AVATAR_LIMIT;
 use crate::list_row::ListRow;
 use crate::logo::Logo;
 use crate::markdown::skill_file;
-use crate::section_header::section_header;
+use crate::section_header::{glyph_section_header, section_header};
 use crate::select_tile::SelectTile;
 use crate::skill_card::skill_card;
 use crate::split_button::SplitButton;
 use crate::status_glyph::{Status, status_glyph};
 use crate::toggle_chip::ToggleChip;
 use crate::tokens::{icon, space, text as style};
-use rune::{El, Icon, col, row, text};
+use rune::{El, Icon, Pixels, col, row, text};
 use rune_kit::diff::DiffState;
 use rune_kit::{Button, ControlSize, Kit, Switch};
 
@@ -53,6 +54,16 @@ pub(super) fn logos(k: &Kit) -> El {
         Logo::Color(&CLAUDE_COLOR).el(icon::LG, tint, true),
     ];
     story(k, row().gap(space::XL).children(each))
+}
+
+/// A creator's avatar at each size Explore draws it, by initials, then as an image.
+pub(super) fn people(k: &Kit) -> El {
+    let image = Pixels::from_rgba(1, 1, vec![0, 119, 182, 255]);
+    let sizes = [icon::SM, space::CONTROL_SM, space::CONTROL_MD];
+    let initials = sizes.map(|size| avatar("Northwind Labs", None, size, k));
+    let image = avatar("Northwind Labs", Some(&image), space::CONTROL_MD, k);
+    let each = initials.into_iter().chain([image]);
+    story(k, row().gap(space::MD).items_center().children(each))
 }
 
 /// Stacks of one, three, and six logos.
@@ -128,14 +139,15 @@ pub(super) fn empty_states(k: &Kit) -> El {
     story(k, sample)
 }
 
-/// A header with and without an action.
+/// A header with and without an action, and one after a glyph.
 pub(super) fn section_headers(k: &Kit) -> El {
     let add = Button::new("Add").build(k);
     let sample = col()
         .w(320.0)
         .gap(space::LG)
         .child(section_header("workspaces", "Workspaces", None, k))
-        .child(section_header("agents", "Your agents", Some(add), k));
+        .child(section_header("agents", "Your agents", Some(add), k))
+        .child(glyph_section_header("trending", &FIRE, "Trending", None, k));
     story(k, sample)
 }
 

@@ -1,6 +1,7 @@
 //! The design system: the tokens `DESIGN.md` specifies, the app's Rune [`Kit`](rune_kit::Kit)
 //! built from them, and feature metrics on the token scales. See the crate README.
 
+pub mod avatar;
 pub mod avatar_stack;
 pub mod breadcrumb;
 pub mod card_list;

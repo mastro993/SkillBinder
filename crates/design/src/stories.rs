@@ -9,8 +9,11 @@ mod tests;
 
 use crate::card_list::card_list;
 use crate::flash::flash;
+use crate::icons::CLOUD;
 use crate::kit::kit;
-use crate::notice::{danger_notice, page_notice, quiet_notice, warning_notice, working_notice};
+use crate::notice::{
+    danger_notice, glyph_notice, page_notice, quiet_notice, warning_notice, working_notice,
+};
 use crate::status_glyph::Status;
 use crate::tokens::{radius, space, text as style};
 use rune::{El, Playground, Story, col, el, text};
@@ -19,11 +22,12 @@ use rune_kit::{Kit, ListRow};
 /// A story drawn from the kit alone, by its playground path.
 type Stateless = (&'static str, fn(&Kit) -> El);
 
-const STORIES: [Stateless; 21] = [
+const STORIES: [Stateless; 22] = [
     ("Tokens/Type", type_levels),
     ("Tokens/Spacing", spacing),
     ("Tokens/Radius", radii),
     ("Atoms/Logo", components::logos),
+    ("Atoms/Avatar", components::people),
     ("Molecules/AvatarStack", components::avatars),
     ("Atoms/Chip", components::chips),
     ("Atoms/ToggleChip", components::toggle_chips),
@@ -106,7 +110,14 @@ fn notices(k: &Kit) -> El {
         ))
         .child(page_notice("ready", Status::Success, "Git is ready", k))
         .child(quiet_notice("old", "Git 2.30.1 is too old", k))
-        .child(working_notice("working", "Checking for Git…", k));
+        .child(working_notice("working", "Checking for Git…", k))
+        .child(glyph_notice(
+            "offline",
+            &CLOUD,
+            style::CAPTION,
+            "Offline · showing the last catalog",
+            k,
+        ));
     story(k, notices)
 }
 
