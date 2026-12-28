@@ -19,6 +19,9 @@ pub(super) fn steps(driver: &Driver) -> Result<(), String> {
         return back(driver);
     };
     driver.press(&format!("plugin-skill-{slug}"))?;
+    driver.expect("the skill opens its page", |s, _| {
+        ensure(shown_skill(s).is_some(), "the plugin's page is still open")
+    })?;
     skill(driver)
 }
 
