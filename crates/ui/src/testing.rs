@@ -89,6 +89,14 @@ impl World {
         Self::new(Some(snapshot), Launch::Window, FakeTray::default())
     }
 
+    /// [`World::showing`] in a window `size` wide and tall.
+    pub(crate) fn showing_in(size: (f32, f32), snapshot: AppSnapshot) -> Self {
+        let mut world = Self::showing(snapshot);
+        world.rt.set_viewport(size, 1.0);
+        world.frame();
+        world
+    }
+
     fn new(fixture: Option<AppSnapshot>, launch: Launch, tray: FakeTray) -> Self {
         Self::open(folder(), fixture, launch, tray, (true, |_| {}))
     }

@@ -15,6 +15,7 @@ use super::DialogState;
 use crate::pages::explore::query::{Found, Offer, preview_state};
 use crate::pages::explore::row_key;
 use crate::state::State;
+use rune::Tx;
 use rune_kit::{FileNode, TreeModel};
 use skillbinder_proto::{CatalogPreview, PreviewState, Resolution, result_key};
 use std::sync::Arc;
@@ -37,8 +38,9 @@ pub(crate) struct Preview {
 }
 
 /// Opens `offer`'s dialog from the card or row keyed `opener`, and fetches its preview, or the
-/// folder of a skills.sh result.
-pub(crate) fn open(s: &mut State, offer: Offer, opener: String) {
+/// folder of a skills.sh result. Close takes the focus, not Install before it, so a key pressed
+/// too long installs nothing.
+pub(crate) fn open(s: &mut State, offer: Offer, opener: String, tx: &mut Tx) {
     let Some(window) = &mut s.window else {
         return;
     };
@@ -51,6 +53,8 @@ pub(crate) fn open(s: &mut State, offer: Offer, opener: String) {
         ..Preview::default()
     };
     window.dialog = DialogState::SkillDetail(Box::new(SkillDetail { offer, opener }));
+    // Kit's keys for the dialog's panel and its close button.
+    tx.focus_when_shown_in("skill-detail-dialog", "close", false);
 }
 
 /// Whether `found`'s dialog is open.

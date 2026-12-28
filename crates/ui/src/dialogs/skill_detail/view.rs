@@ -114,11 +114,7 @@ fn reading<'a>(s: &State, found: Found, preview: Option<&'a PreviewState>) -> Re
 
 /// The wide column: the description, a failed install's error line, then what `reading` says.
 fn page(s: &State, found: Found, reading: Reading, k: &Kit) -> El {
-    let about = match found {
-        Found::Skill(skill) => skill.description.as_str(),
-        Found::Result(_) => "",
-    };
-    let about = (!about.is_empty()).then(|| {
+    let about = found.about().map(|about| {
         text(about)
             .key("explore-detail-description")
             .font(style::BODY_SM)

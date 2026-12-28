@@ -97,11 +97,7 @@ pub(super) fn listed(s: &State, skill: &CatalogSkill, k: &Kit) -> El {
 }
 
 fn skill_row(s: &State, found: Found, key: String, title: El, meta: Option<El>, k: &Kit) -> El {
-    let about = match found {
-        Found::Skill(skill) => Some(skill.description.as_str()),
-        Found::Result(_) => None,
-    };
-    let about = about.filter(|about| !about.is_empty());
+    let about = found.about();
     let about = about.map(|about| description(about, false, k));
     let words = [Some(title), about, meta, install::error_line(s, found, k)];
     let drawn = row()

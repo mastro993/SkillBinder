@@ -44,8 +44,12 @@ pub(super) fn pressable<M>(
 /// returns the focus to it, and which shows it selected behind it.
 pub(super) fn opens(s: &State, drawn: El, key: String, found: Found, k: &Kit) -> El {
     let (offer, opener) = (found.offer(), key.clone());
-    let open = move |s: &mut State| skill_detail::open(s, offer.clone(), opener.clone());
-    let drawn = pressable(drawn, key, found.name(), open).hover_fill(k.c.hover);
+    let open = move |s: &mut State, tx: &mut Tx| {
+        skill_detail::open(s, offer.clone(), opener.clone(), tx);
+    };
+    let drawn = pressable(drawn, key, found.name(), open)
+        .description(found.about().unwrap_or_default())
+        .hover_fill(k.c.hover);
     match skill_detail::shows(s, found) {
         true => drawn.fill(k.c.hover),
         false => drawn,
@@ -78,7 +82,9 @@ pub(crate) fn installs(found: Found, k: &Kit) -> Option<El> {
         .gap(space::XS)
         .items_center()
         .child(icon(&FIRE, glyph::XS).color(k.c.warning.fg).a11y_hidden())
-        .child(caption(label, k))
+        .child(caption(label, k).truncate().shrink().min_w(0.0))
+        .shrink()
+        .min_w(0.0)
         .help(tip);
     Some(shown)
 }
@@ -105,8 +111,8 @@ pub(super) fn card(s: &State, skill: &CatalogSkill, k: &Kit) -> El {
         .w_full()
         .gap(space::SM)
         .items_center()
-        .children(installs(found, k))
-        .child(el().grow(1.0))
+        // The narrowest tile cuts the installs short, never the action.
+        .children(installs(found, k).map(|installs| installs.grow(1.0)))
         .child(install::action(s, found, k));
     let footer = col()
         .grow(1.0)

@@ -74,6 +74,15 @@ impl<'a> Found<'a> {
         }
     }
 
+    /// Its description, none for a result, which skills.sh does not describe.
+    pub(crate) fn about(self) -> Option<&'a str> {
+        match self {
+            Self::Skill(skill) => Some(skill.description.as_str()),
+            Self::Result(_) => None,
+        }
+        .filter(|about| !about.is_empty())
+    }
+
     pub(crate) fn slug(self) -> &'a str {
         match self {
             Self::Skill(skill) => &skill.slug,

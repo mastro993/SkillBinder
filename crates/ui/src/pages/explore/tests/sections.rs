@@ -131,3 +131,24 @@ fn with_no_repository_the_empty_state_alone_offers_to_add_one() {
     assert!(world.shows("explore-add-first-repository"));
     assert!(!world.shows("explore-add-repository"));
 }
+
+#[test]
+fn the_narrowest_tiles_keep_their_action_inside() {
+    let mut world = World::showing_in((860.0, 588.0), world());
+    go(&mut world);
+    let elements = world.rt.elements();
+    let found = |key: &str| {
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("no {key}"))
+    };
+    let end = |e: &rune::ElementInfo| e.rect[0] + e.rect[2];
+    let held = found(&format!("explore-card-{}", key("northwind", "docx")));
+    let mark = elements
+        .iter()
+        .find(|e| e.key.as_deref() == Some("in-library") && e.path.starts_with(&held.path));
+    let mark = mark.unwrap_or_else(|| panic!("docx is in library"));
+    assert!(end(mark) <= end(held), "{:?} in {:?}", mark.rect, held.rect);
+    let card = found(&format!("explore-card-{}", key("lumen", "ui-review")));
+    let install = found(&format!("explore-install-{}", key("lumen", "ui-review")));
+    assert!(end(install) <= end(card));
+}

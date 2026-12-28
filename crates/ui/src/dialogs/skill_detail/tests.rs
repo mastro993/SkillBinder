@@ -79,7 +79,7 @@ fn a_card_opens_the_dialog_loading_and_escape_returns_the_focus() {
     let mut world = explore(world());
     click(&mut world, &card());
     assert_eq!(world.name_of(DIALOG).as_deref(), Some("pdf-tools"));
-    assert!(world.focus_within(DIALOG));
+    assert!(world.focus_within("close"), "not Install");
     let loading = world.name_of("explore-detail-loading");
     assert_eq!(loading.as_deref(), Some("Loading SKILL.md"));
     assert!(world.shows("explore-detail-files"));
@@ -232,9 +232,9 @@ fn listed(resolution: Resolution) -> AppSnapshot {
 #[test]
 fn a_skills_sh_result_shows_its_skill_once_its_folder_is_found() {
     let mut world = explore(listed(Resolution::Resolving));
-    world.rt.update(|s, _| {
+    world.rt.update(|s, tx| {
         let opener = format!("explore-result-{}", result_key(&result()));
-        open(s, Offer::SkillsSh(result()), opener);
+        open(s, Offer::SkillsSh(result()), opener, tx);
     });
     world.frame();
     assert_eq!(world.name_of(DIALOG).as_deref(), Some("pdf-notes"));
