@@ -9,8 +9,8 @@ use crate::chip::{ChipTone, chip};
 use crate::code_block::code_block;
 use crate::diff_view::{SAMPLE, changed_files, diff_view};
 use crate::empty_state::EmptyState;
-use crate::header_tab::{TabState, header_tab, tab_divider};
-use crate::icons::{ALERT_CIRCLE, FIRE, FOLDER, LAYERS, PLUS, UPLOAD_CIRCLE};
+use crate::header_tab::{TabState, counted_header_tab, header_tab, tab_divider};
+use crate::icons::{ALERT_CIRCLE, FIRE, FOLDER, LAYERS, PLUS, PUZZLE, UPLOAD_CIRCLE};
 use crate::library::AVATAR_LIMIT;
 use crate::list_row::ListRow;
 use crate::logo::Logo;
@@ -262,10 +262,20 @@ pub(super) fn diff(state: &DiffState, k: &Kit) -> El {
 /// The chosen tab, one to choose, and an inactive one.
 pub(super) fn header_tabs(k: &Kit) -> El {
     let tab = |name, state| header_tab(name, state, |_: &mut (), _| {}, k).key(name);
+    let count = ("plugins-count", 12);
+    let plugins = counted_header_tab(
+        "Plugins",
+        &PUZZLE,
+        count,
+        TabState::Idle,
+        |_: &mut (), _| {},
+        k,
+    );
     let tabs = row()
         .gap(space::XS)
         .items_center()
         .child(tab("All", TabState::Selected))
+        .child(plugins.key("Plugins"))
         .child(tab_divider(k))
         .child(tab("Agents", TabState::Idle))
         .child(tab("Updates", TabState::Inactive));
