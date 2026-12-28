@@ -6,6 +6,7 @@ pub(crate) mod explore;
 pub(crate) mod import;
 pub(crate) mod library;
 pub(crate) mod place;
+pub(crate) mod settings;
 pub(crate) mod skill;
 pub(crate) mod sync;
 pub(crate) mod workspace;
@@ -24,6 +25,7 @@ pub(crate) struct Pages {
     pub(crate) library: library::LibraryPage,
     pub(crate) place: place::PlacePage,
     pub(crate) skill: skill::SkillPage,
+    pub(crate) settings: settings::SettingsPage,
     /// The skill whose place popover is open, on whichever page shows its trigger.
     pub(crate) popover: Option<SkillId>,
 }
@@ -90,6 +92,7 @@ impl Pages {
         self.menu = None;
         self.library.leave();
         self.place.leave();
+        self.settings.leave();
         self.skill = skill::SkillPage::default();
     }
 }

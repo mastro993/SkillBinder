@@ -15,7 +15,7 @@ The icon appears with `Open SkillBinder` and `Quit SkillBinder`. Closing the win
 - C0.1 **native, all three OS:** with the switch on, closing the window leaves the icon, and the app keeps running. Open SkillBinder opens a window on Library.
 - C0.2 **native macOS:** with the window closed there is no Dock icon and no ⌘-Tab entry. Open SkillBinder brings both back, and the window comes forward.
 - C0.3 **native:** Quit SkillBinder from the menu drains and exits. A staged fixture app update installs, through the same path as ⌘Q (ADR 0018 test install location).
-- C0.4 **native:** Settings › Application › Show in menu bar (macOS), or Show in system tray, off: the icon goes away. Closing the window then quits. On again: the icon returns. The value survives a relaunch.
+- C0.4 **native:** Settings › General › Show in menu bar (macOS), or Show in system tray, off: the icon goes away. Closing the window then quits. On again: the icon returns. The value survives a relaunch.
 - C0.5 **native:** launching SkillBinder a second time while it runs without a window opens the window.
 - C0.6 **native Linux:** with no StatusNotifier host (no AppIndicator extension on GNOME), there is no icon, and closing the window quits. With one (KDE, or GNOME with the extension), C0.1 holds.
 - C0.7 **native Windows:** a left click on the icon opens the window, and a right click shows the menu.

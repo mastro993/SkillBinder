@@ -1,7 +1,8 @@
-//! The one seam for every toast: nothing else builds or shows Kit's toasts, so they all show at
-//! the window's bottom-right corner. The toast that confirms a change has the check-circle glyph.
-//! A newer one replaces the shown one. It closes after 5 seconds, which the pointer pauses while
-//! it rests on it, and shows a close button while hovered. A removal's toast has an Undo button.
+//! The one seam for every toast, which all show at the window's bottom-right corner, under the
+//! notices ([`crate::notices`]). The toast that confirms a change has the check-circle glyph; one
+//! saying what failed has none. A newer one replaces the shown one. It closes after 5 seconds,
+//! which the pointer pauses while it rests on it, and shows a close button while hovered. A
+//! removal's toast has an Undo button, and an app update's Release notes.
 
 #[cfg(test)]
 mod tests;
@@ -23,10 +24,26 @@ const WAKE: WakeKey = WakeKey::new(2);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Toast {
     message: String,
-    /// What Undo saves back, on a removal's toast.
-    undo: Option<Choice>,
+    tone: Tone,
+    action: Option<Action>,
     timer: Timer,
     hovered: bool,
+}
+
+/// Whether the toast confirms a change or says what failed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Tone {
+    Done,
+    Failed,
+}
+
+/// What the toast offers besides closing.
+#[derive(Clone, Debug, PartialEq)]
+enum Action {
+    /// Saves back what a removal took away.
+    Undo(Choice),
+    /// Opens a SkillBinder release's page, at this address.
+    ReleaseNotes(String),
 }
 
 /// How long the toast has left.
@@ -44,19 +61,31 @@ enum Timer {
 
 /// Shows `message` in the window, in place of any shown toast.
 pub(crate) fn show(window: &mut WindowState, message: String) {
-    window.toast = Some(Toast::new(message, None));
+    window.toast = Some(Toast::new(message, Tone::Done, None));
+}
+
+/// Shows `message`, which says what failed, as [`show`] does.
+pub(crate) fn fail(window: &mut WindowState, message: String) {
+    window.toast = Some(Toast::new(message, Tone::Failed, None));
 }
 
 /// Shows `message` as [`show`] does, with an Undo button that saves `undo` back.
 pub(crate) fn offer_undo(window: &mut WindowState, message: String, undo: Choice) {
-    window.toast = Some(Toast::new(message, Some(undo)));
+    window.toast = Some(Toast::new(message, Tone::Done, Some(Action::Undo(undo))));
+}
+
+/// Shows `message` as [`show`] does, with a Release notes button that opens `url`.
+pub(crate) fn offer_release_notes(window: &mut WindowState, message: String, url: String) {
+    let notes = Action::ReleaseNotes(url);
+    window.toast = Some(Toast::new(message, Tone::Done, Some(notes)));
 }
 
 impl Toast {
-    fn new(message: String, undo: Option<Choice>) -> Self {
+    fn new(message: String, tone: Tone, action: Option<Action>) -> Self {
         Self {
             message,
-            undo,
+            tone,
+            action,
             timer: Timer::Starting,
             hovered: false,
         }
@@ -65,7 +94,10 @@ impl Toast {
     /// What its Undo saves back.
     #[cfg(test)]
     pub(crate) fn undo(&self) -> Option<&Choice> {
-        self.undo.as_ref()
+        match &self.action {
+            Some(Action::Undo(undo)) => Some(undo),
+            Some(Action::ReleaseNotes(_)) | None => None,
+        }
     }
 }
 
@@ -129,17 +161,29 @@ pub(crate) fn view(window: &WindowState, k: &Kit) -> Option<El> {
     let message = text(toast.message.as_str())
         .key("toast-message")
         .font(style::BODY_MD)
-        .color(k.c.text_base);
-    let mut shown = KitToast::custom("toast", message)
-        .icon(k, &CHECK_CIRCLE)
-        .on_hover_change(hover);
-    if let Some(undo) = toast.undo.clone() {
-        shown = shown.action(k, "Undo", true, move |s: &mut State, _| {
+        .color(k.c.text_base)
+        .wrap();
+    let mut shown = KitToast::custom("toast", message).on_hover_change(hover);
+    if toast.tone == Tone::Done {
+        shown = shown.icon(k, &CHECK_CIRCLE);
+    }
+    shown = match toast.action.clone() {
+        Some(Action::Undo(undo)) => shown.action(k, "Undo", true, move |s: &mut State, _| {
             if removal::restore(s, &undo) {
                 close(s);
             }
-        });
-    }
+        }),
+        Some(Action::ReleaseNotes(url)) => shown.action(
+            k,
+            "Release notes",
+            true,
+            move |s: &mut State, tx: &mut Tx| {
+                let _ = tx.open_url(&url);
+                close(s);
+            },
+        ),
+        None => shown,
+    };
     if toast.hovered {
         shown = shown.on_close(close);
     }

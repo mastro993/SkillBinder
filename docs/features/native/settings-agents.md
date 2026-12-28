@@ -6,7 +6,7 @@ After onboarding, the user changes their agents in Settings, and is asked about 
 
 Settings uses the header the way Library does (design `docs/design/settings/prototypes/header-tabs.html`, variant B "Search in header", chosen 2026-11-26). The header's title slot holds tabs styled like Library's folder tabs: **All**, a separator, then General, Agents, Library & sync, Updates, and Troubleshooting, scrolling sideways when they overflow. The search field, "Search settings", sits at the header's end at the scoped pages' search width. There is no toolbar: the page scrolls whole under the header.
 
-A section's tab shows only that section's groups. All shows every section in order, each under a small muted label of its glyph and name. A group's `SectionHeader` title, when it has one, sits over its card of rows; the agents' switches carry the line "SkillBinder adds and removes skills only in the agents turned on.".
+A section's tab shows only that section's groups. All shows every section in order, each under a small muted label of its glyph and name. A group's small muted title, when it has one, sits over its card of rows; the agents' switches carry the line "SkillBinder adds and removes skills only in the agents turned on.".
 
 Settings opens on All with an empty search every time, and choosing a tab is not added to Back/Forward history. Review… on the new agent notice opens it on the Agents tab.
 
@@ -14,9 +14,9 @@ Every row reads the same way: an optional logo, the setting's title over a muted
 
 | Setting | Control |
 |---|---|
-| On or off | Kit switch |
-| One of two | Kit's segmented control |
-| One of three or more | a select: a button reading the choice with a chevron, opening the app menu that checks it |
+| On or off | a switch |
+| One of two | a segmented control |
+| One of three or more | a select: a field reading the choice with a chevron, opening a list that checks it |
 | An action | a small button |
 | A fact the user can't change | muted `body-sm` text in tabular figures |
 
@@ -32,9 +32,9 @@ Typing in the search keeps the rows whose title, line, or keywords hold the text
 
 ## Settings › Agents
 
-The Agents section lists one row per Agents row of every detected agent, chosen or not: Universal first, then each other agent alphabetically. An agent whose global skill directory does not exist is not listed. Each row has the agent's Kit avatar (Universal's layers glyph), its name, its global skill directory in muted monospace or, for Universal, its agents' names with a tooltip, and a trailing Kit switch, on while the row's directory is chosen. With no agent found the section reads "No agents found on this computer." Click, Enter, or Space toggles a switch.
+The Agents section lists one row per Agents row of every detected agent, chosen or not: Universal first, then each other agent alphabetically. An agent whose global skill directory does not exist is not listed. Each row has the agent's logo in a circle (Universal's layers glyph), its name, its global skill directory in muted monospace or, for Universal, its agents' names with a tooltip, and a trailing switch, on while the row's directory is chosen. With no agent found the section reads "No agents found on this computer." Click, Enter, or Space toggles a switch.
 
-- **On** applies the active preset to the agents reading that directory under the blocking progress strip, `Adding…`, whose tooltip reads "Adding skills to <agent>" ([Activation progress](activation-progress.md)). Copies with the library's content are adopted and others ask, as any change that writes copies does ([Activation](activation.md)). Every switch is disabled, and the notice taken down, until the strip ends, in the toast "<Agent> is on", or in "Done · <N> need attention".
+- **On** applies the active preset to the agents reading that directory under the blocking progress strip, `Adding…`, whose tooltip reads "Adding skills to <agent>" ([Activation progress](activation-progress.md)). Copies with the library's content are adopted and others ask, as any change that writes copies does ([Activation](activation.md)). Every switch is disabled, keeping its focus, and the notice taken down, until the strip ends, in the toast "<Agent> is on", or in "Done · <N> need attention".
 - **Off** saves at once, without the strip. The agents' copies stay in place, unmanaged: SkillBinder no longer updates or removes them, and later preset changes leave them alone. Until the app quits, the row reads "Its skills stay in place." in place of its folder line; an agent that was never on keeps its folder line.
 
 Either answer counts the directory as asked, so the notice never asks about it.
@@ -58,15 +58,15 @@ The Library group lists **Library folder**, its path in monospace with Reveal, w
 The Updates section lists:
 
 - **Version**: the running version, such as `0.1.1-beta.12`, in tabular figures.
-- **Channel**: "Beta gets new versions first.", and Kit's segmented control, Stable | Beta, starting on the build's own channel (Beta for a beta build) and saved per device. While a beta build follows Stable, "You'll move to Stable at its first release after <version>." sits under the row's line.
-- **Check automatically**: "At launch and every hour.", and a Kit switch, on by default and saved per device; not shown in a build without the release stamp.
+- **Channel**: "Beta gets new versions first.", and a segmented control, Stable | Beta, starting on the build's own channel (Beta for a beta build) and saved per device. While a beta build follows Stable, "You'll move to Stable at its first release after <version>." sits under the row's line.
+- **Check automatically**: "At launch and every hour.", and a switch, on by default and saved per device; not shown in a build without the release stamp.
 - **Status**: the status line under the title, any reason muted under it, and its action at the row's end.
 
 | State | Status line | Action |
 |---|---|---|
 | Unstamped build | Updates are off in this build. | none |
 | Up to date | Up to date · checked 5 minutes ago, or Not checked yet | Check now |
-| Checking | Kit's spinner, Checking… | Check now, disabled |
+| Checking | a spinner, Checking… | Check now, disabled |
 | Downloading | Downloading 0.2.0… 42% | Check now, disabled |
 | Ready | SkillBinder 0.2.0 is ready. | the primary Restart, disabled with its tooltip while long work runs, and the ghost What's new, which opens the release page |
 | Download-only | SkillBinder 0.2.0 is available., with the reason muted under it: "Move SkillBinder to Applications to update automatically." (macOS outside Applications), "SkillBinder can't write to its folder." (a bundle the user can't write, in an Applications folder they can't write either), "This copy wasn't installed by the SkillBinder installer." (a Windows copy setup did not install), or "Download it from the release page." (Linux and development builds) | Download and the ghost What's new, both opening the release page |
@@ -77,17 +77,17 @@ Check now always checks. While Check automatically is on, the app also checks at
 
 ## Settings › Troubleshooting
 
-**Logs** has Reveal logs, which shows the logs folder in the file manager. Its `skillbinder.log` holds the engine's, the app's, and GPUI's and Kit's lines ([Sync and durability](sync-and-durability.md)).
+**Logs** has Reveal logs, which shows the logs folder in the file manager. Its `skillbinder.log` holds the engine's, the app's, and Rune's lines ([Sync and durability](sync-and-durability.md)).
 
 ## The app update notice
 
-When a check finds a newer version this copy can't install itself, a Kit notification appears at the window's bottom-right, with its own id and no auto-hide, stacking with the new agent notice: "SkillBinder 0.2.0 is available" in medium weight, the download-only reason from the Status table muted, then Dismiss and the primary Download, which opens the release page. A ready update shows "SkillBinder 0.2.0 is ready" with Restart instead ([App updates in place](app-updates.md#the-ready-notice)). Like the new agent notice, it never shows during onboarding and is taken down while the progress strip is up, returning once it ends. Dismiss, Download, and Kit's close button hide it until the next launch; Settings still shows the version. A newer version found later replaces the shown notice.
+When a check finds a newer version this copy can't install itself, a notice appears at the window's bottom-right and stays until answered, stacking over the new agent notice and the change toast: "SkillBinder 0.2.0 is available" in medium weight, the download-only reason from the Status table muted, then Dismiss and the primary Download, which opens the release page. A ready update shows "SkillBinder 0.2.0 is ready" with Restart instead ([App updates in place](app-updates.md#the-ready-notice)). Like the new agent notice, it never shows during onboarding and is taken down while the progress strip is up, returning once it ends. Dismiss, Download, and the close button it shows under the pointer hide it until the next launch, also in a window opened again; Settings still shows the version. If the engine refuses Restart, from the notice, Settings, or the menu bar menu, the window's error notice says why. A newer version found later replaces the shown notice.
 
 ## The new agent notice
 
 A detected agent whose global skill directory is neither chosen nor asked about waits for the notice. New agent folders are found when the window regains focus, which refreshes the app; no watcher runs. The notice never shows during onboarding or while the progress strip is up: it is taken down when a strip starts and shown again once it ends.
 
-It is a Kit notification at the window's bottom-right with its own id and no auto-hide, stacked with the change toasts. One notice lists every waiting Agents row: their avatars in a stack, then "Found <a>.", "Found <a> and <b>.", or "Found <a>, <b>, and <N> more." in medium weight, then "Let SkillBinder manage its skills?" (their skills for several) in muted text, and right-aligned buttons. One agent gets Not now and the primary Manage; several get Review… and the primary Manage all, with a close button at the end of the logo row. Kit's own close button also shows under the pointer. It takes no focus and does not close on Escape. A longer list replaces the shown notice.
+It sits at the window's bottom-right and stays until answered, stacked with the change toasts. One notice lists every waiting Agents row: their avatars in a stack, then "Found <a>.", "Found <a> and <b>.", or "Found <a>, <b>, and <N> more." in medium weight, then "Let SkillBinder manage its skills?" (their skills for several) in muted text, and right-aligned buttons. One agent gets Not now and the primary Manage; several get Review… and the primary Manage all, with a close button at the end of the logo row. With one agent, the close button shows under the pointer. It takes no focus and does not close on Escape. A longer list replaces the shown notice.
 
 - **Manage** and **Manage all** turn the agents on as the Settings switch does, ending in "<Agent> is on", "<a> and <b> are on", or "<N> agents are on".
 - **Not now**, the close buttons, and **Review…** leave them off. Review… also opens Settings on its Agents tab, where they show off.

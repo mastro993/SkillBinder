@@ -3,8 +3,9 @@
 //! skill update (A1).
 
 use super::{TrayAction, TrayItem};
+use crate::app_update::RestartBlocker;
 use crate::state::Gate;
-use skillbinder_proto::{AppSnapshot, AppUpdateState, InstallState};
+use skillbinder_proto::{AppSnapshot, AppUpdateState};
 
 const CHECK: &str = "Check for app updates";
 
@@ -41,7 +42,7 @@ pub(super) fn app_update(snapshot: &AppSnapshot, gate: &Gate) -> Vec<TrayItem> {
         AppUpdateState::Ready { version, .. } => vec![TrayItem::Action {
             action: TrayAction::Restart,
             label: format!("Restart to install SkillBinder {version}"),
-            enabled: !restart_waits(snapshot, gate),
+            enabled: RestartBlocker::of(snapshot, gate).is_none(),
             checked: None,
             shortcut: None,
         }],
@@ -50,20 +51,4 @@ pub(super) fn app_update(snapshot: &AppSnapshot, gate: &Gate) -> Vec<TrayItem> {
             format!("Download SkillBinder {version}…"),
         )],
     }
-}
-
-/// Whether Restart waits, as Settings' does: while Sync, Push, Update all, an install, or a
-/// change runs, wherever it started.
-pub(crate) fn restart_waits(snapshot: &AppSnapshot, gate: &Gate) -> bool {
-    let explore = &snapshot.explore;
-    let installing = !explore.install_all.is_empty()
-        || explore
-            .installs
-            .values()
-            .any(|install| *install == InstallState::Installing);
-    // The gate already blocks while Update all runs.
-    snapshot.syncing.is_some()
-        || installing
-        || snapshot.activation.is_some()
-        || gate.blocked(snapshot)
 }

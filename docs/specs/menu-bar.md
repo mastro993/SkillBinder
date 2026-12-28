@@ -32,7 +32,7 @@ Out:
 
 These are the owner's decisions from the 2026-11-21 design session. Ids are stable.
 
-- **D1** Closing the window keeps SkillBinder running behind its icon. Settings › Application › **Show in menu bar** (macOS) or **Show in system tray** (Windows, Linux), on by default, turns the icon off. Off brings back quit-on-close.
+- **D1** Closing the window keeps SkillBinder running behind its icon. Settings › General › **Show in menu bar** (macOS) or **Show in system tray** (Windows, Linux), on by default, turns the icon off. Off brings back quit-on-close.
 - **D2** macOS: while no window is open, the app has no Dock icon and is not in ⌘-Tab. Opening the window brings both back.
 - **D3** Clicking a preset switches it in place without opening the window. The menu shows the switch's progress. Copies left waiting add an item that opens the window's review list.
 - **D4** No open at login.

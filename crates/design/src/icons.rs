@@ -402,3 +402,18 @@ hugeicon!(
     BRIEFCASE,
     "Briefcase01Icon"
 );
+hugeicon!(
+    /// A sun: the light theme.
+    SUN,
+    "Sun03Icon"
+);
+hugeicon!(
+    /// A moon: the dark theme.
+    MOON,
+    "Moon02Icon"
+);
+hugeicon!(
+    /// Two arrows in a circle: Settings' Updates section.
+    UPDATES,
+    "Refresh03Icon"
+);

@@ -13,9 +13,11 @@ pub mod explore;
 pub mod flash;
 mod frontmatter;
 pub mod glyphs;
+pub mod header_tab;
 pub mod icons;
 pub mod kit;
 pub mod library;
+pub mod list_row;
 pub mod logo;
 pub mod markdown;
 pub mod notice;
@@ -24,6 +26,7 @@ pub mod page;
 pub mod progress;
 pub mod section_header;
 pub mod select_tile;
+pub mod settings;
 pub mod sidebar;
 pub mod skill_card;
 pub mod split_button;
@@ -42,8 +45,6 @@ pub const FONT_FAMILIES: (&str, &str) = ("system-ui", "ui-monospace");
 
 /// Height of the window header row.
 pub const HEADER_HEIGHT: f32 = tokens::space::HEADER;
-/// Label size of the Library header's folder tabs.
-pub const FOLDER_TAB_SIZE: f32 = tokens::text::BODY_SM.size;
 
 /// Top-left of the 14 pt macOS traffic lights, vertically centred in the header row.
 pub const TRAFFIC_LIGHTS_ORIGIN: (f32, f32) = (tokens::space::XL, (HEADER_HEIGHT - 14.0) / 2.0);

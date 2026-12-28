@@ -11,3 +11,4 @@ The workspace implements the shipped product journeys with pinned GPUI Kit. Func
 - [Recorded evidence, November 2026: scoped pages](native-gate/recorded-evidence-2026-11-pages.md)
 - [Recorded evidence, November 2026: app updates](native-gate/recorded-evidence-2026-11-app-updates.md)
 - [Recorded evidence, December 2026: plugins](native-gate/recorded-evidence-2026-12-plugins.md)
+- [Recorded evidence, December 2026: Settings on Rune](native-gate/recorded-evidence-2026-12-settings.md)

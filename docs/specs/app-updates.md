@@ -93,7 +93,7 @@ These are the owner's decisions from the 2026-11-20 design session. Ids are stab
 
 ### Settings › Updates
 
-18. Settings gains an "Updates" section header after "Application", over a `KeyValueList`: **Version** (the full version, such as `0.1.1-beta.12`, in tabular figures), **Channel** (a segmented control, Stable | Beta), **Check automatically** (a Kit switch, as the Agents rows use, saved per device), and **Status** (one line, then its action):
+18. Settings' **Updates** section, with its tab after Library & sync, lists as rows: **Version** (the full version, such as `0.1.1-beta.12`, in tabular figures), **Channel** (a segmented control, Stable | Beta), **Check automatically** (a switch, as the Agents rows use, saved per device), and **Status** (one line, then its action):
 
 | State | Status line | Action |
 |---|---|---|
@@ -125,7 +125,7 @@ These are the owner's decisions from the 2026-11-20 design session. Ids are stab
 
 ## UX
 
-The notice reuses the new agent notice's pattern and Kit notification (`docs/features/native/settings-agents.md`). The Settings section reuses `SectionHeader`, `KeyValueList`, Kit's segmented control as Library's segments use it, `Button`, and `Spinner`. No new design-system component is needed. Copy follows the glossary: it always says SkillBinder, never a bare "update", which means a skill update.
+The notice reuses the new agent notice's pattern (`docs/features/native/settings-agents.md`). The Settings section's rows are the design system's `ListRow` in a card, with rune-kit's segmented control, as Library's segments use it, and its switch, buttons, and spinner. Copy follows the glossary: it always says SkillBinder, never a bare "update", which means a skill update.
 
 ## Assumptions
 

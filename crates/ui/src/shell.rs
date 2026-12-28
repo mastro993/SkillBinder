@@ -10,10 +10,10 @@ mod tests;
 
 use crate::dialogs::DialogState;
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
-use crate::pages::{library, place, skill};
+use crate::pages::{library, place, settings, skill};
 use crate::place::Place;
 use crate::state::{Route, State, WindowState};
-use crate::{dialogs, onboarding, strip, toasts};
+use crate::{appearance, dialogs, notices, onboarding, strip, toasts};
 use rune::{Cx, El, ScrollSpec, col, el, row, text};
 use rune_kit::{Callout, Kit, SplitView, ToastRegion};
 use skillbinder_design::kit::kit;
@@ -24,7 +24,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     let Some(window) = &s.window else {
         return el();
     };
-    let k = kit(cx.system_dark());
+    let k = kit(appearance::dark(s, cx.system_dark()));
     // Return presses a page's focused control; a dialog opens with its close button focused.
     if matches!(window.dialog, DialogState::None) {
         cx.press_on_return();
@@ -61,7 +61,7 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         )
         .child(centered(
             col()
-                .key(format!("page-{route:?}"))
+                .key(page_key(route))
                 .grow(1.0)
                 .min_h(0.0)
                 .pt(if has_toolbar { page::GAP } else { page::GUTTER })
@@ -81,10 +81,15 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
     rune_kit::root(body, layer)
 }
 
+/// The key of the column `route`'s page scrolls in.
+pub(crate) fn page_key(route: &Route) -> String {
+    format!("page-{route:?}")
+}
+
 /// What shows over the window's content: the open dialog, then the notices, then the strip.
 fn over(s: &State, window: &WindowState, size: (f32, f32), k: &Kit, layer: &mut Vec<El>) {
     dialogs::view(s, &window.dialog, size, k, layer);
-    layer.extend(notices(s, window, k));
+    layer.extend(corner(s, window, k));
     layer.extend(top(s, window, k));
 }
 
@@ -142,9 +147,8 @@ fn page(
         Route::Workspace(id) => place::view(s, window, &Place::Workspace(id.clone()), k, cx, layer),
         Route::Agent(id) => place::view(s, window, &Place::Agent(id.clone()), k, cx, layer),
         Route::Universal => place::view(s, window, &Place::Universal, k, cx, layer),
-        Route::Explore | Route::Sync | Route::Settings => {
-            Page::plain(unported(&title(s, route), k))
-        }
+        Route::Settings => settings::view(s, window, k, layer),
+        Route::Explore | Route::Sync => Page::plain(unported(&title(s, route), k)),
     }
 }
 
@@ -176,13 +180,14 @@ fn top(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
     })
 }
 
-/// Why the window's last change, or the app's work in the background, did not take effect, at
-/// the window's bottom-right corner until a page or a change replaces it.
-/// Kit's toast region at the window's bottom-right corner: the error notice over the toast, one
-/// stack, so neither covers the other.
-fn notices(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
-    let notice = error_notice(s, window, k);
-    let shown: Vec<El> = notice.into_iter().chain(toasts::view(window, k)).collect();
+/// Kit's toast region at the window's bottom-right corner: the error notice, the notices that
+/// wait for an answer, then the toast, one stack, so none covers another.
+fn corner(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
+    let shown: Vec<El> = error_notice(s, window, k)
+        .into_iter()
+        .chain(notices::view(s, window, k))
+        .chain(toasts::view(window, k))
+        .collect();
     if shown.is_empty() {
         return None;
     }
@@ -194,6 +199,8 @@ fn notices(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
     )
 }
 
+/// Why the window's last change, or the app's work in the background, did not take effect, until
+/// a page or a change replaces it.
 fn error_notice(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
     let error = window
         .error

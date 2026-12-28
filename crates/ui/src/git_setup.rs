@@ -7,7 +7,7 @@ mod flow;
 mod tests;
 mod view;
 
-pub(crate) use flow::{check_now, tick};
+pub(crate) use flow::{check_now, follow, tick};
 pub(crate) use view::{button, command_box, status_line};
 
 use skillbinder_proto::{Bootstrap, GitInstall};
@@ -70,6 +70,12 @@ impl GitSetup {
                 self.waiting.get_or_insert(Waiting::Check);
             }
         }
+    }
+
+    /// Whether the app checks for Git now.
+    #[cfg(test)]
+    pub(crate) fn checks(&self) -> bool {
+        self.next_check.is_some()
     }
 
     /// Nothing waits on Git any more: it was found, or the user went on without it.

@@ -15,11 +15,12 @@ use crate::shell::sidebar;
 use crate::tray::{self, ShowIcon, TrayState};
 use crate::workspace_icon::Images;
 use rune::machine::Seq;
-use rune::{App, AppHandle, AppSpec, CloseResponse, MenuItem, Titlebar, Tx, Waker};
+use rune::{App, AppHandle, AppSpec, CloseResponse, ColorScheme, MenuItem, Titlebar, Tx, Waker};
 use rune_kit::diff::DiffState;
 use skillbinder_client::Client;
 use skillbinder_design::{FONT_FAMILIES, TRAFFIC_LIGHTS_ORIGIN, tokens::space};
 use skillbinder_proto::{AppError, AppSnapshot, UpdateOutcome};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use tokio::sync::watch;
 
@@ -62,6 +63,12 @@ pub struct State {
     pub(crate) sidebar: crate::shell::sidebar::Layout,
     /// The preferences asked for and not yet saved.
     pub(crate) prefs: crate::preferences::Writes,
+    /// Light, dark, or the system's, as the window's own chrome last took it.
+    pub(crate) scheme: ColorScheme,
+    /// What this launch asked and said by itself.
+    pub(crate) said: crate::notices::Said,
+    /// The global skill directories whose agents Settings turned off since launch.
+    pub(crate) agents_turned_off: BTreeSet<String>,
     /// Workspace image icons, decoded off the UI thread.
     pub(crate) images: Images,
     /// The changes the update review shows, or showed last.
@@ -86,6 +93,7 @@ pub(crate) struct WindowState {
     /// The progress strip of the blocking change, until it ends (ADR 0007).
     pub(crate) strip: Option<crate::strip::Strip>,
     pub(crate) toast: Option<crate::toasts::Toast>,
+    pub(crate) notices: crate::notices::Notices,
     /// What the sidebar edits: its name fields, drags, and row menu.
     pub(crate) sidebar: crate::shell::sidebar::Edits,
     /// Why the window's last change did not take effect, until a page or a change replaces it.
@@ -153,6 +161,8 @@ pub(crate) fn app_on(
     }
     let snapshot = snapshots.borrow().clone();
     let sidebar = crate::shell::sidebar::Layout::new(&snapshot.preferences);
+    let mut said = crate::notices::Said::default();
+    let window = (launch == Launch::Window).then(|| WindowState::open(&snapshot, &mut said));
     let mut state = State {
         snapshot,
         svc: Services {
@@ -167,16 +177,20 @@ pub(crate) fn app_on(
         attempts: Seq::new(),
         sidebar,
         prefs: crate::preferences::Writes::default(),
+        scheme: ColorScheme::default(),
+        said,
+        agents_turned_off: BTreeSet::new(),
         images: Images::default(),
         diff: DiffState::default(),
         connected: 0,
         open_failed: None,
         opening: launch == Launch::Window,
-        window: (launch == Launch::Window).then(WindowState::default),
+        window,
         #[cfg(feature = "native-test")]
         holds: crate::test_controls::Holds::default(),
     };
     tray::follow(&mut state);
+    crate::appearance::follow(&mut state);
     app.with_state(state)
 }
 
@@ -232,6 +246,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         }
         crate::pages::skill::follow(s, &previous);
         crate::onboarding::follow(s, &previous);
+        crate::git_setup::follow(s, &previous);
         if let Some(outcome) = finished {
             crate::skill_updates::show_outcome(s, outcome);
         }
@@ -242,12 +257,14 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     };
     let before = shown(s);
     crate::strip::tick(s, clock, tx);
+    crate::notices::tick(s, tx);
     crate::toasts::tick(s, clock, tx);
     let prompted = crate::dialogs::copies_review::prompt(s);
     let moved = shown(s) != before;
     let stepped = crate::onboarding::tick(s, clock, tx);
     crate::git_setup::tick(s, clock, tx);
     let uncopied = crate::copied::tick(s, clock, tx);
+    crate::appearance::follow(s);
     tray::follow(s);
     changed || moved || prompted || stepped || uncopied
 }
@@ -266,6 +283,7 @@ fn on_focus(s: &mut State, focused: bool, _: &mut Tx) {
         s.svc.client.refresh_app();
         // Before the library exists the refresh does not look for Git.
         crate::git_setup::check_now(s);
+        crate::pages::settings::refocused(s);
     }
 }
 
@@ -332,12 +350,19 @@ impl State {
     /// change runs shows its strip.
     pub(crate) fn open_window(&mut self) {
         if self.window.is_none() {
-            let mut window = WindowState::default();
+            let mut window = WindowState::open(&self.snapshot, &mut self.said);
             crate::strip::adopt(&mut window, &self.gate, &self.snapshot);
             self.window = Some(window);
         }
         self.svc.app.set_dock_icon(true);
         self.svc.app.open();
+    }
+
+    /// Shows `error` in the window's error notice, if a window shows.
+    pub(crate) fn show_error(&mut self, error: AppError) {
+        if let Some(window) = &mut self.window {
+            window.error = Some(error);
+        }
     }
 
     /// Forgets the window's part, ending its strip: a change that still runs finishes without
@@ -366,11 +391,25 @@ impl State {
             window.dialog = DialogState::None;
             window.error = None;
             crate::pages::skill::opened(self);
+            crate::pages::settings::opened(self);
         }
     }
 }
 
 impl WindowState {
+    /// A window on Library, the launch's first one asking what the launch asks before anything
+    /// else.
+    fn open(snapshot: &AppSnapshot, said: &mut crate::notices::Said) -> Self {
+        let dialog = match std::mem::replace(&mut said.asked_first, true) {
+            true => DialogState::None,
+            false => crate::dialogs::first_launch::first(&snapshot.app_update),
+        };
+        Self {
+            dialog,
+            ..Self::default()
+        }
+    }
+
     /// Drops what belongs to the page the window left.
     fn leave_page(&mut self) {
         self.update_outcome = None;

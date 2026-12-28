@@ -2,6 +2,7 @@ pub(crate) mod copies_review;
 pub(crate) mod copy_changed;
 mod delete_folder;
 pub(crate) mod delete_preset;
+pub(crate) mod first_launch;
 pub(crate) mod import_skills;
 pub(crate) mod remove_from_workspace;
 pub(crate) mod remove_workspace;
@@ -35,6 +36,9 @@ pub(crate) enum DialogState {
     /// outlives it (O7).
     FirstImport,
     DeletePreset(delete_preset::DeletePreset),
+    /// What the launch asks before anything else: to move to Applications, or to add SkillBinder
+    /// to the applications menu.
+    FirstLaunch(first_launch::FirstLaunch),
     RemoveFromWorkspace(remove_from_workspace::RemoveFromWorkspace),
     RemoveWorkspace(remove_workspace::RemoveWorkspace),
     SkillPicker(Box<SkillPicker>),
@@ -49,6 +53,7 @@ impl DialogState {
             DialogState::None => false,
             DialogState::DeleteFolder(dialog) => dialog.pending(),
             DialogState::DeletePreset(dialog) => dialog.pending(),
+            DialogState::FirstLaunch(dialog) => dialog.pending(),
             DialogState::RemoveWorkspace(dialog) => dialog.pending(),
             DialogState::UpdateReview(dialog) => dialog.updating(),
             DialogState::CopiesReview(_)
@@ -72,6 +77,7 @@ impl DialogState {
             | DialogState::ImportSkills(_)
             | DialogState::FirstImport
             | DialogState::DeletePreset(_)
+            | DialogState::FirstLaunch(_)
             | DialogState::RemoveFromWorkspace(_)
             | DialogState::RemoveWorkspace(_)
             | DialogState::UpdateReview(_) => false,
@@ -103,6 +109,7 @@ pub(crate) fn view(
             }
         }
         DialogState::DeletePreset(dialog) => delete_preset::view(s, dialog, k, layer),
+        DialogState::FirstLaunch(dialog) => first_launch::view(s, dialog, k, layer),
         DialogState::RemoveFromWorkspace(dialog) => {
             remove_from_workspace::view(s, dialog, k, layer);
         }

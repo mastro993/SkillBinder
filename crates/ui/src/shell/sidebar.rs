@@ -1,7 +1,8 @@
 //! The sidebar: a band that moves the window, with the sidebar's toggle, Back, and Forward; then
 //! Explore and Library; the Presets, Workspaces, and Agents sections, which scroll together and
-//! fold from their titles; then Sync and Settings. It sits in Kit's split view, whose grip
-//! resizes it. Its width, whether it shows, and the folded sections are saved preferences.
+//! fold from their titles; then Sync, and Settings beside the button that switches light and
+//! dark. It sits in Kit's split view, whose grip resizes it. Its width, whether it shows, and the
+//! folded sections are saved preferences.
 
 mod agents;
 mod chrome;
@@ -18,15 +19,15 @@ mod workspaces;
 pub(crate) use chrome::{go_back, go_forward, page_controls, toggle};
 pub(crate) use rows::count;
 
-use crate::preferences;
 use crate::state::{Route, State};
-use rune::{Cx, El, TextEdit, Tx, col};
+use crate::{appearance, preferences};
+use rune::{Cx, El, TextEdit, Tx, col, row};
 use rune_kit::shell::RowStatus;
 use rune_kit::{
     ColorPicker, Hsv, Kit, PaneState, Sidebar as KitSidebar, SidebarRow, SidebarSection,
 };
 use skillbinder_design::icons::{COMPASS, GIT_BRANCH, LIBRARIES, SETTINGS};
-use skillbinder_design::sidebar::{MAX_WIDTH, MIN_WIDTH};
+use skillbinder_design::sidebar::{MAX_WIDTH, MIN_WIDTH, ROW_GAP};
 use skillbinder_proto::{
     AppSnapshot, Preferences, PresetColor, PresetId, SidebarSection as Section, SyncSnapshot,
     SyncState, WorkspaceId,
@@ -125,7 +126,17 @@ pub(super) fn view(s: &State, route: &Route, k: &Kit, cx: &Cx<State>, layer: &mu
         k,
         sync_status(snapshot),
     );
-    let settings = nav_row("Settings", &SETTINGS, Route::Settings, route, k);
+    let settings = nav_row("Settings", &SETTINGS, Route::Settings, route, k)
+        .key("nav-settings")
+        .grow(1.0)
+        .min_w(0.0);
+    let settings = row()
+        .key("sidebar-settings")
+        .w_full()
+        .gap(ROW_GAP)
+        .items_center()
+        .child(settings)
+        .child(appearance::toggle(cx.system_dark(), k));
     let mut sidebar = KitSidebar::new()
         .label("Pages")
         .header(explore)
@@ -139,7 +150,7 @@ pub(super) fn view(s: &State, route: &Route, k: &Kit, cx: &Cx<State>, layer: &mu
     }
     let sidebar = sidebar
         .footer(sync.key("nav-sync"))
-        .footer(settings.key("nav-settings"))
+        .footer(settings)
         .build(k);
     col()
         .key("sidebar-column")
