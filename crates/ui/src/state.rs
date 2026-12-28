@@ -235,6 +235,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         fail_launch(s, &reason, tx);
         return false;
     }
+    s.images.settle();
     let latest = s.svc.snapshots.borrow().clone();
     let changed = !Arc::ptr_eq(&latest, &s.snapshot);
     if changed {

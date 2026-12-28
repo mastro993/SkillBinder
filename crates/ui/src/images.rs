@@ -60,6 +60,15 @@ impl Images {
         }
     }
 
+    /// Lets go of each image whose replacement is decoded, which wakes the app.
+    pub(crate) fn settle(&mut self) {
+        for held in self.held.values_mut() {
+            if held.before.is_some() && shows(&held.image) {
+                held.before = None;
+            }
+        }
+    }
+
     /// The image at `path`, once it is decoded.
     pub(crate) fn ready(&self, path: &str) -> Option<&Pixels> {
         let held = self.held.get(path)?;
@@ -154,5 +163,8 @@ mod tests {
         images.follow(&catalog(&path, "Northwind Labs"));
         assert!(color(&images, &path).is_some(), "no gap while it decodes");
         until(&images, &path, BLUE);
+        images.settle();
+        assert!(images.held[&path].before.is_none(), "one copy is kept");
+        assert_eq!(color(&images, &path), Some(BLUE));
     }
 }
