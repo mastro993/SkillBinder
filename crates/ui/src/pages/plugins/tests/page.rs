@@ -169,9 +169,8 @@ fn install_names_the_source_what_it_adds_and_each_command_then_the_row_spins() {
     );
 }
 
-#[test]
-fn cancel_runs_nothing() {
-    let mut world = on_page(FSTACK);
+/// Installing fstack into Codex, as its plan landed.
+fn codex_install() -> install_plugin::Pending {
     let plan = PluginInstallPlan {
         source: "fedemas".to_owned(),
         skills: 2,
@@ -180,12 +179,29 @@ fn cancel_runs_nothing() {
         marketplace: None,
         commands: vec!["codex plugin add fstack@fedemas".to_owned()],
     };
-    let pending =
-        install_plugin::Pending::new(fstack().id, "fstack".to_owned(), PluginAgent::Codex, plan);
-    ask(&mut world, pending);
+    install_plugin::Pending::new(fstack().id, "fstack".to_owned(), PluginAgent::Codex, plan)
+}
+
+#[test]
+fn cancel_runs_nothing() {
+    let mut world = on_page(FSTACK);
+    ask(&mut world, codex_install());
     click(&mut world, "install-plugin-cancel");
     assert!(!dialog_open(&world));
     assert_eq!(running(&world, PluginAgent::Codex), None);
+}
+
+#[test]
+fn a_plan_that_lands_late_asks_nothing_off_the_page_or_over_another_dialog() {
+    let mut world = on_page(FSTACK);
+    click(&mut world, "nav-library");
+    ask(&mut world, codex_install());
+    assert!(!dialog_open(&world), "the user left the plugin's page");
+    let mut world = on_page(FSTACK);
+    click(&mut world, "plugin-agent-claude-code-uninstall");
+    ask(&mut world, codex_install());
+    assert!(world.shows_text("Uninstall fstack from Claude Code?"));
+    assert!(!world.shows_text("Install fstack in Codex?"));
 }
 
 #[test]

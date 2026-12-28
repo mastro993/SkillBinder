@@ -5,7 +5,7 @@
 use super::{DialogState, close, footer};
 use crate::copied;
 use crate::pages::plugins::{change, skills_label};
-use crate::state::State;
+use crate::state::{Route, State};
 use rune::{El, col, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use skillbinder_design::tokens::{space, text as style};
@@ -35,9 +35,14 @@ impl Pending {
     }
 }
 
-/// Asks before running `pending`'s plan.
+/// Asks before running `pending`'s plan, while the window still shows its plugin's page and no
+/// other dialog: a plan that lands after the user moved on asks nothing.
 pub(crate) fn ask(s: &mut State, pending: Pending) {
-    if let Some(window) = &mut s.window {
+    let Some(window) = &mut s.window else {
+        return;
+    };
+    let on_page = window.nav.route() == &Route::Plugin(pending.plugin.clone());
+    if on_page && matches!(window.dialog, DialogState::None) {
         window.dialog = DialogState::InstallPlugin(Box::new(pending));
     }
 }
