@@ -5,6 +5,7 @@ use super::{FSTACK, click, route, snapshot};
 use crate::snapshot_query::fixture::id;
 use crate::state::Route;
 use crate::testing::World;
+use rune::Key;
 use skillbinder_proto::PluginId;
 
 /// The keys of the skills Library lists, in order.
@@ -67,6 +68,37 @@ fn a_plugin_skills_row_opens_its_page_and_its_chip_and_agents_the_plugin() {
     click(&mut world, "nav-library");
     click(&mut world, &format!("plugin-chip-{FSTACK}-tdd"));
     assert_eq!(route(&world), Some(Route::Plugin(fstack)));
+}
+
+/// Presses Tab until focus is on the element keyed `key`, then Return.
+fn press_by_keyboard(world: &mut World, key: &str) {
+    for _ in 0..64 {
+        if world.focus_within(key) {
+            world.press(Key::Enter);
+            return;
+        }
+        world.press(Key::Tab);
+    }
+    panic!("Tab never reaches {key}");
+}
+
+#[test]
+fn the_plugin_links_in_skill_rows_work_by_keyboard() {
+    let mut world = World::showing(snapshot());
+    let fstack = PluginId(FSTACK.to_owned());
+    let agents = format!("plugin-agents-{FSTACK}-tdd");
+    assert_eq!(
+        world.name_of(&agents).as_deref(),
+        Some("Open plugin fstack")
+    );
+    for key in [agents, format!("plugin-chip-{FSTACK}-tdd")] {
+        press_by_keyboard(&mut world, &key);
+        assert_eq!(route(&world), Some(Route::Plugin(fstack.clone())), "{key}");
+        click(&mut world, "nav-library");
+    }
+    press_by_keyboard(&mut world, &format!("also-in-{}", id("caveman")));
+    let caveman = Route::Plugin(PluginId("caveman".to_owned()));
+    assert_eq!(route(&world), Some(caveman));
 }
 
 #[test]

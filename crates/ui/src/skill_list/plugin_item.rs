@@ -71,12 +71,15 @@ fn fade(faded: bool) -> f32 {
     }
 }
 
-/// `element`, which a press turns into opening `plugin`'s page rather than what holds it.
+/// `element`, which a press, or Return once Tab reaches it, turns into opening `plugin`'s page
+/// rather than what holds it.
 fn opens_plugin(element: El, plugin: &Plugin) -> El {
     let route = Route::Plugin(plugin.id.clone());
     element
         .role("button")
         .label(format!("Open plugin {}", plugin.name))
+        .focusable(true)
+        .press_on_return()
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut State| s.navigate(|nav| nav.go(route.clone())))
 }
