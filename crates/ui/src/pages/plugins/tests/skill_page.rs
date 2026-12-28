@@ -5,6 +5,7 @@ use crate::pages::library::LibraryTab;
 use crate::snapshot_query::fixture::id;
 use crate::state::{Nav, Route};
 use crate::testing::World;
+use skillbinder_proto::{AppSnapshot, PluginAgent};
 
 /// The app on plugin `id`'s page, opened from the Plugins tab.
 fn on_plugin(id: &str) -> World {
@@ -94,4 +95,35 @@ fn a_plugin_uninstalled_from_its_last_agent_stays_until_left_then_back_opens_the
     world.frame();
     assert_eq!(route(&world), Some(Route::Library));
     assert_eq!(tab(&world), Some(LibraryTab::Plugins));
+}
+
+/// The open page's newest read of its README or SKILL.md.
+fn read(world: &World) -> Option<rune::machine::Attempt> {
+    world.rt.state.window.as_ref()?.pages.plugins.read
+}
+
+/// The world with fstack's installs narrowed to those `keep` holds.
+fn with_installs(keep: impl Fn(&skillbinder_proto::PluginInstall) -> bool) -> AppSnapshot {
+    let mut changed = snapshot();
+    let mut plugin = fstack();
+    plugin.installs.retain(keep);
+    changed.plugins.plugins = vec![caveman(), plugin];
+    changed
+}
+
+#[test]
+fn a_page_reads_its_file_again_once_another_install_holds_its_plugin() {
+    for mut world in [on_plugin(FSTACK), on_skill(FSTACK, "tdd")] {
+        let first = read(&world);
+        assert!(first.is_some(), "it read when it opened");
+        let mut off = with_installs(|_| true);
+        off.plugins.plugins[1].installs[1].off = true;
+        world.publish(off);
+        assert_eq!(read(&world), first, "the same install still holds it");
+        // Uninstalling 0.9.0 leaves GitHub Copilot's 0.8.0, whose folder holds the files now.
+        world.publish(with_installs(|install| {
+            install.agent != PluginAgent::ClaudeCode
+        }));
+        assert_ne!(read(&world), first, "it reads the older install's file");
+    }
 }

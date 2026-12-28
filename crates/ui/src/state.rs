@@ -242,14 +242,17 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         let finished = crate::pages::library::updates::finished(&s.snapshot, &latest).cloned();
         let previous = std::mem::replace(&mut s.snapshot, latest);
         s.images.follow(&s.snapshot);
-        let mut arrived = false;
+        let (mut arrived, mut moved) = (false, false);
         if let Some(window) = &mut s.window {
             arrived = window.follow_route(&previous, &s.snapshot);
+            moved = crate::pages::plugins::moved(window, &previous, &s.snapshot);
             window.pages.follow(&s.snapshot);
             window.dialog.follow(&s.snapshot);
         }
         if arrived {
             crate::pages::plugins::opened(s);
+        } else if moved {
+            crate::pages::plugins::read(s);
         }
         crate::pages::skill::follow(s, &previous);
         crate::onboarding::follow(s, &previous);

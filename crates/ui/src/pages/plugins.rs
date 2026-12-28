@@ -99,11 +99,39 @@ pub(crate) fn fell_back(window: &mut WindowState, from: &Route) {
 /// The window arrived at a page: a plugin's page keeps its plugin, and it or a plugin skill's
 /// page reads its file.
 pub(crate) fn opened(s: &mut State) {
+    if let Some(window) = &mut s.window {
+        let route = window.nav.route().clone();
+        window.pages.plugins.rows.open(&route, &s.snapshot);
+    }
+    read(s);
+}
+
+/// Whether the open plugin page's files now come from another install: the engine reads them
+/// from the newest install's folder, so a page whose plugin's newest version moved, as when the
+/// newest copy is uninstalled and an older one remains, reads its file again.
+pub(crate) fn moved(window: &WindowState, previous: &AppSnapshot, snapshot: &AppSnapshot) -> bool {
+    let (Route::Plugin(id) | Route::PluginSkill(id, _)) = window.nav.route() else {
+        return false;
+    };
+    let newest = |snapshot: &AppSnapshot| {
+        snapshot
+            .plugins
+            .plugin(id)
+            .map(|p| p.version().map(str::to_owned))
+    };
+    match (newest(previous), newest(snapshot)) {
+        (Some(before), Some(after)) => before != after,
+        _ => false,
+    }
+}
+
+/// Reads the open plugin page's README, or plugin skill page's SKILL.md; the file shown stays
+/// until the read lands.
+pub(crate) fn read(s: &mut State) {
     let Some(window) = &mut s.window else {
         return;
     };
     let route = window.nav.route().clone();
-    window.pages.plugins.rows.open(&route, &s.snapshot);
     let (id, slug) = match route.clone() {
         Route::Plugin(id) => (id, None),
         Route::PluginSkill(id, slug) => (id, Some(slug)),
