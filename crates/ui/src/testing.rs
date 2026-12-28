@@ -12,7 +12,7 @@ use rune::rune_json::Value;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use skillbinder_client::Client;
 use skillbinder_engine::{Engine, EngineConfig, GitSearch, Logger};
-use skillbinder_proto::AppSnapshot;
+use skillbinder_proto::{AppSnapshot, PreviewState};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -196,6 +196,12 @@ impl World {
     pub(crate) fn scans(&self) -> impl Fn() -> u64 + use<> {
         let engine = self.engine.clone();
         move || engine.completed_scans().unwrap_or_default()
+    }
+
+    /// How the engine's open preview goes, whatever snapshot the app shows.
+    pub(crate) fn engine_preview(&self) -> Option<PreviewState> {
+        let preview = self.engine.current_explore().preview;
+        preview.map(|preview| preview.state)
     }
 
     /// How many times the app's quit hook ran.

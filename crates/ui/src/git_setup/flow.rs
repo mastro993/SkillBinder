@@ -4,6 +4,7 @@
 //! every 3 seconds on the window's clock, and on focus, until it is found.
 
 use super::{Action, CHECK_EVERY, DOWNLOAD_URL, Status};
+use crate::dialogs::skill_detail;
 use crate::state::{Route, State};
 use crate::{onboarding, toasts};
 use rune::{Tx, WakeKey};
@@ -70,8 +71,8 @@ fn page_waits(s: &State) -> bool {
     s.snapshot.bootstrap.onboarding.finished && waits
 }
 
-/// Follows the snapshot that replaced `previous`: once Git is found nothing waits on it, and
-/// the page waiting on it says so in a toast.
+/// Follows the snapshot that replaced `previous`: once Git is found nothing waits on it,
+/// the page waiting on it says so in a toast, and an open skill detail loads its preview.
 pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
     let Some(version) = &s.snapshot.bootstrap.git_version else {
         return;
@@ -86,6 +87,7 @@ pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
             toasts::show(window, toast);
         }
     }
+    skill_detail::retry(s);
 }
 
 /// Checks for Git now, as the window regains focus, if the app checks for it at all.

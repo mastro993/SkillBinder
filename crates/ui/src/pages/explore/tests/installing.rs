@@ -230,6 +230,23 @@ fn install_all_counts_up_and_ends_with_one_summary_and_one_toast() {
 }
 
 #[test]
+fn install_all_with_nothing_installed_says_so_on_any_page() {
+    let mut world = explore(world());
+    click(&mut world, "nav-library");
+    let outcome = InstallAllOutcome {
+        installed: Vec::new(),
+        failed: vec![("deploy".to_owned(), InstallFailure::Offline)],
+    };
+    let team = RepositoryId("team".to_owned());
+    world
+        .rt
+        .update(move |s, _| installed_all(s, team, Ok(outcome)));
+    world.frame();
+    assert_eq!(toast(&world).as_deref(), Some("Installed 0 · 1 failed"));
+    assert!(!world.shows_text("Show in Library"));
+}
+
+#[test]
 fn install_all_spins_from_the_press_and_a_refusal_shows() {
     let mut world = explore(world());
     let button = "explore-install-all-team";

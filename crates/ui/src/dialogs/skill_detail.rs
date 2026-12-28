@@ -96,8 +96,9 @@ pub(crate) fn follow(s: &mut State) {
     }
 }
 
-/// Retry: fetches the preview again, or looks for the result's folder again.
-fn retry(s: &mut State) {
+/// Fetches the open dialog's preview again, or looks for its result's folder again: Retry, and
+/// once Git is found, which an earlier preview had to do without.
+pub(crate) fn retry(s: &mut State) {
     let dialog = s.window.as_ref().map(|window| &window.dialog);
     let Some(DialogState::SkillDetail(detail)) = dialog else {
         return;

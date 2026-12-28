@@ -10,7 +10,7 @@ Like Library, Explore lays out its own column: a fixed toolbar holding the searc
 - **Popular creators** (the people glyph): one horizontal row of creator chips, ranked by the sum of their skills' installs this week. A chip holds the creator's avatar, their name, and "N skills"; a click, Enter, or Space narrows the page to the creator.
 - **Your repositories** (the git-branch glyph), its header ending with a ghost Add repository once there is one: see [Your repositories](#your-repositories). Without a catalog to show, offline on first use or with none fetched, the section still shows under "Couldn't load the catalog", with each repository's last listing (C4).
 
-A creator's avatar is the image the catalog publishes for them, cached on this device; without one, their initials show. Tiles use the design system's `skill_card`, which Library's grid tiles share. In the narrowest tiles the installs shorten with an ellipsis and the action stays whole.
+A creator's avatar is the image the catalog publishes for them, cached on this device and drawn again when a refresh replaces it; without one, their initials show. Tiles use the design system's `skill_card`, which Library's grid tiles share. In the narrowest tiles the installs shorten with an ellipsis and the action stays whole.
 
 ## Catalog states
 
@@ -72,7 +72,7 @@ Its header holds the skill's name, its Install action with the same states as on
 
 A skills.sh result's dialog opens before its folder is found, with its name and Install in the header, its repository and all-time installs in About, and skeletons while the repository is searched; then it shows the skill found, or "Couldn't find this skill in <owner/repo>" with Install unavailable, or "Couldn't load SKILL.md" with Retry when the repository could not be read ([skills.sh](#skillssh)).
 
-Opening the dialog fetches the skill's repository with Git and reads SKILL.md, the only file whose content it fetches. While that runs, skeleton lines stand in for the text, labeled "Loading SKILL.md", and for the file list. A fetch that fails shows "Couldn't load SKILL.md" with Retry, which fetches again. A commit without the folder, or a folder without a SKILL.md, shows "Couldn't find this skill in <owner/repo>". A SKILL.md longer than 256 KB shows its first 256 KB. Without Git, the dialog shows the catalog's facts, and "Preview needs Git" with the app's Install Git action stands in for the text and the file list (I5, ADR 0014).
+Opening the dialog fetches the skill's repository with Git and reads SKILL.md, the only file whose content it fetches. While that runs, skeleton lines stand in for the text, labeled "Loading SKILL.md", and for the file list. A fetch that fails shows "Couldn't load SKILL.md" with Retry, which fetches again. A commit without the folder, or a folder without a SKILL.md, shows "Couldn't find this skill in <owner/repo>". A SKILL.md longer than 256 KB shows its first 256 KB. Without Git, the dialog shows the catalog's facts, and "Preview needs Git" with the app's Install Git action stands in for the text and the file list until Git is found, which loads them (I5, ADR 0014).
 
 ## Your repositories
 

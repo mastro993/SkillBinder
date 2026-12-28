@@ -247,8 +247,8 @@ fn install_all(s: &mut State, id: RepositoryId) {
     });
 }
 
-/// Install all of repository `id` ended: its row keeps the summary, and one toast offers Show in
-/// Library on the first skill that landed.
+/// Install all of repository `id` ended: its row keeps the summary, and one toast says how it went,
+/// with Show in Library on the first skill that landed, if one did.
 pub(super) fn installed_all(
     s: &mut State,
     id: RepositoryId,
@@ -260,8 +260,10 @@ pub(super) fn installed_all(
     window.pages.explore.starting.remove(&id);
     match outcome {
         Ok(outcome) => {
-            if let Some(first) = outcome.installed.first() {
-                toasts::offer_library(window, toast(&outcome), first.clone());
+            match outcome.installed.first() {
+                Some(first) => toasts::offer_library(window, toast(&outcome), first.clone()),
+                None if outcome.failed.is_empty() => {}
+                None => toasts::fail(window, toast(&outcome)),
             }
             window.pages.explore.summaries.insert(id, outcome);
         }

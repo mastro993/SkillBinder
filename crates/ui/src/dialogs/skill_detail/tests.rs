@@ -11,6 +11,7 @@ use skillbinder_proto::{
     Preview, PreviewState, Resolution, SkillsShResult, SkillsShSearch, SkillsShState, result_key,
 };
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 const DIALOG: &str = "skill-detail-dialog";
 const SKILL_MD: &str = "\
@@ -170,6 +171,24 @@ fn without_git_it_shows_the_facts_and_offers_install_git() {
     assert!(world.shows("explore-detail-install-git"));
     assert!(world.shows("explore-detail-about"));
     assert!(!world.shows("explore-detail-files"));
+}
+
+#[test]
+fn git_found_while_the_dialog_is_open_loads_its_preview() {
+    let mut world = opened(PreviewState::NeedsGit);
+    let mut bare = previewing(PreviewState::NeedsGit);
+    bare.bootstrap.git_version = None;
+    world.publish(bare);
+    // The world's engine has no Git either, and its work runs only while the test waits.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while world.engine_preview() != Some(PreviewState::NeedsGit) {
+        assert!(Instant::now() < deadline, "the first preview ends");
+        world.block_on(async { tokio::time::sleep(Duration::from_millis(5)).await });
+    }
+
+    world.publish(previewing(PreviewState::NeedsGit));
+    world.frame();
+    assert_eq!(world.engine_preview(), Some(PreviewState::Loading));
 }
 
 #[test]
