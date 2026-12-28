@@ -176,6 +176,17 @@ fn a_failed_install_keeps_install_over_one_line() {
         Some("Couldn't install. Check your access to northwind/skills.")
     );
     assert!(!world.disabled(&install("northwind", "pdf-tools")));
+    let elements = world.rt.elements();
+    let rect = |key: String| {
+        let found = elements.iter().find(|e| e.key.as_ref() == Some(&key));
+        found.unwrap_or_else(|| panic!("no {key}")).rect
+    };
+    let button = rect(install("northwind", "pdf-tools"));
+    let line = rect(format!("explore-install-error-{failed}"));
+    assert!(
+        button[1] + button[3] <= line[1],
+        "the line is under Install"
+    );
 }
 
 #[test]

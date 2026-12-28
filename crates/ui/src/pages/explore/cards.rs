@@ -13,6 +13,7 @@ use skillbinder_design::explore::{
     CHIP_GAP, CHIP_PADDING, CREATOR_AVATAR, CREATOR_CHIP_WIDTH, SKELETON_LINE,
 };
 use skillbinder_design::icons::FIRE;
+use skillbinder_design::library::TILE_GAP;
 use skillbinder_design::skill_card::skill_card;
 use skillbinder_design::tokens::{icon as glyph, radius, space, text as style};
 use skillbinder_proto::{CatalogOrigin, CatalogSkill, Creator};
@@ -103,7 +104,7 @@ pub(super) fn skill_count(skills: usize) -> String {
 }
 
 /// A Trending card: the name, with the New chip of a New library skill, two description lines,
-/// a failed install's error line, then installs this week and the Install action.
+/// installs this week and the Install action, then a failed install's error line.
 pub(super) fn card(s: &State, skill: &CatalogSkill, k: &Kit) -> El {
     let found = Found::Skill(skill);
     let new = new_in_library(&s.snapshot, skill).map(|id| new_chip(id, k));
@@ -117,9 +118,9 @@ pub(super) fn card(s: &State, skill: &CatalogSkill, k: &Kit) -> El {
     let footer = col()
         .grow(1.0)
         .min_w(0.0)
-        .gap(space::SM)
-        .children(install::error_line(s, found, k))
-        .child(end);
+        .gap(TILE_GAP)
+        .child(end)
+        .children(install::error_line(s, found, k));
     let title = title(&skill.name, false, new, k);
     let drawn = skill_card(title, skill.description.as_str(), footer, false, k);
     opens(s, drawn, card_key(found), found, k)
