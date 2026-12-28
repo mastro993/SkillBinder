@@ -11,6 +11,7 @@ mod copied;
 mod dialogs;
 mod flash;
 mod git_setup;
+mod images;
 mod logos;
 mod name_field;
 mod notices;

@@ -55,22 +55,23 @@ pub(super) fn could_not_start(s: &mut State, error: AppError) {
     }
 }
 
-/// Whether the app checks for Git: while none is found, and onboarding's Git step shows or
-/// Settings waits on it.
+/// Whether the app checks for Git: while none is found, and onboarding's Git step shows or a page
+/// that offers Install Git waits on it.
 fn checks(s: &State) -> bool {
-    s.snapshot.bootstrap.git_version.is_none() && (onboarding::shows_git(s) || settings_waits(s))
+    s.snapshot.bootstrap.git_version.is_none() && (onboarding::shows_git(s) || page_waits(s))
 }
 
-/// Whether Settings shows and waits on Git after an action on its Git row.
-fn settings_waits(s: &State) -> bool {
+/// Whether Settings or Explore shows and waits on Git after an action on its Install Git.
+fn page_waits(s: &State) -> bool {
     let waits = s.window.as_ref().is_some_and(|window| {
-        window.git.waiting.is_some() && window.nav.route() == &Route::Settings
+        let offers = matches!(window.nav.route(), Route::Settings | Route::Explore);
+        window.git.waiting.is_some() && offers
     });
     s.snapshot.bootstrap.onboarding.finished && waits
 }
 
 /// Follows the snapshot that replaced `previous`: once Git is found nothing waits on it, and
-/// Settings, waiting on it, says so in a toast.
+/// the page waiting on it says so in a toast.
 pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
     let Some(version) = &s.snapshot.bootstrap.git_version else {
         return;
@@ -78,7 +79,7 @@ pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
     if previous.bootstrap.git_version.is_some() {
         return;
     }
-    let toast = settings_waits(s).then(|| Status::Ready(version.clone()).text());
+    let toast = page_waits(s).then(|| Status::Ready(version.clone()).text());
     if let Some(window) = &mut s.window {
         window.git.stop_waiting();
         if let Some(toast) = toast {

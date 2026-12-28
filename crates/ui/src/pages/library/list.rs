@@ -2,7 +2,7 @@
 //! list shows none: an empty library or folder, or "No skills match" with Clear filters. Notes
 //! above it say when the active preset holds no skill and how the last Update all went.
 
-use super::clear_filters;
+use super::{clear_filters, reveal};
 use crate::dialogs::import_skills;
 use crate::place_popover;
 use crate::skill_list::item::{self, Item, folder_name};
@@ -109,6 +109,7 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
         folder,
         end,
     };
-    let drawn = item::view(s, shown, fit, k);
+    let marked = reveal::flashing(s, &skill.id, k);
+    let drawn = item::view(s, shown, fit, k).children(marked);
     skill_menu::wrap(s, skill, listing.active, fit.layout, drawn, k, layer)
 }

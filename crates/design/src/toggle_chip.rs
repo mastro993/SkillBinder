@@ -7,7 +7,7 @@
 use crate::chip::ChipTone;
 use crate::library::{DASH, DASH_GAP, DASHED_INK};
 use crate::tokens::{radius, space};
-use rune::{Cursor, El, row};
+use rune::{Cursor, El, IntoPressHandler, row};
 use rune_kit::{Acts, FocusRingMetrics, Kit, headless::Button};
 
 /// A chip a press turns on and off, built with [`ToggleChip::build`].
@@ -70,9 +70,10 @@ impl ToggleChip {
         self
     }
 
-    /// Runs `f` on the app's state `S` when a press, or Enter or Space, toggles the chip.
-    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
-        self.acts.press(f);
+    /// Runs `handler` on the app's state, and its transaction if it takes one, when a press, or
+    /// Enter or Space, toggles the chip.
+    pub fn on_press<M>(mut self, handler: impl IntoPressHandler<M>) -> Self {
+        self.acts.press_handler(handler.into_tx_handler());
         self
     }
 

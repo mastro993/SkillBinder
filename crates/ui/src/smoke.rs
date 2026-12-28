@@ -4,6 +4,7 @@
 //! yet fails the run, unless `--allow-unported` skips it while pages are ported (ADR 0044).
 
 mod driver;
+mod explore;
 mod import;
 mod library;
 mod place;
@@ -131,12 +132,13 @@ fn walk(driver: &Driver, allow_unported: bool) -> Result<String, String> {
 /// The steps that check the page `route` shows, or none for a page not on Rune yet.
 fn steps(route: &Route) -> Option<Steps> {
     match route {
+        Route::Explore => Some(explore::steps),
         Route::Library => Some(library::steps),
         Route::Skill(_) => Some(skill::steps),
         Route::Workspace(_) => Some(place::workspace),
         Route::Agent(_) | Route::Universal => Some(place::steps),
         Route::Settings => Some(settings::steps),
-        Route::Explore | Route::Sync => None,
+        Route::Sync => None,
     }
 }
 

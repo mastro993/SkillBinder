@@ -23,6 +23,7 @@ pub(crate) struct Pages {
     pub(crate) list: SkillList,
     pub(crate) menu: Option<Menu>,
     pub(crate) library: library::LibraryPage,
+    pub(crate) explore: explore::ExplorePage,
     pub(crate) place: place::PlacePage,
     pub(crate) skill: skill::SkillPage,
     pub(crate) settings: settings::SettingsPage,
@@ -91,6 +92,7 @@ impl Pages {
         self.popover = None;
         self.menu = None;
         self.library.leave();
+        self.explore.leave();
         self.place.leave();
         self.settings.leave();
         self.skill = skill::SkillPage::default();

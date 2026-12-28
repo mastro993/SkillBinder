@@ -2,13 +2,14 @@
 //! and Download Git buttons.
 
 use super::flow::{act, copied};
-use super::{GitButton, GitFacts, Status};
+use super::{Action, GitButton, GitFacts, Status, Waiting};
 use crate::copied::command;
 use crate::state::State;
 use rune::{El, Tx};
-use rune_kit::{Button, ButtonVariant, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Spinner};
 use skillbinder_design::notice::{page_notice, quiet_notice, working_notice};
 use skillbinder_design::status_glyph::Status as Tone;
+use skillbinder_design::tokens::icon as glyph;
 
 /// The one status line keyed `key`, if any: Kit's spinner while waiting, check-circle once Git is
 /// found, and alert-circle when winget failed or Git is too old.
@@ -45,4 +46,26 @@ pub(crate) fn button(button: GitButton, primary: bool, inactive: bool, k: &Kit) 
         .on_press(move |s: &mut State, tx: &mut Tx| act(s, button.action(), tx))
         .build(k)
         .key(key)
+}
+
+/// The small button, keyed `key`, that ends a page's quiet "needs Git" line: Install Git, reading
+/// "Installing Git" while the installer runs, or Download Git where nothing installs it.
+pub(crate) fn line_button(s: &State, key: &str, k: &Kit) -> El {
+    let waiting = s.window.as_ref().and_then(|window| window.git.waiting);
+    let install = GitFacts::of(&s.snapshot.bootstrap).actions().install;
+    let installing = install && waiting == Some(Waiting::Installer);
+    let (action, label) = match (install, installing) {
+        (true, true) => (Action::Install, "Installing Git"),
+        (true, false) => (Action::Install, "Install Git"),
+        (false, _) => (Action::Download, "Download Git"),
+    };
+    let mut button = Button::new(label)
+        .variant(ButtonVariant::Outline)
+        .control_size(ControlSize::Small)
+        .aria_disabled(installing || s.gate.blocked(&s.snapshot))
+        .on_press(move |s: &mut State, tx: &mut Tx| act(s, action, tx));
+    if installing {
+        button = button.leading(Spinner::new().size(glyph::SM).build(k));
+    }
+    button.build(k).key(key)
 }

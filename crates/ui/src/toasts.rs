@@ -2,17 +2,22 @@
 //! notices ([`crate::notices`]). The toast that confirms a change has the check-circle glyph; one
 //! saying what failed has none. A newer one replaces the shown one. It closes after 5 seconds,
 //! which the pointer pauses while it rests on it, and shows a close button while hovered. A
-//! removal's toast has an Undo button, and an app update's Release notes.
+//! removal's toast has an Undo button, an install's Show in Library, and an app update's Release
+//! notes. A removed repository's Git cache is pruned once its toast closes; a newer toast replaces
+//! it without closing it, which leaves the cache to the next prune.
 
 #[cfg(test)]
 mod tests;
 
+use crate::pages::library;
 use crate::removal::{self, Choice};
+use crate::short_work;
 use crate::state::{State, WindowState};
 use rune::{El, Tx, WakeKey, text};
 use rune_kit::{Kit, Toast as KitToast};
 use skillbinder_design::icons::CHECK_CIRCLE;
 use skillbinder_design::tokens::text as style;
+use skillbinder_proto::{Repository, SkillId};
 use std::time::Duration;
 
 /// How long a toast shows, while nothing pauses it.
@@ -42,6 +47,10 @@ enum Tone {
 enum Action {
     /// Saves back what a removal took away.
     Undo(Choice),
+    /// Adds a removed repository back with its last listing.
+    RestoreRepository(Box<Repository>),
+    /// Opens Library on this skill.
+    ShowInLibrary(SkillId),
     /// Opens a SkillBinder release's page, at this address.
     ReleaseNotes(String),
 }
@@ -74,6 +83,18 @@ pub(crate) fn offer_undo(window: &mut WindowState, message: String, undo: Choice
     window.toast = Some(Toast::new(message, Tone::Done, Some(Action::Undo(undo))));
 }
 
+/// Shows `message` as [`show`] does, with an Undo button that adds `removed` back.
+pub(crate) fn offer_repository(window: &mut WindowState, message: String, removed: Repository) {
+    let undo = Action::RestoreRepository(Box::new(removed));
+    window.toast = Some(Toast::new(message, Tone::Done, Some(undo)));
+}
+
+/// Shows `message` as [`show`] does, with a Show in Library button that opens Library on `skill`.
+pub(crate) fn offer_library(window: &mut WindowState, message: String, skill: SkillId) {
+    let library = Action::ShowInLibrary(skill);
+    window.toast = Some(Toast::new(message, Tone::Done, Some(library)));
+}
+
 /// Shows `message` as [`show`] does, with a Release notes button that opens `url`.
 pub(crate) fn offer_release_notes(window: &mut WindowState, message: String, url: String) {
     let notes = Action::ReleaseNotes(url);
@@ -96,7 +117,10 @@ impl Toast {
     pub(crate) fn undo(&self) -> Option<&Choice> {
         match &self.action {
             Some(Action::Undo(undo)) => Some(undo),
-            Some(Action::ReleaseNotes(_)) | None => None,
+            Some(
+                Action::RestoreRepository(_) | Action::ShowInLibrary(_) | Action::ReleaseNotes(_),
+            )
+            | None => None,
         }
     }
 }
@@ -125,7 +149,7 @@ pub(crate) fn tick(s: &mut State, now: f64, tx: &mut Tx) {
     };
     match toast.timer {
         Timer::Running { due } if now >= due => {
-            window.toast = None;
+            close(s);
             tx.animated();
         }
         Timer::Running { due } => tx.wake_at_key(WAKE, due),
@@ -150,9 +174,30 @@ fn hover(s: &mut State, hovered: bool, tx: &mut Tx) {
 }
 
 fn close(s: &mut State) {
+    let closed = s.window.as_mut().and_then(|window| window.toast.take());
+    let action = closed.and_then(|toast| toast.action);
+    if let Some(Action::RestoreRepository(_)) = action {
+        s.svc.client.prune_source_caches();
+    }
+}
+
+/// Undo on a removed repository's toast: adds `removed` back with its last listing and no
+/// network. The toast's prune waits for it, so the repository's cache stays.
+fn restore_repository(s: &mut State, removed: Repository) {
     if let Some(window) = &mut s.window {
         window.toast = None;
     }
+    let client = s.svc.client.clone();
+    let restoring = async move {
+        let restored = client.restore_repository(removed).await;
+        client.prune_source_caches();
+        restored
+    };
+    short_work::ask(s, restoring, |s, restored, _| {
+        if let Err(error) = restored {
+            s.show_error(error);
+        }
+    });
 }
 
 /// The shown toast, for Kit's toast region at the window's bottom-right corner, if one shows.
@@ -173,6 +218,22 @@ pub(crate) fn view(window: &WindowState, k: &Kit) -> Option<El> {
                 close(s);
             }
         }),
+        Some(Action::RestoreRepository(removed)) => {
+            let undo = move |s: &mut State, _: &mut Tx| {
+                restore_repository(s, removed.as_ref().clone());
+            };
+            shown.action(k, "Undo", true, undo)
+        }
+        Some(Action::ShowInLibrary(skill)) => shown.action(
+            k,
+            "Show in Library",
+            true,
+            move |s: &mut State, tx: &mut Tx| {
+                if library::reveal(s, &skill, tx) {
+                    close(s);
+                }
+            },
+        ),
         Some(Action::ReleaseNotes(url)) => shown.action(
             k,
             "Release notes",

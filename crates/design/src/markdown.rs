@@ -24,6 +24,12 @@ pub fn untrusted_markdown<S: 'static>(key: impl Into<String>, source: &str, k: &
         .build(k)
 }
 
+/// A skill's `source` file without its YAML frontmatter, for a page that lists the frontmatter
+/// its own way.
+pub fn without_frontmatter(source: &str) -> &str {
+    split(source).1
+}
+
 /// A skill's `source` file: its frontmatter, if it has any, keyed `{key}-frontmatter`, over its
 /// Markdown.
 pub fn skill_file<S: 'static>(key: &str, source: &str, k: &Kit) -> El {

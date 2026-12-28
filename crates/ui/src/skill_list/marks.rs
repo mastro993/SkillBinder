@@ -14,10 +14,7 @@ use skillbinder_proto::{Skill, SkillId, ValidationMessage, ValidationStatus};
 pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
     let id = &skill.id;
     let update = update_mark(s, id, format!("update-{id}"), k);
-    let new = skill.new.then(|| {
-        let label = ChipTone::Accent.label("New", k).key(format!("new-{id}"));
-        chip(ChipTone::Accent, [label], k)
-    });
+    let new = skill.new.then(|| new_chip(id, k));
     let drift = skill.drift.map(|_| {
         status_glyph(
             format!("drift-{id}"),
@@ -36,6 +33,12 @@ pub(super) fn marks(s: &State, skill: &Skill, k: &Kit) -> Vec<El> {
         .into_iter()
         .flatten()
         .collect()
+}
+
+/// The mark of a library skill installed on this device and neither turned on nor opened since.
+pub(crate) fn new_chip(id: &SkillId, k: &Kit) -> El {
+    let label = ChipTone::Accent.label("New", k).key(format!("new-{id}"));
+    chip(ChipTone::Accent, [label], k)
 }
 
 /// The glyph of a skill whose source has a newer version, keyed `key`, its tooltip saying why the

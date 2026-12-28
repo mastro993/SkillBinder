@@ -1,5 +1,6 @@
-use super::{Target, found, plan_install, refusal, target};
+use super::{found, plan_install, refusal, target};
 use crate::commands::plan::plan;
+use crate::pages::explore::query::Offer;
 use crate::snapshot_query::fixture::{Fixture, id};
 use skillbinder_proto::command_line::{Change, ErrorCode, SkillsShAnswer};
 use skillbinder_proto::{
@@ -87,7 +88,7 @@ pub(in crate::commands) fn world() -> AppSnapshot {
     snapshot
 }
 
-fn named(snapshot: &AppSnapshot, reference: &str) -> Result<Target, ErrorCode> {
+fn named(snapshot: &AppSnapshot, reference: &str) -> Result<Offer, ErrorCode> {
     target(snapshot, reference).map_err(|error| error.code)
 }
 
@@ -96,13 +97,13 @@ fn install_takes_owner_repo_slug_a_slug_found_once_or_a_skills_sh_skill() {
     let snapshot = world();
     assert_eq!(
         named(&snapshot, "anthropics/skills/pdf"),
-        Ok(Target::Skill(curated("pdf")))
+        Ok(Offer::Skill(curated("pdf")))
     );
     assert_eq!(
         named(&snapshot, "ACME/Tools/pdf"),
-        Ok(Target::Skill(acme("pdf")))
+        Ok(Offer::Skill(acme("pdf")))
     );
-    assert_eq!(named(&snapshot, "lint"), Ok(Target::Skill(acme("lint"))));
+    assert_eq!(named(&snapshot, "lint"), Ok(Offer::Skill(acme("lint"))));
     let Err(ambiguous) = target(&snapshot, "pdf") else {
         panic!("pdf is in the catalog and in acme/tools");
     };
@@ -126,7 +127,7 @@ fn install_takes_owner_repo_slug_a_slug_found_once_or_a_skills_sh_skill() {
     );
     assert_eq!(
         named(&snapshot, "vercel-labs/agent-skills@react-best-practices"),
-        Ok(Target::SkillsSh(SkillsShResult {
+        Ok(Offer::SkillsSh(SkillsShResult {
             skill_id: "react-best-practices".into(),
             key: "react-best-practices".into(),
             name: "react-best-practices".into(),
@@ -143,11 +144,11 @@ fn install_takes_owner_repo_slug_a_slug_found_once_or_a_skills_sh_skill() {
 fn a_slug_held_from_another_source_is_a_conflict_and_one_held_from_its_own_is_done() {
     let snapshot = world();
     assert_eq!(
-        refusal(&snapshot, &Target::Skill(curated("docx"))).ok(),
+        refusal(&snapshot, &Offer::Skill(curated("docx"))).ok(),
         Some(Some("docx".to_owned())),
         "the library holds the catalog's docx already"
     );
-    let Err(conflict) = refusal(&snapshot, &Target::Skill(acme("docx"))) else {
+    let Err(conflict) = refusal(&snapshot, &Offer::Skill(acme("docx"))) else {
         panic!("acme's docx collides with the catalog's");
     };
     assert_eq!(
@@ -159,14 +160,14 @@ fn a_slug_held_from_another_source_is_a_conflict_and_one_held_from_its_own_is_do
         "Your library has another skill named docx."
     );
     assert_eq!(
-        refusal(&snapshot, &Target::Skill(curated("pdf"))).ok(),
+        refusal(&snapshot, &Offer::Skill(curated("pdf"))).ok(),
         Some(None)
     );
-    let Ok(Target::SkillsSh(sql)) = target(&snapshot, "someone/skills@sql") else {
+    let Ok(Offer::SkillsSh(sql)) = target(&snapshot, "someone/skills@sql") else {
         panic!("a skills.sh reference");
     };
     assert_eq!(
-        refusal(&snapshot, &Target::SkillsSh(sql)).map_err(|error| error.code),
+        refusal(&snapshot, &Offer::SkillsSh(sql)).map_err(|error| error.code),
         Err(ErrorCode::Conflict)
     );
 }

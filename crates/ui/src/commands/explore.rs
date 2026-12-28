@@ -6,7 +6,7 @@ use super::plan::Plan;
 use super::resolve;
 use super::run::on_runtime;
 use crate::pages::explore::query::{
-    Local, all_time_label, collides, creator_of, in_library, install_error, installs_label,
+    Local, Offer, all_time_label, collides, creator_of, in_library, install_error, installs_label,
     result_collides, result_in_library,
 };
 use skillbinder_client::Client;
@@ -35,7 +35,7 @@ pub(super) fn found(snapshot: &AppSnapshot, query: &str, answered: &SkillsShStat
     let search = query.trim().to_lowercase();
     let empty = Catalog::default();
     let local = local(snapshot, &empty);
-    let listed = local.results(&search);
+    let listed = local.results(&search, None);
     let shown: Vec<(String, &str)> = listed
         .iter()
         .map(|skill| (normalized_url(&skill.source.url), skill.key.as_str()))
@@ -132,22 +132,14 @@ pub(super) fn plan_install(
     Ok(Plan::Install(skills.to_vec()))
 }
 
-/// What `install` installs: a catalog's or a repository's skill, or a skills.sh result whose
-/// folder is found as it installs.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum Target {
-    Skill(CatalogSkill),
-    SkillsSh(SkillsShResult),
-}
-
 /// The skill `reference` names: skills.sh's `<owner>/<repo>@<skill>`, or among the catalog's and
 /// your repositories' skills, `<owner>/<repo>/<slug>` or a slug only one of them has.
-pub(super) fn target(snapshot: &AppSnapshot, reference: &str) -> Result<Target, CommandError> {
+pub(super) fn target(snapshot: &AppSnapshot, reference: &str) -> Result<Offer, CommandError> {
     if let Some((repository, skill)) = reference.split_once('@') {
-        return skills_sh(reference, repository, skill).map(Target::SkillsSh);
+        return skills_sh(reference, repository, skill).map(Offer::SkillsSh);
     }
     let empty = Catalog::default();
-    let listed = local(snapshot, &empty).results("");
+    let listed = local(snapshot, &empty).results("", None);
     resolve::one(
         "skill",
         reference,
@@ -156,7 +148,7 @@ pub(super) fn target(snapshot: &AppSnapshot, reference: &str) -> Result<Target, 
         |skill| vec![skill.slug.clone(), self::reference(skill)],
     )
     .cloned()
-    .map(Target::Skill)
+    .map(Offer::Skill)
     .map_err(|error| match error.code {
         ErrorCode::NotFound if error.hint.is_none() => error.hint(
             "Find it with `skillbinder search <query>`, or name a skills.sh skill as \
@@ -211,8 +203,8 @@ pub(super) async fn install(skills: Vec<String>, client: &Client) -> Result<Chan
     let mut held = Vec::new();
     for target in targets {
         let target = match target {
-            Target::SkillsSh(result) => Target::SkillsSh(listed(client, result).await),
-            target @ Target::Skill(_) => target,
+            Offer::SkillsSh(result) => Offer::SkillsSh(listed(client, result).await),
+            target @ Offer::Skill(_) => target,
         };
         let installed = match refusal(&client.snapshot(), &target) {
             Ok(Some(slug)) => {
@@ -269,43 +261,30 @@ async fn listed(client: &Client, result: SkillsShResult) -> SkillsShResult {
 /// already, or a conflict when the library holds its slug from another source or from none.
 pub(super) fn refusal(
     snapshot: &AppSnapshot,
-    target: &Target,
+    target: &Offer,
 ) -> Result<Option<String>, CommandError> {
-    let (slug, held, collides) = match target {
-        Target::Skill(skill) => (
-            &skill.slug,
-            in_library(snapshot, skill),
-            collides(snapshot, skill),
-        ),
-        Target::SkillsSh(result) => (
-            &result.skill_id,
-            result_in_library(snapshot, result),
-            result_collides(snapshot, result),
-        ),
-    };
-    if collides {
+    let found = target.found();
+    let slug = found.slug();
+    if found.collides(snapshot) {
         return Err(CommandError::new(
             ErrorCode::Conflict,
             format!("Your library has another skill named {slug}."),
         ));
     }
-    Ok(held.then(|| slug.clone()))
+    Ok(found.in_library(snapshot).then(|| slug.to_owned()))
 }
 
 /// Installs `target`, answering with its slug, or why it failed as Explore's error line says.
-async fn install_one(client: &Client, target: Target) -> Result<String, CommandError> {
+async fn install_one(client: &Client, target: Offer) -> Result<String, CommandError> {
     let installing = target.clone();
     let installed = on_runtime(client, move |client| async move {
-        match installing {
-            Target::Skill(skill) => client.install_skill(skill).await,
-            Target::SkillsSh(result) => client.install_skills_sh(result).await,
-        }
+        installing.install(&client).await
     })
     .await;
     let snapshot = client.snapshot();
     let (skill, named) = match &target {
-        Target::Skill(skill) => (Some(skill), &skill.slug),
-        Target::SkillsSh(result) => {
+        Offer::Skill(skill) => (Some(skill), &skill.slug),
+        Offer::SkillsSh(result) => {
             let resolved = match snapshot.explore.resolutions.get(&result_key(result)) {
                 Some(Resolution::Resolved(skill)) => Some(skill.as_ref()),
                 _ => None,
@@ -323,7 +302,7 @@ async fn install_one(client: &Client, target: Target) -> Result<String, CommandE
 fn install_failure(
     snapshot: &AppSnapshot,
     skill: Option<&CatalogSkill>,
-    target: &Target,
+    target: &Offer,
     slug: &str,
     error: AppError,
 ) -> CommandError {
@@ -332,8 +311,8 @@ fn install_failure(
     }
     let (key, url) = match (skill, target) {
         (Some(skill), _) => (install_key(&skill.source), &skill.source.url),
-        (None, Target::SkillsSh(result)) => (result_key(result), &result.url),
-        (None, Target::Skill(skill)) => (install_key(&skill.source), &skill.source.url),
+        (None, Offer::SkillsSh(result)) => (result_key(result), &result.url),
+        (None, Offer::Skill(skill)) => (install_key(&skill.source), &skill.source.url),
     };
     match snapshot.explore.installs.get(&key) {
         Some(InstallState::Failed(failure)) => {
