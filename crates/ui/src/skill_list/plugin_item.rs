@@ -71,15 +71,14 @@ fn fade(faded: bool) -> f32 {
     }
 }
 
-/// `element`, which a press, or Return once Tab reaches it, turns into opening `plugin`'s page
-/// rather than what holds it.
+/// `element`, which a press turns into opening `plugin`'s page rather than what holds it. A
+/// row hides its title from assistive technology, so the marks in it take no keyboard focus; the
+/// agents beside the row are the keyboard's way to the plugin.
 fn opens_plugin(element: El, plugin: &Plugin) -> El {
     let route = Route::Plugin(plugin.id.clone());
     element
         .role("button")
         .label(format!("Open plugin {}", plugin.name))
-        .focusable(true)
-        .press_on_return()
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut State| s.navigate(|nav| nav.go(route.clone())))
 }
@@ -100,6 +99,8 @@ fn agents(entry: &PluginEntry, k: &Kit) -> El {
         .child(install_logos(plugin, k.c.page, k))
         .child(icon(&ARROW_RIGHT, glyph::SM).color(k.c.text_muted));
     opens_plugin(agents, plugin)
+        .focusable(true)
+        .press_on_return()
 }
 
 /// The outline mark "Also in caveman" of library skill `id`, whose slug `plugins`' skills share
@@ -107,15 +108,21 @@ fn agents(entry: &PluginEntry, k: &Kit) -> El {
 /// rather than the skill's. It fades with a `faded` skill's folder tag.
 pub(crate) fn also_in(id: &SkillId, plugins: &[&Plugin], faded: bool, k: &Kit) -> Option<El> {
     let first = plugins.first()?;
-    let names: Vec<&str> = plugins.iter().map(|plugin| plugin.name.as_str()).collect();
     let label = ChipTone::Outline.label(format!("Also in {}", first.name), k);
     let label = label.truncate().shrink().min_w(0.0);
     let mark = chip(ChipTone::Outline, [label], k)
         .max_w_frac(NAME_CHIP_SHARE)
         .key(format!("also-in-{id}"))
-        .help(also_in_plugins(&names))
+        .help(also_in_line(plugins)?)
         .opacity(fade(faded));
     Some(opens_plugin(mark, first))
+}
+
+/// The "Also in" mark's tooltip, which its row's description repeats for assistive technology;
+/// none without `plugins`. The keyboard reaches those plugins through their own rows.
+pub(crate) fn also_in_line(plugins: &[&Plugin]) -> Option<String> {
+    let names: Vec<&str> = plugins.iter().map(|plugin| plugin.name.as_str()).collect();
+    (!names.is_empty()).then(|| also_in_plugins(&names))
 }
 
 /// "Also in plugin caveman", naming every plugin: "Also in plugin a and b", "a, b, and c".

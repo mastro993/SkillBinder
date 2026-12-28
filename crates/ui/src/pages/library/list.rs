@@ -140,6 +140,7 @@ fn item(listing: &Listing, skill: &Skill, plugins: &[&Plugin], k: &Kit, layer: &
         marks: plugin_item::also_in(&skill.id, plugins, faded, k)
             .into_iter()
             .collect(),
+        described: plugin_item::also_in_line(plugins),
         folder,
         end,
     };

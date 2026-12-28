@@ -19,6 +19,8 @@ pub(crate) struct Item<'a> {
     pub faded: bool,
     /// The page's own marks, after the ones every page shows.
     pub marks: Vec<El>,
+    /// What assistive technology reads of those marks, which a row hides with its title.
+    pub described: Option<String>,
     /// Its folder's name, where the page shows it.
     pub folder: Option<&'a str>,
     /// What it ends in.
@@ -49,6 +51,7 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit) -> El {
         skill,
         faded,
         marks,
+        described,
         folder,
         end,
     } = item;
@@ -63,7 +66,7 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit) -> El {
     let key = key(fit.layout, &skill.id);
     let id = skill.id.clone();
     let open = move |s: &mut State| s.navigate(|nav| nav.go(Route::Skill(id.clone())));
-    match fit.layout {
+    let drawn = match fit.layout {
         LibraryView::List => {
             let description = self::description(description, faded, k);
             let lines = lines([title, description.key(format!("desc-{}", skill.id))]);
@@ -84,6 +87,10 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit) -> El {
             .hover_fill(k.c.hover)
             .hover_group_shared(tile_group(&skill.id))
             .on_press(open),
+    };
+    match described {
+        Some(line) => drawn.description(line),
+        None => drawn,
     }
 }
 

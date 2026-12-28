@@ -46,6 +46,12 @@ fn a_library_skill_sharing_a_plugin_skills_slug_says_also_in_the_plugin() {
         world.help_of(&key).as_deref(),
         Some("Also in plugin caveman")
     );
+    // The row hides its title, mark and all, from assistive technology; its description says it.
+    let row = format!("skill-row-{}", id("caveman"));
+    assert_eq!(
+        world.description_of(&row).as_deref(),
+        Some("Also in plugin caveman")
+    );
     click(&mut world, &key);
     let caveman = Route::Plugin(PluginId("caveman".to_owned()));
     assert_eq!(
@@ -70,9 +76,11 @@ fn a_plugin_skills_row_opens_its_page_and_its_chip_and_agents_the_plugin() {
     assert_eq!(route(&world), Some(Route::Plugin(fstack)));
 }
 
-/// Presses Tab until focus is on the element keyed `key`, then Return.
+/// Presses Tab until focus is on the element keyed `key`, then Return; every stop on the way
+/// must read to assistive technology as focused.
 fn press_by_keyboard(world: &mut World, key: &str) {
     for _ in 0..64 {
+        assert!(world.focus_announced(), "a stop takes focus unannounced");
         if world.focus_within(key) {
             world.press(Key::Enter);
             return;
@@ -83,22 +91,18 @@ fn press_by_keyboard(world: &mut World, key: &str) {
 }
 
 #[test]
-fn the_plugin_links_in_skill_rows_work_by_keyboard() {
+fn a_plugin_skill_rows_agents_open_its_plugin_by_keyboard() {
     let mut world = World::showing(snapshot());
-    let fstack = PluginId(FSTACK.to_owned());
     let agents = format!("plugin-agents-{FSTACK}-tdd");
     assert_eq!(
         world.name_of(&agents).as_deref(),
         Some("Open plugin fstack")
     );
-    for key in [agents, format!("plugin-chip-{FSTACK}-tdd")] {
-        press_by_keyboard(&mut world, &key);
-        assert_eq!(route(&world), Some(Route::Plugin(fstack.clone())), "{key}");
-        click(&mut world, "nav-library");
-    }
-    press_by_keyboard(&mut world, &format!("also-in-{}", id("caveman")));
-    let caveman = Route::Plugin(PluginId("caveman".to_owned()));
-    assert_eq!(route(&world), Some(caveman));
+    press_by_keyboard(&mut world, &agents);
+    assert_eq!(
+        route(&world),
+        Some(Route::Plugin(PluginId(FSTACK.to_owned())))
+    );
 }
 
 #[test]

@@ -246,6 +246,7 @@ fn library_item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) 
             .into_iter()
             .chain(also_in)
             .collect(),
+        described: plugin_item::also_in_line(plugins),
         folder: None,
         end: end::view(listing, skill, k, layer),
     };
