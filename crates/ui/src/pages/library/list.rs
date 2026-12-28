@@ -35,7 +35,8 @@ pub(super) struct Listing<'a> {
     pub narrowed: bool,
 }
 
-/// The plugins shipping each library skill's slug too: every plugin skill Library lists.
+/// The plugins shipping each library skill's slug too: every plugin skill Library lists with
+/// nothing narrowing it, so a folder tab, the search, and the filters keep the mark (L2).
 fn sharing<'a>(listing: &Listing<'a>) -> BTreeMap<&'a SkillId, Vec<&'a Plugin>> {
     let snapshot = &listing.s.snapshot;
     plugins_sharing(snapshot, plugin_entries(snapshot))

@@ -119,7 +119,8 @@ pub(crate) fn also_in(id: &SkillId, plugins: &[&Plugin], faded: bool, k: &Kit) -
 }
 
 /// The "Also in" mark's tooltip, which its row's description repeats for assistive technology;
-/// none without `plugins`. The keyboard reaches those plugins through their own rows.
+/// none without `plugins`. The keyboard reaches those plugins from their skills' rows under All
+/// skills, or from the Plugins tab.
 pub(crate) fn also_in_line(plugins: &[&Plugin]) -> Option<String> {
     let names: Vec<&str> = plugins.iter().map(|plugin| plugin.name.as_str()).collect();
     (!names.is_empty()).then(|| also_in_plugins(&names))
