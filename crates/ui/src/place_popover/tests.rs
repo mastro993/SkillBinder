@@ -1,8 +1,10 @@
 use crate::activity::Activity;
+use crate::presets::preset_ink;
 use crate::snapshot_query::fixture::{Fixture, agents, dirs};
 use crate::testing::World;
 use rune::Key;
-use skillbinder_proto::AppSnapshot;
+use skillbinder_design::kit::kit;
+use skillbinder_proto::{AppSnapshot, PresetColor};
 
 /// Claude Code and Cursor are yours; pdf is on for Claude Code and in the app workspace, sql
 /// is off, and the old workspace's folder is missing.
@@ -68,6 +70,22 @@ fn the_trigger_shows_where_a_skill_is_on_or_a_dashed_plus() {
         world.help_of("place-agents-pdf").as_deref(),
         Some("Your agents\nClaude Code, Cursor")
     );
+}
+
+#[test]
+fn a_workspaces_own_icon_leads_its_chip_and_its_block() {
+    let mut snapshot = placed().build();
+    snapshot.workspaces[0].color = Some(PresetColor::Blue);
+    let world = opened(snapshot, "pdf");
+    let ink = preset_ink(Some(PresetColor::Blue), &kit(false));
+    for place in ["place-workspaces-pdf", "place-ws-app"] {
+        let elements = world.rt.elements();
+        let drawn = elements
+            .iter()
+            .filter(|element| element.path.contains(place))
+            .any(|element| element.text_color == Some(ink));
+        assert!(drawn, "{place} draws the workspace's icon in its color");
+    }
 }
 
 #[test]

@@ -11,9 +11,9 @@ use crate::presets::{active_preset, preset_chip};
 use crate::snapshot_query::{Entry, Held, SkillPlaces, WorkspacePlace};
 use crate::state::State;
 use crate::strip::block;
-use rune::{El, ScrollSpec, col, el, icon, row, text};
+use crate::workspace_icon::workspace_icon;
+use rune::{El, ScrollSpec, col, el, row, text};
 use rune_kit::Kit;
-use skillbinder_design::icons::CODE_FOLDER;
 use skillbinder_design::library::POPOVER_LIST_MAX_HEIGHT;
 use skillbinder_design::section_header::section_header;
 use skillbinder_design::toggle_chip::ToggleChip;
@@ -96,7 +96,7 @@ pub(super) fn view(s: &State, places: &SkillPlaces, k: &Kit) -> El {
     }
 }
 
-/// A workspace's block: its name and why it offers what it does, then its pills.
+/// A workspace's block: its icon, its name, and why it offers what it does, then its pills.
 fn block_of(s: &State, places: &SkillPlaces, place: &WorkspacePlace, blocked: bool, k: &Kit) -> El {
     let workspace = place.workspace;
     let missing = place.missing();
@@ -131,7 +131,7 @@ fn block_of(s: &State, places: &SkillPlaces, place: &WorkspacePlace, blocked: bo
         .w_full()
         .gap(space::SM)
         .items_center()
-        .child(icon(&CODE_FOLDER, glyph::SM).color(k.c.text_muted))
+        .child(workspace_icon(s, workspace, k.c.text_muted, glyph::SM, k))
         .child(
             text(workspace.name.as_str())
                 .font(style::BODY_SM)
