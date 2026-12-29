@@ -75,7 +75,7 @@ fn the_controls_are_on_every_page() {
     assert!(world.shows(KEY));
     world.rt.click("nav-sync");
     world.frame();
-    assert!(world.shows("unported") && world.shows(KEY));
+    assert!(!world.shows("library") && world.shows(KEY));
     run(&mut world, "Hold the end toast");
     assert!(world.rt.state.holds.toast);
 }

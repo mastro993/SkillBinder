@@ -2,14 +2,14 @@
 //! notices ([`crate::notices`]). The toast that confirms a change has the check-circle glyph; one
 //! saying what failed has none. A newer one replaces the shown one. It closes after 5 seconds,
 //! which the pointer pauses while it rests on it, and shows a close button while hovered. A
-//! removal's toast has an Undo button, an install's Show in Library, and an app update's Release
+//! removal's toast has an Undo button, as has a skill's restored from Sync's History, an install's Show in Library, and an app update's Release
 //! notes. A removed repository's Git cache is pruned once its toast closes; a newer toast replaces
 //! it without closing it, which leaves the cache to the next prune.
 
 #[cfg(test)]
 mod tests;
 
-use crate::pages::library;
+use crate::pages::{library, sync};
 use crate::removal::{self, Choice};
 use crate::short_work;
 use crate::state::{State, WindowState};
@@ -49,6 +49,8 @@ enum Action {
     Undo(Choice),
     /// Adds a removed repository back with its last listing.
     RestoreRepository(Box<Repository>),
+    /// Undoes a Restore, discarding this skill's change.
+    Discard(SkillId),
     /// Opens Library on this skill.
     ShowInLibrary(SkillId),
     /// Opens a SkillBinder release's page, at this address.
@@ -89,6 +91,12 @@ pub(crate) fn offer_repository(window: &mut WindowState, message: String, remove
     window.toast = Some(Toast::new(message, Tone::Done, Some(undo)));
 }
 
+/// Shows `message` as [`show`] does, with an Undo button that discards the change to `skill`.
+pub(crate) fn offer_discard(window: &mut WindowState, message: String, skill: SkillId) {
+    let undo = Action::Discard(skill);
+    window.toast = Some(Toast::new(message, Tone::Done, Some(undo)));
+}
+
 /// Shows `message` as [`show`] does, with a Show in Library button that opens Library on `skill`.
 pub(crate) fn offer_library(window: &mut WindowState, message: String, skill: SkillId) {
     let library = Action::ShowInLibrary(skill);
@@ -118,7 +126,10 @@ impl Toast {
         match &self.action {
             Some(Action::Undo(undo)) => Some(undo),
             Some(
-                Action::RestoreRepository(_) | Action::ShowInLibrary(_) | Action::ReleaseNotes(_),
+                Action::RestoreRepository(_)
+                | Action::Discard(_)
+                | Action::ShowInLibrary(_)
+                | Action::ReleaseNotes(_),
             )
             | None => None,
         }
@@ -224,6 +235,11 @@ pub(crate) fn view(window: &WindowState, k: &Kit) -> Option<El> {
             };
             shown.action(k, "Undo", true, undo)
         }
+        Some(Action::Discard(skill)) => shown.action(k, "Undo", true, move |s: &mut State, _| {
+            if sync::discard(s, skill.clone(), |_, _| {}) {
+                close(s);
+            }
+        }),
         Some(Action::ShowInLibrary(skill)) => shown.action(
             k,
             "Show in Library",

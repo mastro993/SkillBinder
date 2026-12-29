@@ -12,7 +12,6 @@ pub(crate) enum NativeMode {
     Interactive,
     /// The smoke run; it `seed`s the home it owns, the one beside the data directory.
     Smoke {
-        allow_unported: bool,
         seed: bool,
     },
     Mcp,
@@ -65,15 +64,13 @@ pub(crate) fn parse_launch(
                 );
             }
             Some("--smoke-test") if mode == NativeMode::Interactive => {
-                mode = NativeMode::Smoke {
-                    allow_unported: false,
-                    seed: false,
-                }
+                mode = NativeMode::Smoke { seed: false }
             }
             Some("--mcp") if mode == NativeMode::Interactive => mode = NativeMode::Mcp,
             Some("--smoke-test" | "--mcp") => {
                 bail!("Native test modes cannot be combined or repeated")
             }
+            // Skips nothing now that every page is on Rune; cut-over removes it (ADR 0044).
             Some("--allow-unported") if !allow_unported => allow_unported = true,
             // Rune's `--playground [NAME]`: the story's path, when the next argument isn't a flag.
             Some("--playground") if playground.is_none() => {
@@ -90,12 +87,7 @@ pub(crate) fn parse_launch(
     if allow_unported && !matches!(mode, NativeMode::Smoke { .. }) {
         bail!("--allow-unported needs --smoke-test");
     }
-    if let NativeMode::Smoke {
-        allow_unported: unported,
-        seed,
-    } = &mut mode
-    {
-        *unported = allow_unported;
+    if let NativeMode::Smoke { seed } = &mut mode {
         *seed = home.is_none();
     }
     let mut rune = Vec::new();
@@ -236,17 +228,11 @@ mod tests {
         assert_eq!(parse(&["--data-dir", fixture, "--mcp"])?.1, NativeMode::Mcp);
         assert_eq!(
             parse(&["--data-dir", fixture, "--smoke-test", "--allow-unported"])?.1,
-            NativeMode::Smoke {
-                allow_unported: true,
-                seed: true
-            }
+            NativeMode::Smoke { seed: true }
         );
         assert_eq!(
             parse(&["--data-dir", fixture, "--home", fixture, "--smoke-test"])?.1,
-            NativeMode::Smoke {
-                allow_unported: false,
-                seed: false
-            },
+            NativeMode::Smoke { seed: false },
             "a given home, such as a development world's, is not seeded"
         );
         assert_eq!(

@@ -9,8 +9,10 @@ pub(crate) mod install_plugin;
 pub(crate) mod remove_from_workspace;
 pub(crate) mod remove_repository;
 pub(crate) mod remove_workspace;
+pub(crate) mod resolve_sync;
 pub(crate) mod skill_detail;
 pub(crate) mod skill_picker;
+pub(crate) mod sync;
 mod tick_row;
 pub(crate) mod uninstall_plugin;
 pub(crate) mod update_review;
@@ -50,9 +52,13 @@ pub(crate) enum DialogState {
     RemoveFromWorkspace(remove_from_workspace::RemoveFromWorkspace),
     RemoveRepository(Box<remove_repository::RemoveRepository>),
     RemoveWorkspace(remove_workspace::RemoveWorkspace),
+    /// Resolve…: the side to keep of each skill changed on both sides (Y9).
+    ResolveSync(resolve_sync::ResolveSync),
     /// What a skill of Explore is before it is installed.
     SkillDetail(Box<skill_detail::SkillDetail>),
     SkillPicker(Box<SkillPicker>),
+    /// What the Sync page asks before it writes, or for a branch or a device's name.
+    Sync(Box<sync::SyncDialog>),
     /// A plugin row's Uninstall, which asks first (A1).
     UninstallPlugin(uninstall_plugin::UninstallPlugin),
     /// The changes one skill's update makes, before it lands (ADR 0037).
@@ -69,6 +75,7 @@ impl DialogState {
             DialogState::FirstLaunch(dialog) => dialog.pending(),
             DialogState::RemoveRepository(dialog) => dialog.pending(),
             DialogState::RemoveWorkspace(dialog) => dialog.pending(),
+            DialogState::Sync(dialog) => dialog.pending(),
             DialogState::UpdateReview(dialog) => dialog.updating(),
             DialogState::AddRepository(_)
             | DialogState::CopiesReview(_)
@@ -77,18 +84,22 @@ impl DialogState {
             | DialogState::ImportSkills(_)
             | DialogState::InstallPlugin(_)
             | DialogState::FirstImport
+            | DialogState::ResolveSync(_)
             | DialogState::SkillDetail(_)
             | DialogState::SkillPicker(_)
             | DialogState::UninstallPlugin(_) => false,
         }
     }
 
-    /// Follows `snapshot`: the skill picker closes once the place it adds to is gone, and the
-    /// question about edited copies once none of them asks.
+    /// Follows `snapshot`: the skill picker closes once the place it adds to is gone, the
+    /// question about edited copies once none of them asks, and one of Sync's once what it asks
+    /// about is gone.
     pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) {
         let done = match self {
             DialogState::SkillPicker(picker) => picker.is_gone(snapshot),
             DialogState::CopyChanged(dialog) => dialog.is_answered(snapshot),
+            DialogState::ResolveSync(_) => snapshot.sync.conflicts.is_empty(),
+            DialogState::Sync(dialog) => dialog.is_gone(snapshot),
             DialogState::None
             | DialogState::AddRepository(_)
             | DialogState::DeleteFolder(_)
@@ -140,8 +151,10 @@ pub(crate) fn view(
         }
         DialogState::RemoveRepository(dialog) => remove_repository::view(s, dialog, k, layer),
         DialogState::RemoveWorkspace(dialog) => remove_workspace::view(s, dialog, k, layer),
+        DialogState::ResolveSync(dialog) => resolve_sync::view(s, dialog, k, layer),
         DialogState::SkillDetail(detail) => skill_detail::view(s, detail, window, k, layer),
         DialogState::SkillPicker(picker) => skill_picker::view(s, picker, window, k, layer),
+        DialogState::Sync(dialog) => sync::view(s, dialog, k, layer),
         DialogState::UninstallPlugin(dialog) => uninstall_plugin::view(s, dialog, k, layer),
         DialogState::UpdateReview(dialog) => update_review::view(s, dialog, window, k, layer),
     }
