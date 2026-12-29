@@ -4,12 +4,12 @@ ADRs: [0038](../adr/0038-sync-history-is-the-librarys-git-history.md), [0039](..
 
 ## Problem
 
-The Sync page (`crates/ui/src/native_view/sync.rs`) has several gaps:
+Before this spec, the Sync page had several gaps:
 
-- It prints the state's debug name ("NeedsPush · 1 ahead · 0 behind · local changes") and the last check as raw Unix seconds.
-- It offers five equal buttons, with no confirmation for Disconnect and no feedback when an action succeeds.
-- It cannot say which skills will be pushed or pulled, what changed earlier, or which computer changed it. Every commit reads `chore(skills): synchronize library`.
-- When both sides changed, every action fails with "Local and remote changes require manual reconciliation.", and the user must run Git in a hidden application folder.
+- It printed the state's debug name ("NeedsPush · 1 ahead · 0 behind · local changes") and the last check as raw Unix seconds.
+- It offered five equal buttons, with no confirmation for Disconnect and no feedback when an action succeeded.
+- It could not say which skills would be pushed or pulled, what changed earlier, or which computer changed it. Every commit read `chore(skills): synchronize library`.
+- When both sides changed, every action failed with "Local and remote changes require manual reconciliation.", and the user had to run Git in a hidden application folder.
 
 ## Outcome
 
@@ -135,17 +135,19 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
    - It falls back to "This computer".
    - `Engine::rename_device(name)` trims the name and requires 1–64 characters with no control characters or newlines. It refuses with "Choose a name of 1 to 64 characters on one line."
 8. **Periodic check.** The client reruns the background Refresh that launch and focus already run every 15 minutes while a remote is set and no blocking change, Update all, Sync, or install runs. A failed check sets `last_error` and is not a toast, so the page shows Unreachable.
-9. **Change branch** reuses `connect_remote` with the same URL. **Open in browser** turns the remote into an `https://host/path` URL in `crates/ui`, from the pure parse in `crates/proto`, and opens it with GPUI's `open_url`.
-10. **UI.** `crates/ui/src/native_view/sync.rs` becomes a `sync.rs` with a `sync/` folder:
+9. **Change branch** reuses `connect_remote` with the same URL. **Open in browser** turns the remote into an `https://host/path` URL with the pure parse in `crates/proto`, and opens it in the system's browser.
+10. **UI.** The page is `crates/ui/src/pages/sync.rs` with a `sync/` folder:
     - `status.rs` (Y2–Y4)
     - `pending.rs` (Y5)
-    - `history.rs` (Y6)
-    - `dialogs.rs` (Y7, Y9, Y11)
+    - `history.rs`, which reads the pages, with `history/view.rs` (Y6) and `days.rs`, its grouping by day
+    - `resolve.rs`, the sides chosen (Y9)
     - `setup.rs` (Y10)
     - `copy.rs` (state, reason, and relative-time text, unit-tested)
 
+    Its dialogs are `crates/ui/src/dialogs/sync.rs` (Y7, Y11) and `crates/ui/src/dialogs/resolve_sync.rs` (Y9).
+
     These rules apply:
-    - Components come from the design crate (Button, KeyValueList, Tag) and GPUI Kit (DropdownMenu, Dialog, Radio).
+    - Components come from rune-kit and the design crate first; the [component map](../design/sync/README.md#component-map) lists them.
     - Toasts go through the toast seam.
     - Every size comes from the tokens.
     - The new Hugeicons are retained in `assets/hugeicons` with inventory entries.
