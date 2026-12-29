@@ -67,6 +67,32 @@ fn with_no_tray_host_closing_the_last_window_quits() {
 }
 
 #[test]
+fn a_refused_icon_leaves_quit_on_close_until_the_switch_tries_again() {
+    let tray = FakeTray::default();
+    tray.refuse(true);
+    let mut world = World::live_with(tray.clone());
+    assert!(!tray.up());
+    tray.refuse(false);
+    world.pass(0.5);
+    assert!(!tray.up(), "it isn't asked again on every frame");
+    switch(&mut world, false);
+    world.until("the switch turns off", |rt| {
+        !rt.state.snapshot.preferences.show_in_tray
+    });
+    switch(&mut world, true);
+    world.until("the switch tries again", |_| tray.up());
+}
+
+#[test]
+fn with_a_refused_icon_closing_the_last_window_quits() {
+    let tray = FakeTray::default();
+    tray.refuse(true);
+    let mut world = World::live_with(tray);
+    close_window(&mut world);
+    assert!(world.rt.state.unseen());
+}
+
+#[test]
 fn a_tray_host_that_goes_away_with_no_window_open_opens_it() {
     let mut world = World::live();
     close_window(&mut world);

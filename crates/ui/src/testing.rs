@@ -42,7 +42,12 @@ type Configure = fn(&mut EngineConfig);
 impl World {
     /// The app showing what its engine publishes.
     pub(crate) fn live() -> Self {
-        Self::new(None, Launch::Window, FakeTray::default())
+        Self::live_with(FakeTray::default())
+    }
+
+    /// [`World::live`], its icon shown by `tray`.
+    pub(crate) fn live_with(tray: FakeTray) -> Self {
+        Self::new(None, Launch::Window, tray)
     }
 
     /// The app showing what its engine publishes, on an engine `configure` changed.

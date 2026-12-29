@@ -227,12 +227,9 @@ fn setup(s: &mut State, waker: Waker) {
 /// Takes the newest snapshot, runs the frame at `clock` of the strip, the toast, and whatever else
 /// keeps time, and follows the snapshot and the gate in the menu bar menu (ADR 0047).
 fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
-    // `keep_running` keeps Rune from finishing the app when it cannot create the launch window.
-    if s.opening
-        && let Some(reason) = s.svc.app.window_error()
+    if let Some(reason) = s.svc.app.window_error()
+        && window_failed(s, reason, tx)
     {
-        s.opening = false;
-        fail_launch(s, &reason, tx);
         return false;
     }
     s.images.settle();
@@ -329,10 +326,16 @@ fn on_reopen(s: &mut State, visible: bool, _: &mut Tx) -> bool {
     true
 }
 
-/// The window opened at launch could not open: the app quits as failed, once drained.
-fn fail_launch(s: &mut State, reason: &str, tx: &mut Tx) {
-    s.open_failed = Some(reason.to_owned());
+/// The window could not open. At launch the app quits as failed, once drained, which
+/// `keep_running` keeps Rune from doing itself; a window opened later leaves the app running.
+/// Answers whether the app quits.
+fn window_failed(s: &mut State, reason: String, tx: &mut Tx) -> bool {
+    if !std::mem::take(&mut s.opening) {
+        return false;
+    }
+    s.open_failed = Some(reason);
     quit(s, tx);
+    true
 }
 
 fn quit(s: &mut State, _: &mut Tx) {
