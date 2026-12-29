@@ -199,12 +199,12 @@ fn smoke(app: &Path, rune: &Path, world: &Path) -> anyhow::Result<()> {
     quit(rune, &socket, &mut app)
 }
 
-/// Onboarding is not on Rune yet, so the smoke run finishes it, as it does for CI's world.
+/// Finishes onboarding with the smoke run, as CI does for its world.
 fn onboard(app: &Path, world: &Path) -> anyhow::Result<()> {
     let log = world.join("onboarding.log");
     let mut smoke = Guard(
         Command::new(app)
-            .args(["--smoke-test", "--allow-unported", "--data-dir"])
+            .args(["--smoke-test", "--data-dir"])
             .arg(world.join("data"))
             .stdin(Stdio::null())
             .stdout(std::fs::File::create(&log)?)
@@ -228,7 +228,7 @@ fn exercise(rpc: &mut Rpc, world: &Path) -> anyhow::Result<()> {
         "The tree lists no test-controls"
     );
     rpc.input(json!([{"type":"click","key":"nav-sync"}]))?;
-    rpc.wait(json!({"text":"Sync is not on this build yet."}))?;
+    rpc.wait(json!({"key":"sync-setup"}))?;
     rpc.input(json!([{"type":"click","key":"nav-library"}]))?;
     rpc.wait(json!({"key":"skill-list-search"}))?;
     rpc.input(json!([{"type":"click","key":"skill-list-search"},{"type":"type","text":TYPED}]))?;
