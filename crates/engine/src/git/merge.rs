@@ -404,6 +404,7 @@ fn require_choices<'a>(
     Ok(())
 }
 
-fn choose_again() -> AppError {
+/// The refusal of a choice made for skills, or versions, other than the ones that conflict now.
+pub(super) fn choose_again() -> AppError {
     AppError::validation("The skills changed on both sides changed. Choose again.")
 }

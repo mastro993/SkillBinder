@@ -247,3 +247,29 @@ async fn a_newer_push_of_another_skill_leaves_the_choice_standing() {
     assert_eq!(pair.laptop.body("alpha").unwrap(), "Laptop's alpha");
     assert_eq!(pair.laptop.body("beta").unwrap(), "Studio's beta");
 }
+
+#[tokio::test]
+async fn a_choice_is_refused_once_the_sides_no_longer_both_have_changes() {
+    // This device's change is put back by hand, so a Sync would only take a newer push.
+    let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
+    git(&pair.laptop.library(), &["checkout", "--", "skills/alpha"]);
+    pushed_since(&pair).await;
+    let before = pair.laptop.body("alpha");
+    let refused = (pair.laptop.engine)
+        .resolve_sync(choose(&shown, Side::Local))
+        .await;
+    assert_eq!(refused.unwrap_err().message, CHANGED);
+    assert_eq!(pair.laptop.body("alpha"), before);
+
+    // The remote's change is taken back, so a Sync would only publish this device's version.
+    let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
+    git(&pair.remote, &["update-ref", "refs/heads/main", "main~1"]);
+    let published = pair.published();
+    let refused = (pair.laptop.engine)
+        .resolve_sync(choose(&shown, Side::Remote))
+        .await;
+    assert_eq!(refused.unwrap_err().message, CHANGED);
+    assert_eq!(pair.published(), published);
+}

@@ -139,6 +139,9 @@ impl Git {
         if matches!(action, SyncAction::Push) && before.behind > 0 {
             return Err(failure("Pull or Sync first: the remote has changes."));
         }
+        if !chosen.is_empty() && (adopt || !diverged) {
+            return Err(merge::choose_again());
+        }
         self.scope(repo)?;
         if !adopt && diverged {
             let incoming = self
