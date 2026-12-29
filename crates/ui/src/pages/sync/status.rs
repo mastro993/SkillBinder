@@ -22,6 +22,8 @@ use skillbinder_proto::{RemoteConfig, SyncAction, SyncState};
 /// The ⋯ button, which takes the focus back from the dialogs its menu opens.
 pub(crate) const MORE: &str = "sync-more";
 const MAIN: &str = "sync-main";
+/// Check now, and Try again in its place, so the keyboard's focus stays as a check fails.
+const CHECK: &str = "sync-check";
 
 /// The status card, while the state has one, and its ⋯ menu in `layer` while open.
 pub(super) fn card(s: &State, window: &WindowState, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
@@ -77,6 +79,10 @@ pub(super) fn card(s: &State, window: &WindowState, k: &Kit, layer: &mut Vec<El>
 
 /// The state's one next action: Try again is the outline button, and every other the primary.
 fn next_action(s: &State, next: Next, k: &Kit) -> El {
+    let key = match next {
+        Next::Run(SyncAction::Refresh) => CHECK,
+        Next::Run(_) | Next::Resolve => MAIN,
+    };
     let button = match next {
         Next::Run(action) if s.snapshot.syncing == Some(action) => {
             working(copy::running(action), k)
@@ -97,7 +103,7 @@ fn next_action(s: &State, next: Next, k: &Kit) -> El {
             Next::Resolve => resolve_sync::open(s, MAIN),
         })
         .build(k)
-        .key(MAIN)
+        .key(key)
 }
 
 fn check_now(s: &State, k: &Kit) -> El {
@@ -114,7 +120,7 @@ fn check_now(s: &State, k: &Kit) -> El {
             synchronize(s, SyncAction::Refresh, |_, _| {});
         })
         .build(k)
-        .key("sync-check")
+        .key(CHECK)
 }
 
 /// The ⋯ button and its menu.

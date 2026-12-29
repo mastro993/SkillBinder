@@ -118,5 +118,5 @@ fn a_check_that_fails_shows_unreachable_with_no_error_and_offers_try_again() {
         Some("Can't reach the remote")
     );
     assert!(!world.shows("global-error") && toast(&world).is_none());
-    assert_eq!(world.name_of("sync-main").as_deref(), Some("Try again"));
+    assert_eq!(world.name_of("sync-check").as_deref(), Some("Try again"));
 }

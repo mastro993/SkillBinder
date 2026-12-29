@@ -52,11 +52,14 @@ impl SyncDialog {
     }
 
     /// Whether what it asks about is gone, though not by its own operation: the remote, or the
-    /// change Discard would undo.
+    /// change Discard would undo, which it says by its kind.
     pub(super) fn is_gone(&self, snapshot: &AppSnapshot) -> bool {
         let sync = &snapshot.sync;
         let gone = match &self.question {
-            Question::Discard(skill) => !sync.local.iter().any(|c| c.slug == skill.slug),
+            Question::Discard(skill) => {
+                let same = |c: &ChangedSkill| c.slug == skill.slug && c.kind == skill.kind;
+                !sync.local.iter().any(same)
+            }
             Question::Branch(_)
             | Question::Rename(_)
             | Question::Disconnect

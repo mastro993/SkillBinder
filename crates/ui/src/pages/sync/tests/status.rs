@@ -3,10 +3,14 @@
 use super::*;
 use skillbinder_proto::{AppError, SyncAction};
 
-/// The card's title, its main action's name, and whether Check now shows.
-fn card(world: &World) -> (Option<String>, Option<String>, bool) {
-    let main = world.name_of("sync-main");
-    (text(world, "sync-title"), main, world.shows("sync-check"))
+/// The card's title, its main action's name, and its check's: Check now, or Try again.
+fn card(world: &World) -> [Option<String>; 3] {
+    let title = text(world, "sync-title");
+    [
+        title,
+        world.name_of("sync-main"),
+        world.name_of("sync-check"),
+    ]
 }
 
 #[test]
@@ -19,33 +23,29 @@ fn each_state_shows_its_title_its_one_main_action_and_check_now() {
     both.sync.incoming = incoming(theirs);
     let mut unreachable = connected(SyncState::Unreachable);
     unreachable.sync.last_error = Some(AppError::validation("Could not resolve host."));
+    let now = "Check now";
     let cases = [
-        (connected(SyncState::Synced), "Up to date", None, true),
+        (connected(SyncState::Synced), "Up to date", None, now),
         (
             to_push(),
             "2 skills changed on this device",
             Some("Push"),
-            true,
+            now,
         ),
-        (pull, "1 skill changed on MacBook Air", Some("Pull"), true),
-        (both, "Changes on both sides", Some("Sync"), true),
+        (pull, "1 skill changed on MacBook Air", Some("Pull"), now),
+        (both, "Changes on both sides", Some("Sync"), now),
         (
             conflicted(),
             "2 skills changed on both sides",
             Some("Resolve…"),
-            true,
+            now,
         ),
-        (
-            unreachable,
-            "Can't reach the remote",
-            Some("Try again"),
-            false,
-        ),
+        (unreachable, "Can't reach the remote", None, "Try again"),
     ];
     for (snapshot, title, main, check) in cases {
         let state = snapshot.sync.state;
         let world = sync(snapshot);
-        let expected = (Some(title.to_owned()), main.map(str::to_owned), check);
+        let expected = [Some(title), main, Some(check)].map(|name| name.map(str::to_owned));
         assert_eq!(card(&world), expected, "{state:?}");
         assert!(world.shows("sync-more"), "{state:?}");
         assert!(!world.shows("sync-setup"), "{state:?}");
@@ -111,21 +111,39 @@ fn the_keyboards_focus_stays_on_check_now_through_its_check() {
 }
 
 #[test]
+fn the_keyboards_focus_stays_on_the_check_as_it_fails_and_recovers() {
+    let mut world = sync(connected(SyncState::Synced));
+    world.rt.update(|_, tx| tx.focus("sync-check", true));
+    world.frame();
+    let mut failed = connected(SyncState::Unreachable);
+    failed.sync.last_error = Some(AppError::validation("Could not resolve host."));
+    for (after, name) in [
+        (failed, "Try again"),
+        (connected(SyncState::Synced), "Check now"),
+    ] {
+        world.publish(after);
+        world.pass(0.5);
+        assert_eq!(world.name_of("sync-check").as_deref(), Some(name));
+        assert!(world.focus_within("sync-check"), "{name}");
+    }
+}
+
+#[test]
 fn each_running_action_names_itself() {
     let mut pull = connected(SyncState::NeedsPull);
     pull.sync.incoming = incoming(vec![changed("pdf", ChangeKind::Added, Reason::Installed)]);
     let mut both = to_push();
     both.sync.state = SyncState::NeedsSync;
     let unreachable = connected(SyncState::Unreachable);
-    for (mut snapshot, action, name) in [
-        (pull, SyncAction::Pull, "Pulling…"),
-        (both, SyncAction::Sync, "Syncing…"),
-        (unreachable, SyncAction::Refresh, "Checking…"),
+    for (mut snapshot, action, key, name) in [
+        (pull, SyncAction::Pull, "sync-main", "Pulling…"),
+        (both, SyncAction::Sync, "sync-main", "Syncing…"),
+        (unreachable, SyncAction::Refresh, "sync-check", "Checking…"),
     ] {
         snapshot.syncing = Some(action);
         let world = sync(snapshot);
-        assert_eq!(world.name_of("sync-main").as_deref(), Some(name));
-        assert!(world.disabled("sync-main"), "{name}");
+        assert_eq!(world.name_of(key).as_deref(), Some(name));
+        assert!(world.disabled(key), "{name}");
     }
 }
 
@@ -144,9 +162,9 @@ fn a_failed_periodic_check_shows_on_the_card_with_no_toast_or_error() {
         Some("Could not resolve host.")
     );
     assert!(!world.shows("toast-message") && !world.shows("global-error"));
-    assert_eq!(world.name_of("sync-main").as_deref(), Some("Try again"));
+    assert_eq!(world.name_of("sync-check").as_deref(), Some("Try again"));
 
-    click(&mut world, "sync-main");
+    click(&mut world, "sync-check");
     assert!(world.rt.state.gate.attempt.is_some(), "it checks again");
     world.publish(connected(SyncState::Synced));
     assert_eq!(text(&world, "sync-title").as_deref(), Some("Up to date"));
@@ -226,7 +244,7 @@ fn in_the_smallest_window_a_long_state_leaves_its_actions_room() {
         found.unwrap_or_else(|| panic!("{key} shows")).rect
     };
     let right = |rect: [f32; 4]| rect[0] + rect[2];
-    assert!(right(rect("sync-line")) <= rect("sync-main")[0]);
+    assert!(right(rect("sync-line")) <= rect("sync-check")[0]);
     assert!(right(rect("sync-more")) <= right(rect("sync-status")));
 }
 

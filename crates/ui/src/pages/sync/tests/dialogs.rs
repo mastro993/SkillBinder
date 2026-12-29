@@ -39,6 +39,23 @@ fn a_question_whose_change_is_gone_closes() {
 }
 
 #[test]
+fn discard_closes_once_it_would_do_something_else() {
+    let mut world = sync(to_push());
+    click(&mut world, "sync-discard-pdf");
+    assert!(world.shows("sync-dialog-confirm"));
+    // On a branch with no commits every skill reads as added, so Discard would remove it.
+    let mut emptied = to_push();
+    for skill in &mut emptied.sync.local {
+        skill.kind = ChangeKind::Added;
+    }
+    world.publish(emptied);
+    assert!(!world.shows("sync-dialog-confirm"));
+    click(&mut world, "sync-discard-pdf");
+    let body = text(&world, "sync-dialog-body").unwrap_or_default();
+    assert!(body.contains("Discarding removes it from the library."));
+}
+
+#[test]
 fn the_menus_dialogs_open_on_what_they_change() {
     let mut world = sync(connected(SyncState::Synced));
     choose(&mut world, "sync-change-branch");
