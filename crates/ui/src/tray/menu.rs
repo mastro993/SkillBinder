@@ -1,10 +1,12 @@
-//! The menu the icon opens: a typed model the backends only draw (ADR 0021), derived from the
-//! snapshot and the [`Gate`] alone.
+//! The menu the icon opens: a typed model Rune's tray only draws (ADR 0021, 0047), derived from
+//! the snapshot and the [`Gate`] alone.
 
 mod app_update;
 
-use crate::gate::Gate;
-use crate::native_view::{available, resolved_active, summary, waiting_copies};
+use crate::dialogs::copies_review::waiting_copies;
+use crate::presets::resolved_active;
+use crate::skill_updates::{available, summary};
+use crate::state::Gate;
 use skillbinder_proto::{AppSnapshot, AppUpdateState, PresetId};
 
 /// What a menu item does.
@@ -33,8 +35,7 @@ pub(crate) enum TrayAction {
 const PRESET: &str = "preset:";
 
 impl TrayAction {
-    /// The item's stable id.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    /// The item's stable id, which the tray sends back when it is picked.
     pub(crate) fn id(&self) -> String {
         match self {
             Self::ReviewCopies => "review-copies".into(),
@@ -50,7 +51,6 @@ impl TrayAction {
     }
 
     /// The action whose item has `id`.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) fn from_id(id: &str) -> Option<Self> {
         match id {
             "review-copies" => Some(Self::ReviewCopies),
@@ -89,16 +89,6 @@ pub(crate) enum TrayItem {
 }
 
 impl TrayItem {
-    /// The row's stable id; a backend redraws in place while the ids stay the same.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
-    pub(crate) fn id(&self) -> String {
-        match self {
-            Self::Action { action, .. } => action.id(),
-            Self::Label { id, .. } => (*id).into(),
-            Self::Separator => "separator".into(),
-        }
-    }
-
     fn action(action: TrayAction, label: impl Into<String>) -> Self {
         Self::Action {
             action,
@@ -106,6 +96,33 @@ impl TrayItem {
             enabled: true,
             checked: None,
             shortcut: None,
+        }
+    }
+
+    /// The row as Rune's tray draws it: a label is an item that can't be picked, and a preset a
+    /// check. Labels go as typed, since Rune escapes what a platform reads as a mnemonic.
+    fn drawn(&self) -> rune::TrayItem {
+        match self {
+            Self::Action {
+                action,
+                label,
+                enabled,
+                checked,
+                shortcut,
+            } => {
+                let item = match checked {
+                    Some(checked) => rune::TrayItem::check(action.id(), label, *checked),
+                    None => rune::TrayItem::action(action.id(), label),
+                };
+                let item = item.enabled(*enabled);
+                let shortcut = shortcut.map(|key| format!("mod+{}", key.to_ascii_lowercase()));
+                match shortcut.and_then(|shortcut| shortcut.parse().ok()) {
+                    Some(shortcut) => item.key_equivalent(shortcut),
+                    None => item,
+                }
+            }
+            Self::Label { id, label } => rune::TrayItem::action(*id, label).enabled(false),
+            Self::Separator => rune::TrayItem::Separator,
         }
     }
 }
@@ -170,6 +187,13 @@ impl TrayMenu {
     }
 }
 
+impl TrayMenu {
+    /// The rows as Rune's tray draws them.
+    pub(crate) fn drawn(&self) -> Vec<rune::TrayItem> {
+        self.items.iter().map(TrayItem::drawn).collect()
+    }
+}
+
 /// Whether something waits for the user (D6): skills with an update, copies to review, or an
 /// app update that is ready or downloads from its release page.
 fn dot(snapshot: &AppSnapshot) -> bool {
@@ -213,7 +237,7 @@ fn skill_updates(snapshot: &AppSnapshot, gate: &Gate) -> Vec<TrayItem> {
             TrayItem::Action {
                 action: TrayAction::UpdateAll,
                 label: "Update all".into(),
-                enabled: !gate.refuses_update_all(snapshot),
+                enabled: !gate.blocked_or_syncing(snapshot),
                 checked: None,
                 shortcut: None,
             },

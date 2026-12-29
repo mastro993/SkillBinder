@@ -23,7 +23,8 @@ pub(crate) use validation::url as validate_url;
 
 use crate::{shutdown::Shutdown, storage};
 use skillbinder_proto::{
-    AppError, AppResult, ErrorCategory, Reason, RemoteConfig, Side, SyncAction, SyncSnapshot,
+    AppError, AppResult, ErrorCategory, Reason, RemoteConfig, SyncAction, SyncSnapshot,
+    VersionChoice,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -108,13 +109,14 @@ impl Git {
     }
     /// Executes an explicit operation; a Push or Sync commits through `committer`. A Sync with
     /// changes on both sides merges them, keeping the side `chosen` for each skill changed on
-    /// both, and refuses unless every such skill has one.
+    /// both, and refuses unless every such skill has one, made for the versions both sides still
+    /// hold once the remote is fetched.
     pub(crate) fn perform_with(
         &self,
         repo: &Path,
         remote: Option<&RemoteConfig>,
         action: SyncAction,
-        chosen: &BTreeMap<String, Side>,
+        chosen: &BTreeMap<String, VersionChoice>,
         committer: &dyn Committer,
     ) -> AppResult<SyncSnapshot> {
         if matches!(action, SyncAction::Disconnect) {
@@ -136,6 +138,9 @@ impl Git {
         }
         if matches!(action, SyncAction::Push) && before.behind > 0 {
             return Err(failure("Pull or Sync first: the remote has changes."));
+        }
+        if !chosen.is_empty() && (adopt || !diverged) {
+            return Err(merge::choose_again());
         }
         self.scope(repo)?;
         if !adopt && diverged {

@@ -78,6 +78,8 @@ Decisions:
 
 ## Design
 
+This design shipped before the app moved to Rune ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says how the Rune port realizes it.
+
 ```mermaid
 flowchart LR
   R[Route] --> P[ListProfile]
@@ -111,17 +113,37 @@ flowchart LR
   - The list is one card of `row_frame` rows that dispatch on `ListEntry`: `skill_row` for library skills, and `found_row` for found ones.
   - The grid is `skill_card` for library skills, plus a found tile built from the same design-system `SkillCard` with the found row's chip, footer, and buttons (A4).
   - `page_list`'s merge by slug and its nothing-on line (A5) move into the list. `found_tools` goes.
-- **The fold** (A1): `SegmentedFilter` in `crates/design` gains a collapsed form. It is a small `Button` with the chosen segment, its count, and a chevron, opening the design system's `Menu`. The toolbar chooses it below a breakpoint constant beside `NARROW_LIST` in `skillbinder_design::library`, measured with `content_width`.
+- **The fold** (A1): `SegmentedFilter` in `crates/design` gains a collapsed form. It is a small `Button` with the chosen segment, its count, and a chevron, opening the design system's `Menu`. The toolbar chooses it below a breakpoint constant beside `NARROW_LIST` in `skillbinder_design::library`, measured from the page column's laid-out width.
 - **One empty state** (D2): narrowing to nothing shows "No skills match" with Clear filters, which resets the profile's filter and the search. A page with nothing to list keeps its own empty state: Library's `library_empty` or folder note, a workspace's with Add skill, an agent's with Add skill.
 - **Add skill's menu** (D7):
-  - A new design-system molecule, `SplitButton`, is built from GPUI Kit's `DropdownButton` through its public API, with its menu drawn by the design system's `Menu`.
-  - Following the new-component rule in AGENTS.md, it gets one flat file, its tier in the doc comment, a test-window test of its states and accessible names ("Add skill", "More ways to add"), a gallery entry, and a README catalog row.
+  - A new design-system molecule, `SplitButton`, is built from the kit's button and menu through their public API.
+  - Following the new-component rule in AGENTS.md, it gets one flat file, its tier in the doc comment, a headless test of its states and accessible names ("Add skill", "More ways to add"), a story, and a README catalog row.
   - `add_skill_button` in `skill_picker.rs` uses it on the place pages. Its items call `open_skill_picker`, `open_import_dialog_for`, and `ignore_found`.
 - **Workspace row trigger** (D3): `workspace_agents_button` in `workspace_page/agents.rs` drops its text label ("All agents", a name, or a count) and keeps the logo stack and chevron. Its accessible name keeps naming the agents. The menu is unchanged.
 - **Cleanup:**
   - These go: `scoped_page`, `scoped_list`, `page_list`, `found_tools`, `library_results`, `empty_results`, and the per-page `workspace_list` and `agent_list` builders.
   - `render_library`, `render_workspace`, and `render_agent_page` shrink to building their profile and their empty state.
 - **Rollout:** UI only, with no stored data and no feature flag. The view preference keeps its key.
+
+## The Rune build
+
+Library and the place pages share one skill list on Rune, in `crates/ui/src/skill_list.rs` and its folder: the search, the layout, the toolbar, rows, tiles, the card, the grid, and "No skills match". Each page keeps what is its own: its filters, what a row marks and ends in, and its empty state.
+
+- **Derivation.** `crates/ui/src/snapshot_query.rs` stays pure.
+  - Library: a `Query` (folder tab, search, filter, and the skill whose popover is open, which stays listed) gives `library_skills` and `filter_counts`. `Places` gives each skill's `SkillPlaces`, its agents and workspaces for the placement area and the popover.
+  - A place page: `place_list` (`snapshot_query/place_list.rs`) takes a `Resolved` place (`place.rs`), the active preset, the search, and the `PlaceFilter`. It gives the entries, sorted by slug, and the counts. An entry is a library skill, a plugin's skill, or a found skill.
+  - Unit tests cover the segments, Updates, the search, and the counts.
+- **Page state.** The window's `Pages` keeps one `SkillList` (the search and the layout) and one open menu for every page, `LibraryPage` for the folder tab, the filter, and the folders' edit and drag, and one `PlacePage` for the filter every place page shares. The skill whose popover is open is kept beside them. It all lasts the session. The layout is saved to preferences: a pick shows at once and is undone if the save is refused, and a switch back before an earlier save lands saves too, so the last pick is the one kept.
+- **Toolbar** (`skill_list/toolbar.rs`): rune-kit's text input, its segmented control with a count after each label, the design system's toggle chip for Updates, and an icon segmented control for List and Grid. The page passes its segments as data. Below `FOLD_SEGMENTS` of the page column's laid-out width the segments fold into an outline button, "Show: <segment>", whose rune-kit menu picks a segment; Updates and the layout stay.
+- **List and grid** (`skill_list/item.rs`, `skill_list/plugin_item.rs`): List is one card of rune-kit list rows divided by inset hairlines; Grid is the design system's skill cards in auto-filled columns. A library skill's context menu holds "Active in <preset>" in Library only, Update while the skill has one, which opens its review (ADR 0037), and Move to folder. Empty states use the design system's empty state.
+- **Library** (`pages/library/list.rs`): each row or tile ends in its warning glyph and place trigger. The trigger and the popover (`place_popover.rs`) are drawn on rune-kit's raised popover and anchored to the trigger, with pills from the design system's toggle chip. A pill's change runs through the progress strip as a blocking change.
+- **Place pages** (`pages/place.rs`): one view draws a workspace's, an agent's, and Universal's page.
+  - `head.rs` draws the header's title and the active preset's chip, and `end.rs` a library row's end: a workspace row's agents menu (`agents_menu.rs`), then Delete.
+  - Delete and its Undo are `removal.rs`, which runs the save as the window's short work, with no strip.
+  - `found.rs` draws the found and ignored skills ([found-skills-on-pages](found-skills-on-pages.md#the-rune-build)).
+- **Add skill** (`pages/place/add.rs`): the design system's `SplitButton` with rune-kit's menu. The picker is `dialogs/skill_picker.rs`; its Add runs on the strip as a blocking change.
+- **Not yet on Rune:** plugin skills in Library's list, and a plugin skill's page, come with Plugins.
+- **Tests.** Headless runtime tests in `crates/ui` cover each acceptance item ([ADR 0046](../adr/0046-native-checks-run-on-runes-headless-runtime-and-inspector.md)). The native smoke opens a row's popover and a folder tab in Library and visits a workspace's, Universal's, and an agent's page. On the workspace's page it adds a skill through the picker, deletes it, and restores it with Undo.
 
 ## Acceptance
 
@@ -176,7 +198,7 @@ Checks 2–8 run on a development world (`xtask dev`), with its projects added a
    - Checks: 2 (without the Add menu), 3, 4, 6, 9.
    - Tests:
      - derivation tests of the segments and counts;
-     - a design test-window test of the folded `SegmentedFilter`;
+     - a design-crate headless test of the folded `SegmentedFilter`;
      - a native check of the carry-over and of Grid.
    - Docs: `docs/features/native/workspaces-and-scanning.md`, `docs/features/native/ignored-skills.md`, and the design system's README.
    - Depends on: 1.
@@ -187,7 +209,7 @@ Checks 2–8 run on a development world (`xtask dev`), with its projects added a
      - `workspace_agents_button` without its label.
    - Checks: 2, 7, 8.
    - Tests:
-     - a design test-window test of `SplitButton`;
+     - a design-crate headless test of `SplitButton`;
      - UI tests that the menu's items call the picker, the narrowed import, and ignore;
      - a native check of the menu and the row.
    - Docs:

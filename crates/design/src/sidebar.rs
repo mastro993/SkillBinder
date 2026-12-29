@@ -34,3 +34,14 @@ pub const PRESET_TINT_OPACITY_DARK: f32 = 0.15;
 /// Opacity of the selection fill for an active preset with no color, kept fainter than a selected
 /// navigation row like the tinted fill.
 pub const PRESET_NEUTRAL_OPACITY: f32 = 0.6;
+/// The narrowest the sidebar resizes to.
+pub const MIN_WIDTH: f32 = 192.0;
+/// The widest the sidebar resizes to.
+pub const MAX_WIDTH: f32 = 400.0;
+/// A cell of the Icon menu's glyph grid, square, measured from the reference design.
+pub const ICON_CELL: f32 = 28.0;
+/// The glyphs in each row of the Icon menu's grid.
+pub const ICON_COLUMNS: usize = 8;
+/// What a name field in a row's place leaves out of the sidebar's width: the list's and the
+/// row's insets at each side, then the row's glyph and the gap after it.
+pub const FIELD_INSET: f32 = 4.0 * INSET + ICON_SIZE + space::SM;

@@ -1,6 +1,6 @@
 # Placement popover: design reference
 
-This folder holds the prototype the user approved on 2026-11-26 for the Library placement popover, the popover that changes where a skill is on. It replaces the popover's content in the approved Library prototype ([scoped-pages](../scoped-pages/README.md), variant A "Popover"); the trigger, the positioning, the keyboard, and the behavior stay as [Library rows](../../features/native/library-rows.md) describes them. Build the same layout, copy, and states with GPUI Kit and the design system's components first. Small visual differences from Kit are fine.
+This folder holds the prototype the user approved on 2026-11-26 for the Library placement popover, the popover that changes where a skill is on. It replaces the popover's content in the approved Library prototype ([scoped-pages](../scoped-pages/README.md), variant A "Popover"); the trigger, the positioning, the keyboard, and the behavior stay as [Library rows](../../features/native/library-rows.md) describes them. Build the same layout, copy, and states with rune-kit and the design system's components first; the Rune build draws it on rune-kit's raised popover with the design system's toggle chips as pills. Small visual differences from the kit are fine.
 
 ## Why
 

@@ -42,6 +42,7 @@ mod install;
 mod mcp_clients;
 mod onboarding;
 mod plugins;
+mod preferences;
 mod preview;
 mod repositories;
 mod skills_sh;
@@ -300,9 +301,21 @@ impl Engine {
         &self,
         operation: impl FnOnce(&mut State) -> AppResult<T> + Send + 'static,
     ) -> AppResult<T> {
+        self.queue(operation).await
+    }
+    /// [`Engine::call`], with `operation` in the worker's queue once this returns: the worker
+    /// runs operations in the order they were queued. It never waits.
+    fn queue<T: Send + 'static, O>(
+        &self,
+        operation: O,
+    ) -> impl Future<Output = AppResult<T>> + Send + use<T, O>
+    where
+        O: FnOnce(&mut State) -> AppResult<T> + Send + 'static,
+    {
         let (sender, receiver) = oneshot::channel();
         let log = self.log.clone();
-        self.owner
+        let queued = self
+            .owner
             .sender
             .send(Message::Execute(Box::new(move |state| {
                 let session = std::mem::replace(&mut state.log, log);
@@ -317,10 +330,13 @@ impl Engine {
                     "Restart the application.",
                 )
                 .because(format_args!("sending to the worker: {error}"))
-            })?;
-        receiver
-            .await
-            .map_err(storage::error("waiting for the worker"))?
+            });
+        async move {
+            queued?;
+            receiver
+                .await
+                .map_err(storage::error("waiting for the worker"))?
+        }
     }
     /// Cancels scanning and in-flight Git commands, drains committed mutations, flushes logs,
     /// and joins the worker.
@@ -463,19 +479,6 @@ impl Engine {
         let subject = vec![("preset", id.to_string())];
         self.action(Action::PreviewDelete, subject, |engine| async move {
             engine.call(move |state| state.preview_delete(id)).await
-        })
-        .await
-    }
-    /// Saves validated machine-local appearance preferences.
-    pub async fn save_preferences(&self, mut preferences: Preferences) -> AppResult<()> {
-        self.action(Action::SavePreferences, Vec::new(), |engine| async move {
-            if !preferences.sidebar_width.is_finite() {
-                return Err(AppError::validation("Sidebar width must be finite."));
-            }
-            preferences.sidebar_width = preferences.sidebar_width.clamp(192.0, 400.0);
-            engine
-                .call(move |state| state.set_setting("preferences", &preferences))
-                .await
         })
         .await
     }

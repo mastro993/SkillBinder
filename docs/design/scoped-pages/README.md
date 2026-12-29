@@ -1,6 +1,6 @@
 # Scoped-pages design reference
 
-This folder holds the four prototypes the user approved on 2026-11-09 for the redesign in [ADR 0007](../../adr/0007-pages-list-active-skills.md) (#98–#102). They are the design reference for those surfaces. Build the same layout, hierarchy, copy, icons, states and behavior, with GPUI Kit components first, styled through their public API. Small visual differences from Kit's defaults are fine: the prototypes' sizes and colors are guidance, not values to match exactly (user, 2026-11-11). Behavior stays in ADR 0007 and the issues. The design decisions the user settled are in [decisions.md](decisions.md); where an issue's text disagrees with one, the decision holds.
+This folder holds the four prototypes the user approved on 2026-11-09 for the redesign in [ADR 0007](../../adr/0007-pages-list-active-skills.md) (#98–#102). They are the design reference for those surfaces. Build the same layout, hierarchy, copy, icons, states and behavior, with rune-kit's components first, styled through their public API, then the design system's. Small visual differences are fine: the prototypes' sizes and colors are guidance, not values to match exactly (user, 2026-11-11). Behavior stays in ADR 0007 and the issues. The design decisions the user settled are in [decisions.md](decisions.md); where an issue's text disagrees with one, the decision holds.
 
 Paths below are relative to this folder.
 
@@ -26,37 +26,42 @@ The prototypes also draw a mock sidebar and the Library header for context. The 
 
 Open a bundle in a browser. Its variant bar switches variants, and its demo controls set the speed and the problems a change meets. The progress prototype's "Quick 0.6s" speed is a demo control: the change ends inside the 500 ms minimum, so the strip shows its hold at 100%.
 
-## Build with GPUI Kit
+## Build with Kit
 
-Each control comes from GPUI Kit, styled through its public API; the app keeps no look-alike of a Kit control. The user settled these on 2026-11-11:
+Each control comes from Rune's kit, "Kit" below, styled through its public API; the app keeps no look-alike of a Kit control. A generic piece the kit lacks comes from the design system (`crates/design`). The user settled these on 2026-11-11:
 
-1. **The end-of-change toast is a Kit Notification** at the bottom-right (bottom center until 2026-11-25, when every toast and notice joined one stack): a card in Kit's notification column, with a × on hover, sliding up, closing after 5 s and pausing while hovered. It replaces the prototype's inverted chip (Progress C4).
-2. **Tooltips are Kit's defaults** everywhere. On an element that is not a Kit control, GPUI's tooltip with a Kit `Tooltip` shows below and right of the pointer after 500 ms. There is no custom delay.
+1. **The end-of-change toast is Kit's toast** at the bottom-right (bottom center until 2026-11-25, when every toast and notice joined one stack): a Kit `Toast` in its `ToastRegion`, with a × on hover, closing after 5 s and pausing while hovered. It replaces the prototype's inverted chip (Progress C4).
+2. **Tooltips are Rune's defaults** everywhere, on Kit controls and on any other element. There is no custom delay.
 3. **The Library toolbar is 32 px**, Kit's standard height: the search field, the Updates chip and both segmented switches.
-4. **Agent avatars are Kit Avatars.** A logo clipped to the circle is fine. The ring that separates overlapping avatars keeps the row's color while the pointer is on the placement button, and takes the open highlight while the popover is open.
+4. **Agent avatars are the design system's `avatar_stack`.** A logo clipped to the circle is fine. The ring that separates overlapping avatars keeps the row's color while the pointer is on the placement button, and takes the open highlight while the popover is open.
 
-The Undo toasts on the workspace and agent pages follow from Kit first ([decisions.md](decisions.md) General 1): they are the same Kit Notification (D4).
+The Undo toasts on the workspace and agent pages follow from Kit first ([decisions.md](decisions.md) General 1): they are the same Kit `Toast`, with an Undo action (D4).
 
-| Element | Kit component |
+| Element | Component |
 |---|---|
-| Buttons: Add skill, Clear filters, Review and Close, dialog buttons | `Button` (through the design system's `Button`) |
-| Checkboxes | `Checkbox` (through the design system's `Checkbox`), with its Hugeicons tick |
-| Search fields | `Input` |
-| All · Active · Inactive filter, List/Grid switch | segmented `TabBar` |
-| Updates chip | `Toggle`, styled as the prototype's outlined chip, with a focus ring for keyboard focus only |
-| Folder tag, workspace chip, preset chip | `Tag` |
+| Buttons: Clear filters, Review and Close, dialog buttons | Kit `Button` |
+| Icon buttons: Delete, a card's × | Kit `IconButton` |
+| Add skill in a page's header | the design system's `SplitButton`, opening Kit's `Menu` |
+| Checkboxes | Kit `Checkbox`, with its Hugeicons tick |
+| Search fields | Kit `TextInput` |
+| Status filter, List/Grid switch, the picker's folders | Kit `SegmentedControl` |
+| Updates chip | the design system's `ToggleChip`, with a focus ring for keyboard focus only |
+| Folder tag, place chip, preset chip, "Not in library" and "Ignored" | the design system's `chip` |
+| Skill rows and tiles | Kit `ListRow` in the design system's `card_list`, and its `skill_card` |
+| A row's agents menu | Kit `Menu` with checkable items |
 | All agents switch | `Switch` |
-| Skill-directory pills | `Toggle`, with GPUI's dashed border while off; the Library popover's are labeled `ToggleChip`s since 2026-11-26 ([place-popover](../place-popover/README.md)) |
-| Agent avatars and stacks | `Avatar`, plus a `+N` circle |
-| Placement popover | Kit's popover surface, placed with `gpui_kit::base::Positioner` so it opens above its trigger near the window's bottom |
-| Copies review, confirmations, picker | `Dialog` |
-| Toasts | `Notification` |
-| Spinner | `Spinner` with the `loading` glyph |
-| Progress line | Kit's progress parts, as a 2 px line with no track |
+| Skill-directory pills | the design system's `ToggleChip`, dashed while off; the Library popover's are labeled since 2026-11-26 ([place-popover](../place-popover/README.md)) |
+| Agent avatars and stacks | the design system's `avatar_stack`, with its `+N` circle |
+| Placement popover | Kit's raised popover surface, which opens above its trigger near the window's bottom |
+| Copies review, confirmations, picker | Kit `Dialog`; the review's rows are `ListRow`s in `card_list`, each reason a `warning_notice` |
+| Toasts | `Toast` in a `ToastRegion` |
+| Spinner | Kit `Loader` |
+| Progress line | `Progress`, as a 2 px line with no track, clipped to the pill |
+| Strip's error notice | `Callout::danger`, in the toasts' `ToastRegion` above any toast |
 
 ## Frosted wash instead of blur
 
-The approved progress variant dimmed and blurred the window behind the strip. GPUI has no backdrop or element blur, and AGENTS.md forbids patching dependencies to add one. The prototype therefore uses a frosted wash: the page `background` at 70% opacity over the whole window, sidebar included. The pill sits above the wash, and a transparent blocker sits below it. No `blur()` or `backdrop-filter` is left in any bundle. Natively the wash is one window-sized quad of `background` at alpha 0.7; the traffic lights and the window frame, which AppKit draws, stay unwashed. Issue #98's text said 55%; the user settled it at 70% (Progress C1).
+The approved progress variant dimmed and blurred the window behind the strip. The first native build had no backdrop or element blur, and AGENTS.md forbids patching dependencies to add one, so the prototype uses a frosted wash, which the Rune build keeps: the page `background` at 70% opacity over the whole window, sidebar included. The pill sits above the wash, and a transparent blocker sits below it. No `blur()` or `backdrop-filter` is left in any bundle. Natively the wash is one window-sized element filled with `background` at `opacity::WASH` (0.7); the traffic lights and the window frame, which AppKit draws, stay unwashed. Issue #98's text said 55%; the user settled it at 70% (Progress C1).
 
 ## Approved additions
 

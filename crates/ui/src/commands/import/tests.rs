@@ -1,6 +1,6 @@
 use super::{Picked, agree, chosen, found_rows, ignored_slugs, pick};
 use crate::commands::testing::{asked, command, now};
-use crate::native_view::fixture::{Fixture, id};
+use crate::snapshot_query::fixture::{Fixture, id};
 use skillbinder_proto::command_line::{ErrorCode, Permission};
 use skillbinder_proto::{
     AppSnapshot, Candidate, CandidateId, CandidateLocation, FoundImport, ImportDecision,

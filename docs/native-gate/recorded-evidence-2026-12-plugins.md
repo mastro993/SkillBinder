@@ -21,3 +21,16 @@ On 2026-12-03, a macOS ARM64 MCP session checked check 18 of the [Plugins accept
 - **Install dialog.** Reasonix's Install opened "Install fstack in Reasonix?", "From github.com/mastro993/fstack · 10 skills", and the command `reasonix plugin install https://github.com/mastro993/fstack --yes`, with no marketplace step. It was cancelled: this machine has Reasonix in `/opt/homebrew/bin`, which a development world searches before its `home/.local/bin`, so confirming would have run the real one against the network. The commands each row runs are covered by the engine tests in `crates/engine/src/plugins/tests/` (`cortex.rs`, `hermes.rs`, `goose.rs`, `reasonix.rs`, `kiro.rs`), and the commands themselves by real runs in a throwaway home ([Agents](../specs/plugins/plugin-agents.md)).
 
 The screenshots show no paths. Windows and Linux were not exercised, and the session does not establish visual parity.
+
+## On Rune (#338)
+
+On 2026-12-28, a macOS ARM64 session checked the Rune build of Library's Plugins tab, the plugin page, and the plugin skill page on a development world (`xtask dev plugins338`) with its skills imported and its workspaces added, driving it through Rune's inspector.
+
+- **Smoke.** `--smoke-test --allow-unported` printed `NATIVE_SMOKE_OK`, checking `@northwind/pi-tools`'s page, its skill's page, and the Plugins crumb back to Library's Plugins tab.
+- **Plugins tab.** "Plugins 8" after All skills; the eight plugins once each, sorted, each with its source, skill count, and agents' logos.
+- **Plugin page.** `fstack` showed its source, the repository link `mastro993/fstack`, and 0.9.0; Claude Code, CodeBuddy, Cortex Code, Deep Agents, and Droid "Installed · 0.9.0" with Uninstall; GitHub Copilot "Installed · 0.8.0" with Update and Uninstall; Codex "Not installed" with Install; Gemini CLI and Goose "Not installed · <agent> can't use this plugin" with no button.
+- **Install and Uninstall.** Codex's Install opened "Install fstack in Codex?", "From fedemas · 10 skills", and `codex plugin add fstack@fedemas` with Copy; it was cancelled, since a development world finds the machine's real installers first (above). Claude Code's Uninstall asked "Uninstall fstack from Claude Code?" and was cancelled. Running commands, the row's spinner, and a failure's line are covered by the headless tests in `crates/ui/src/pages/plugins/tests/page.rs`.
+- **Plugin skill page.** `fstack`'s `tdd` read under Library › Plugins › fstack, with "From plugin fstack", its front matter, and its SKILL.md.
+- **Library.** All skills listed plugin skills among library skills with their chip and logos, and the sidebar counted them (Library 26).
+
+Windows and Linux were not exercised, and this does not establish visual parity with main.

@@ -1,7 +1,9 @@
 use super::{TrayAction, TrayItem, TrayMenu};
-use crate::gate::{Change, ChangeState, Gate};
-use crate::native_view::fixture::{Fixture, id, preset_id};
-use crate::native_view::{Activity, Landing};
+use crate::activity::Activity;
+use crate::dialogs::copies_review::waiting_copies;
+use crate::snapshot_query::fixture::{Fixture, id, preset_id};
+use crate::state::{Change, Gate};
+use rune::machine::Seq;
 use skillbinder_proto::{
     ActivationProgress, AppSnapshot, AppUpdateState, AppVersion, CannotInstall, CopyState,
     ManagedCopy, SyncAction, UpdateCheck, UpdateOutcome,
@@ -20,16 +22,30 @@ fn snapshot() -> AppSnapshot {
     snapshot
 }
 
-fn switching(state: ChangeState) -> Gate {
+/// A switch to Review that has not returned yet.
+fn switching() -> Gate {
     Gate {
-        change: Some(Change {
-            activity: Activity::Switching {
-                preset: "Review".into(),
-            },
-            state,
-        }),
-        busy: false,
+        change: Some(Change::Running(Activity::Switching {
+            preset: "Review".into(),
+        })),
         ..Gate::default()
+    }
+}
+
+/// The window's short work: a dialog's operation still running.
+fn busy() -> Gate {
+    Gate {
+        attempt: Some(Seq::new().next()),
+        ..Gate::default()
+    }
+}
+
+/// The id Rune's tray gets for `item`: an action's, or a label's, which is never picked.
+fn item_id(item: &TrayItem) -> String {
+    match item {
+        TrayItem::Action { action, .. } => action.id(),
+        TrayItem::Label { id, .. } => (*id).into(),
+        TrayItem::Separator => "separator".into(),
     }
 }
 
@@ -61,7 +77,7 @@ fn rows(menu: &TrayMenu) -> Vec<String> {
 
 /// The row whose item has `id`, as [`rows`] shows it.
 fn row(menu: &TrayMenu, id: &str) -> Option<String> {
-    let position = menu.items.iter().position(|item| item.id() == id)?;
+    let position = menu.items.iter().position(|item| item_id(item) == id)?;
     rows(menu).into_iter().nth(position)
 }
 
@@ -149,49 +165,36 @@ fn a_running_switch_shows_its_progress_and_disables_every_preset() {
         total: 5,
         step: None,
     });
-    let menu = TrayMenu::new(&snapshot, &switching(ChangeState::Running));
+    let menu = TrayMenu::new(&snapshot, &switching());
     assert_eq!(header(&menu).as_deref(), Some("# Switching to Review… 40%"));
     assert_eq!(
         preset_rows(&menu),
         ["[ ] Default (off)", "[x] Review (off)", "[ ] Writing (off)"]
     );
     snapshot.activation = None;
-    let menu = TrayMenu::new(&snapshot, &switching(ChangeState::Running));
+    let menu = TrayMenu::new(&snapshot, &switching());
     assert_eq!(header(&menu).as_deref(), Some("# Switching to Review…"));
 }
 
 #[test]
-fn presets_stay_disabled_until_the_strip_ends_and_while_the_view_or_update_all_is_busy() {
+fn presets_stay_disabled_while_a_change_short_work_a_command_or_update_all_runs() {
     let mut snapshot = snapshot();
     let disabled = |snapshot: &AppSnapshot, gate: &Gate| {
         preset_rows(&TrayMenu::new(snapshot, gate))
             .iter()
             .all(|row| row.ends_with("(off)"))
     };
-    // Landed but inside its minimum show time, or on the Done pill: the strip is still up.
-    assert!(disabled(
-        &snapshot,
-        &switching(ChangeState::Landed(Landing::default()))
-    ));
-    assert!(disabled(
-        &snapshot,
-        &switching(ChangeState::Refused(skillbinder_proto::AppError::storage()))
-    ));
-    assert!(disabled(
-        &snapshot,
-        &Gate {
-            change: None,
-            busy: true,
-            ..Gate::default()
-        }
-    ));
+    assert!(disabled(&snapshot, &switching()));
+    assert!(disabled(&snapshot, &busy()));
+    let mut command = Gate::default();
+    command.command_change(true);
+    assert!(disabled(&snapshot, &command));
     assert!(!disabled(&snapshot, &Gate::default()));
     // Only a running change replaces the header.
-    let landed = TrayMenu::new(
-        &snapshot,
-        &switching(ChangeState::Landed(Landing::default())),
+    assert_eq!(
+        header(&TrayMenu::new(&snapshot, &busy())).as_deref(),
+        Some("# Presets")
     );
-    assert_eq!(header(&landed).as_deref(), Some("# Presets"));
     // Update all blocks them however it started, the window open or not.
     snapshot.updating = Some((1, 3));
     assert!(disabled(&snapshot, &Gate::default()));
@@ -205,7 +208,7 @@ fn the_attention_item_counts_the_copies_the_strip_counts() {
         copy("lint", CopyState::Applied),
         copy("old", CopyState::Skipped),
     ]);
-    assert_eq!(crate::native_view::waiting_copies(&waiting), 2);
+    assert_eq!(waiting_copies(&waiting), 2);
     let menu = TrayMenu::new(&waiting, &Gate::default());
     assert_eq!(
         rows(&menu)[..2],
@@ -316,15 +319,8 @@ fn update_all_is_disabled_while_a_change_short_work_or_git_runs() {
         update_rows(snapshot, gate).last().map(String::as_str) == Some("Update all")
     };
     assert!(enabled(&snapshot, &Gate::default()));
-    assert!(!enabled(&snapshot, &switching(ChangeState::Running)));
-    assert!(!enabled(
-        &snapshot,
-        &Gate {
-            change: None,
-            busy: true,
-            ..Gate::default()
-        }
-    ));
+    assert!(!enabled(&snapshot, &switching()));
+    assert!(!enabled(&snapshot, &busy()));
     for action in [SyncAction::Sync, SyncAction::Push] {
         snapshot.syncing = Some(action);
         assert!(!enabled(&snapshot, &Gate::default()));
@@ -374,4 +370,27 @@ fn the_dot_shows_while_skills_have_updates_copies_wait_or_an_app_update_waits() 
         quiet.app_update.state = state;
         assert_eq!(dot(&quiet), shown, "{:?}", quiet.app_update.state);
     }
+}
+
+#[test]
+fn rune_draws_presets_as_checks_and_labels_as_items_no_one_picks() {
+    let snapshot = Fixture::new()
+        .preset("docs", "Docs & Specs")
+        .preset("snake", "snake_case")
+        .active("docs")
+        .build();
+    let drawn = TrayMenu::new(&snapshot, &Gate::default()).drawn();
+    // Names go as typed: Rune keeps `&` and `_` from turning into mnemonics itself.
+    for item in [
+        rune::TrayItem::action("presets", "Presets").enabled(false),
+        rune::TrayItem::check("preset:docs", "Docs & Specs", true),
+        rune::TrayItem::check("preset:snake", "snake_case", false),
+        rune::TrayItem::Separator,
+    ] {
+        assert!(drawn.contains(&item), "{item:?} in {drawn:?}");
+    }
+    let quit = "mod+q".parse().ok().map(|shortcut| {
+        rune::TrayItem::action("quit", "Quit SkillBinder").key_equivalent(shortcut)
+    });
+    assert_eq!(drawn.last(), quit.as_ref());
 }

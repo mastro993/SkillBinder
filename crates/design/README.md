@@ -1,110 +1,56 @@
 # skillbinder-design
 
-SkillBinder's design system: the tokens and the app's generic components, built on GPUI Kit. [`DESIGN.md`](../../DESIGN.md) is the source of truth for every token; this crate holds their code form and loads the app's light and dark Kit theme. The build plan is [docs/design-system/plan.md](../../docs/design-system/plan.md) ([ADR 0013](../../docs/adr/0013-design-system-inset-canvas.md)).
+SkillBinder's design system: the tokens, the app's Rune kit, and feature metrics, built on `rune` and `rune-kit`. [`DESIGN.md`](../../DESIGN.md) is the source of truth for every token; this crate holds their code form. The build plan is [docs/design-system/plan.md](../../docs/design-system/plan.md) ([ADR 0013](../../docs/adr/0013-design-system-inset-canvas.md), partly superseded by [ADR 0045](../../docs/adr/0045-design-tokens-generate-a-rune-kit.md)).
 
 ## Explore
 
-- **Gallery.** Build with `native-test` and run the app through the native bridge, then call its `show_gallery` command with `{"show": true}`. The window then shows every token and component in the current mode, each elevation level on the canvas; its Light and Dark buttons switch the mode. `{"show": false}` shows the app again. The gallery lives in `src/gallery.rs`.
-- **Catalog.** The tables below.
-- **Tests.** `cargo test -p skillbinder-design`.
+- **Stories.** `stories::stories()`, behind `native-test`, is Rune's playground: the token scales (`Tokens/Type`, `Tokens/Spacing`, `Tokens/Radius`) and one story per catalogued component (ADR 0045). A `native-test` app opens it with ⌘⇧D (Ctrl+Shift+D elsewhere), or at launch with `--playground ["<story>"]`; `--playground "<story>" --snap <path>` writes that story's PNG with no window.
+- **Catalog.** [Below](#catalog).
+- **Tests.** `cargo test -p skillbinder-design --features native-test`.
 
 ## Catalog
 
-Components join as the design-system slices add them (#136 Surface, #137 atoms, #138 molecules, #139 rows and dialogs). A domain-free piece of `crates/ui` belongs here; `crates/ui/src/native_view/controls.rs` keeps only the domain's picks of a logo.
+Each component has a row: its story's path first, then its tier (atom, molecule, or organism), purpose, and main props. `cargo test -p skillbinder-design --features native-test` fails while a row names a story the playground lacks.
 
-### Atoms
-
-| Component | Purpose | Main props |
-| --- | --- | --- |
-| `Surface` (`src/surface.rs`) | A surface at an elevation level: its fill, corners, ring, and shadow, applied to any styled element with `apply`. `Level::fill` is a level's fill alone, for what sits behind a surface. `faded` scales a shadow's ink as a surface appears. | `Level::{Flat, Raised, Overlay, Modal}`, `radius`, `fill` |
-| `Text` (`src/text.rs`) | A line of text at a type level, which sets its size, weight (medium is 520), and line box. `Text::new` is a plain string an enclosing accessible name reads; `Text::labeled` is a label of its own. Without a level it takes its container's, such as a button's. `TypeLevel::apply` sets a level on an element that needs its own id or events; `tabular()` is the font feature. | `level`, `tone: TextTone::{Default, Muted, Status}`, `tabular` |
-| `Icon` (`src/icon.rs`) | `icon(name)`: a retained Hugeicons glyph from the app's `icons/` assets; an unknown name fails at the asset source. `IconSize` is the icon scale, usable wherever Kit takes a `Size`. `icon_color` is a sidebar or menu row's icon color. | `name`, `IconSize::{Xs, Sm, Md, Lg}` |
-| `Button` (`src/button.rs`) | Kit's button with the hand cursor while enabled and its label in the medium weight, which is also its accessible name. `into_kit` hands Kit's button to a Kit slot, such as a notification's action. | `variant: ButtonVariant::{Primary, Secondary, Ghost, Danger}`, `size: ButtonSize::{Sm, Md}`, `label`, `icon`, `inactive` |
-| `CloseButton` (`src/close_button.rs`) | `Button::close`: the small ghost button with the `close` glyph that closes a dialog, a notice, or a picked item. | `id`, accessible `label` |
-| `Checkbox` (`src/checkbox.rs`) | Kit's checkbox with the hand cursor while enabled. `indicator` draws the box alone inside an element that is itself the checkbox, such as a workspace's agent row. | `checked`, `indeterminate`, `label`, `inactive`, `small` |
-| `Tooltip` (`src/tooltip.rs`) | `tooltip(text)`: Kit's tooltip for an element that is not a Kit control, one line per `\n`, wrapping at `TOOLTIP_LINE` (240). | `text` |
-| `FocusRing` (`src/focus_ring.rs`) | `focus_ring(control, focus, …)`: Kit's focus ring on one of the app's own controls, only while a key gave it focus. A test build tags the ringed control `FOCUS_RING`. | `focus` |
-| `Separator` (`src/separator.rs`) | Kit's separator as a 1-point `hairline` divider. | `horizontal` / `vertical`, `inset` |
-| `Spinner` (`src/spinner.rs`) | Kit's spinner turning a retained glyph in `muted-foreground`. | `size`, `glyph` (default `loading`) |
-| `Count` (`src/count.rs`) | `Text::count` / `Text::labeled_count`: `caption-sm` muted tabular figures with thousands separators (`format_count`). | `value` |
-| `Chip` (`src/chip.rs`) | A fully rounded `caption-sm` chip: `Chip` is Kit's tag; `ToggleChip` is Kit's base toggle, outlined while off (or dashed, with `dashed`) and accent while on. `dashed` is the outline of a choice not applied yet; `inert` drops the hover and hand cursor of a chip a press would do nothing to, and `disabled` also refuses the press. | `ChipVariant::{Neutral, Accent, Outline}`; `ToggleChip`: `on`, `dashed`, `inert`, `disabled`, `on_change` |
-| `StatusGlyph` (`src/status_glyph.rs`) | A `Sm` glyph in a status `-text` tone, named by its tooltip's first line. | `status: Status::{Info, Warning, Danger, Success}`, `glyph`, `tooltip` |
-| `ScrollFades` (`src/scroll_fades.rs`) | The fades over a scroll view's top and bottom edges, each painted while content continues past it, `FADE` (`xl`) tall, into the fill behind the content. `scroll_edges` says which edges content continues past. | `handle`, `fill`, `radius` |
-| `Logo` (`src/logo.rs`) | What an avatar or a pill draws: a glyph, a monochrome logo, or a color logo, by asset path. The app picks an agent's logo (`agent_logo`, `reader_logo` in `crates/ui`). | `Glyph \| Mono \| Color`, `size`, `gray` |
-
-### Molecules
-
-| Component | Purpose | Main props |
-| --- | --- | --- |
-| `SearchField` (`src/search_field.rs`) | Kit's input on the `muted` fill after a `Sm` search glyph, named "Search" unless told otherwise. Its placeholder belongs to the input state. Fills its container, or takes a fixed width no wider than it. | `id`, `state`, `width`, `accessibility_label` |
-| `SectionHeader` (`src/section_header.rs`) | A `caption-sm` muted label above a group of rows, then its count, then an action at the end. `custom` wraps an element in the header's type, such as a sidebar title a click folds. Its container sets the padding. | `label` or `custom`, `count`, `action` |
-| `Notice` (`src/notice.rs`) | A `Sm` glyph and a wrapping line in a status `-text` tone, or muted, on no fill; its id names the text's label. `Notice::blocking` is Kit's alert, for a problem that stops the app. | `status: Option<Status>`, `glyph` / `turning`, `size: NoticeSize::{Sm, Md}`, `blocking(title, text)` |
-| `EmptyState` (`src/empty_state.rs`) | Kit's empty: a glyph or a logo in a `muted` tile, a `title-sm` line, an optional muted description, an optional action, `3xl` below what is above it. | `title`, `icon` / `media`, `description`, `action` |
-| `InlineNameField` (`src/inline_name_field.rs`) | Kit's borderless input in a box the shape of what it renames: a small tab on `muted`, or a sidebar row on `sidebar-accent` after its icon. Escape cancels. | `state`, `size: NameFieldSize::{Sm, Md}`, `leading`, `on_cancel` |
-| `SegmentedFilter` (`src/segmented_filter.rs`) | Kit's segmented tab bar, each segment a `label-sm` label and its `Count`. Folded, for a toolbar too narrow for its segments, it is one `Button` named "Show: <segment>" reading the chosen segment, its count, and a chevron, whose `Menu` opens below it and lists every segment with its count and checks the chosen one. | `items: [(label, count)]`, `selected`, `folded`, `on_select` |
-| `SplitButton` (`src/split_button.rs`) | An action `Button` joined to a menu half: Kit's `DropdownButton` draws the action, and the menu half, a `Button` of the same variant and size with a chevron and its leading corners square, named and explained by its label, opens `Menu` rows just below it, lined up with its trailing edge. A filled variant draws a line between the halves in its pressed fill. Inactive disables both halves. Used by Add skill on a place page. | `new(id, action)`, `menu(label, items)`, `inactive` |
-| `KeyValueList` (`src/key_value_list.rs`) | Kit's description list in a flat card: a 128-point `caption` muted label column, `body-sm` values (`mono-sm` for a path), rows divided by `hairline`. | `row`, `mono`, `element` |
-| `CodeBlock` (`src/code_block.rs`) | A command in `mono-sm` on the `muted` fill with Kit's clipboard button, Copy, which shows a check for a moment once it has copied. | `text`, `on_copy` |
-| `ScrollArea` (`src/scroll_area.rs`) | A vertical scroll view: its children under `ScrollFades` of the fill behind them, and Kit's scrollbar at its edge. Takes the height its container gives it, or its own maximum. | `fill` (default `background`), `radius` |
-| `SelectTile` (`src/select_tile.rs`) | A selectable tile: optional media, a `title-sm` name that wraps, and an optional line under it, with Kit's checkbox (`checkbox`) or radio (`radio`) drawn as the whole tile and its indicator at the top right. Selected is a 2-point `primary` outline that never moves the content; a corner, such as a connected mark, replaces the indicator and makes it no control, as does having no `on_select`, which shows the indicator as a picture. It fills its share of a row and stretches to the row's height. Used by onboarding's agent tiles and Sync's Resolve dialog. | `media`, `detail`, `selected`, `corner`, `on_select` |
-| `ListRow` (`src/list_row.rs`) | A list row at least `list-row` high: a leading icon, logo, or checkbox, a `title-sm` title over a `caption` muted subtitle, more content under them, and a trailing slot whose clicks and Enter or Space stay out of the row (`row_end` is that slot alone). Hover fills `muted`; dimmed is `opacity::INACTIVE`. | `leading`, `title`, `subtitle`, `trailing`, `dimmed`, `hover`, `divider` |
-| `AvatarStack` (`src/avatar_stack.rs`) | Kit avatars of `Logo`s overlapping in a stack, the rest as a `micro` `+N` circle whose tooltip names them, each ringed in the fill behind it. Kit's `AvatarGroup` shows an ellipsis and sizes negative margins as zero wide, so the stack places Kit's avatars itself. | `logos`, `limit`, `ring`, `hover_ring`, `names` |
-| `DialogHeader` (`src/dialog_header.rs`) | A dialog's `title-md` title, an optional `body-sm` muted description or a detail line of any content, and `Button::close` at its end, which replaces Kit's own close control. | `new(title)` or `custom`, `description` or `detail`, `close` |
-| `DialogFooter` (`src/dialog_footer.rs`) | A dialog's footer: an optional note at its start, then the secondary and primary buttons at its end, 8 apart; the primary is danger for a removal. | `leading`, `secondary`, `primary` |
-
-### Organisms
-
-| Component | Purpose | Main props |
-| --- | --- | --- |
-| `CardList` (`src/card_list.rs`) | A flat card of `ListRow`s divided by inset `hairline` dividers, its first and last rows rounded inside its outline, and any other child, such as a group header, between them; what it shows with no row; optionally scrolling in a `ScrollArea` inside its outline. | `row` / `rows`, `empty`, `scrolls` |
-| `SkillCard` (`src/skill_card.rs`) | A skill's grid tile: a flat `Surface` holding its title line, its description in at most two `caption` muted lines, and a footer at its foot at least `control-md` high, on the `library` grid metrics. Library's grid and Explore's Trending draw their tiles with it. What its caller styles wins over its defaults. | `title`, `description`, `faded`, `footer`, `hover` |
-| `DialogFrame` (`src/dialog_frame.rs`) | The frame every dialog shares, applied to the `Dialog` Kit hands a dialog's builder: its size, the `popover` fill, `xl` corners, `body-sm` body, a `DialogHeader`, and a `DialogFooter`. | `size: DialogSize::{Compact 320, Standard 420, Window(viewport) 92% × 90%}`, `header`, `footer`, `body` (fills the dialog and scrolls its own lists, instead of children that scroll as one), `flush_body` (a body reaching the side edges, its parts inset by `DIALOG_INSET`, `xl`, so a scroll view's scrollbar sits at the dialog's edge) |
-| `DiffView` (`src/diff_view.rs`) | Changed files in one scrolling list: Kit's `Diff` in unified mode over a caller-owned `DiffState`. Each file's sticky header has Kit's fold chevron, an A, M, or D mark in the success, warning, or danger tone, its path in `mono-sm`, and `+A −D` in the success and danger tones; lines show both line numbers, signs, and Kit's change backgrounds, and unchanged stretches past three lines of context fold until clicked. A file shown without lines, such as a binary one, carries a `FileNote` in `body-sm` muted under its header, and starts folded so Kit's own summary stays hidden. `diff_state(patch, notes)` parses a unified or Git patch into that state. Give it a bounded height. | `diff_state(patch, notes)`, `new(state)`, `notes` |
-| `Menu` (`src/menu.rs`) | The context menu: `OpenMenu` opens `MenuItem`s at the pointer, or below a menu button such as `SplitButton`'s, above a backdrop, a submenu or a panel of any content beside a row, and a panel beside a submenu row, all walked with the keyboard. `menu::row`, `menu::separator`, and `menu::highlight` give a menu-like list drawn elsewhere the same rows. | `MenuItem::{new, separator}`, `icon`, `leading`, `checked`, `count` (a muted count after the label), `disabled`, `tooltip`, `danger`, `on_select`, `submenu`, `panel` |
-| `PopoverPanel` (`src/popover_panel.rs`) | A popover's overlay surface with the menu's corners and padding, placed by Kit's positioner `OFFSET` beside its anchor and kept the menus' margin inside the window. Its owner handles focus and dismissal. | `anchor(bounds, placement, align)`, children |
+| Story | Tier | Purpose | Main props |
+| --- | --- | --- | --- |
+| `Atoms/Logo` | atom | `Logo` (`src/logo.rs`): what an avatar or pill draws for an agent or a skill directory: a retained `Glyph` or a `Mono` logo in the tint, or a `Color` logo in its own colors, grayscale when `gray`. `Logo::el(size, tint, gray)`. | `Logo` kind and icon, `size`, `tint`, `gray` |
+| `Atoms/Avatar` | atom | `avatar` (`src/avatar.rs`): a person's or an organization's avatar, such as a catalog creator's: their image clipped to a circle, or the initials of their name's first two words on the muted fill. Assistive technology does not read it, since the name sits beside it. | `name`, `image`, `size` |
+| `Molecules/AvatarStack` | molecule | `avatar_stack` (`src/avatar_stack.rs`): logos as 18-point circles ringed 2 points in the fill behind them and overlapping by 5; a color logo on white clipped to the circle, a mono logo or glyph on the muted fill. The first `limit` show, then a `+N` circle whose text is a label keyed `avatar-more`. | `logos`, `limit`, `ring` |
+| `Atoms/Chip` | atom | `chip` (`src/chip.rs`): a small fully rounded tag in `caption-sm`: `Neutral` (muted fill, a folder tag), `Outline` (page fill in a `border` outline, a workspace or preset chip), `Accent` (`accent-soft`, "New"). `ChipTone::label` and `ink` draw its content in the tone's ink. | `tone`, `children` |
+| `Atoms/ToggleChip` | atom | `ToggleChip` (`src/toggle_chip.rs`): a chip a press turns on and off: outlined while off, `accent-soft` while on, with a dashed off outline for a choice not applied yet. A button with a pressed state, reached by Tab and pressed by Enter or Space; an off chip takes the `muted` fill and the hand cursor under the pointer, an inert chip neither and ignores a press. | `key`, `on`, `dashed`, `inert`, `label`, `help`, `child`, `on_press` |
+| `Atoms/StatusGlyph` | atom | `status_glyph` (`src/status_glyph.rs`): an icon at `sm` in a status `-text` tone (`Info`, `Warning`, `Danger`, `Success`) with a tooltip; an image named by the tooltip's first line. | `key`, `status`, `icon`, `tooltip` |
+| `Molecules/EmptyState` | molecule | `EmptyState` (`src/empty_state.rs`): a glyph, or the caller's own logo at `lg`, in a 40-point `muted` square, one `title-sm` line keyed `{key}-title`, and under it an optional `body-sm` muted line keyed `{key}-description` and an optional action. | `key`, `icon` or `media`, `title`, `description`, `action` |
+| `Atoms/SectionHeader` | atom | `section_header` (`src/section_header.rs`): a `caption-sm` muted label with an optional trailing action, such as the placement popover's "Your agents". `glyph_section_header` puts a glyph before the label, as Explore's sections do. | `key`, `title`, `action`, `icon` |
+| `Atoms/HeaderTab` | atom | `header_tab` (`src/header_tab.rs`): a page header's tab, such as a Library folder or a Settings section: a small ghost button in the muted ink, and while `Selected` in the text ink on the muted fill; `Inactive`, it fades and ignores a press. `counted_header_tab` adds a glyph before the name and a count after it, such as Library's Plugins tab, its accessible name still the name alone. `tab_divider` is the line between the first tabs, which show everything, and the rest. The caller keys it, inside a `tablist`. | `name`, `state`, `on_press`; `icon`, `count` |
+| `Molecules/SkillCard` | molecule | `skill_card` (`src/skill_card.rs`): a skill's grid tile: the caller's title line, a description in at most two `caption` muted lines (keyed `description`), and a footer at the foot, on the `library` tile metrics. `faded` draws the description at `opacity::INACTIVE`. The caller keys the card, makes it pressable, and sets its hover fill. | `title`, `description`, `footer`, `faded` |
+| `Molecules/CardList` | molecule | `card_list` (`src/card_list.rs`): a flat card of rows, `border` outline rounded `lg`, its rows inside the rounded corners and parted by Kit's `Divider` in `hairline`, inset by the rows' padding. | `rows`, the caller's `key` |
+| `Molecules/ListRow` | molecule | `ListRow` (`src/list_row.rs`): a card's row that is no control itself, such as a setting: optional leading media, a `title-sm` name keyed `{key}-title`, one muted line keyed `{key}-detail` whose tooltip shows it whole, or the caller's own line, anything under them, and a control at its end. A group named by its title. Kit's `ListRow` is the row a press opens. | `key`, `title`, `title_help`, `detail` or `line`, `leading`, `under`, `trailing` |
+| `Molecules/SplitButton` | molecule | `SplitButton` (`src/split_button.rs`): a small primary action joined to a menu of the other ways to do it, such as Add skill: a chevron half keyed `{key}-menu`, their joined corners square, parted by a line in `primary-active`. The caller wraps the menu half in its own kit `Menu`. Inert, both halves dim, ignore a press, and keep their focus. | `key`, `label`, `menu`, `icon`, `open`, `inert`, `help`, `on_press`, `on_menu` |
+| `Molecules/SelectTile` | molecule | `SelectTile` (`src/select_tile.rs`): a tile picked whole: optional media, a `title-sm` name that wraps, and an optional line under it, drawn as Kit's checkbox (`checkbox`, one of several) or radio (`radio`, one of a set) with its indicator at the top right. A click, or Space while focused, picks it. Picked is a 2-point `primary` outline that never moves the content. A corner, such as a connected mark, replaces the indicator and makes it no control, as does having no `on_select`. It fills its share of a row and stretches to the row's height. Onboarding's agent tiles and Sync's Resolve… use it. | `key`, `name`, `selected`, `media`, `detail`, `corner`, `on_select` |
+| `Molecules/CodeBlock` | molecule | `code_block` (`src/code_block.rs`): a command in `mono-sm` on the `muted` fill, wrapping, with Kit's copy button at its end, keyed `{key}-copy`, which reads Copied behind a check while the app says it is `copied`. | `key`, `command`, `copied`, `on_copy` |
+| `Atoms/Notice` | atom | `warning_notice` and `danger_notice` (`src/notice.rs`): the `alert-circle` glyph at `sm` and a `caption` line in a status tone, on no fill: the warning tone says why something needs the user, the danger tone why something cannot go ahead; it wraps where the row is narrow. `page_notice` is a page's or a dialog's, in `body-sm`, in any `Status` tone, `Success` behind `check-circle`, and wraps beside its glyph; `quiet_notice` is its muted form, and `working_notice` says what the page waits on behind Kit's spinner; `glyph_notice` is muted behind its own glyph. Its text carries the key. | `key`, `message`, `status`, `icon` |
+| `Atoms/Flash` | atom | `flash` (`src/flash.rs`): an `accent-soft` fill pinned over its parent that fades from `opacity::INACTIVE` to nothing over `FADE` (0.28 s), drawing the eye to something that just moved there. The parent adds it last; a new key plays it again. Assistive technology does not read it. | `key` |
+| `Molecules/Breadcrumb` | molecule | `breadcrumb` and `crumb` (`src/breadcrumb.rs`): a page header's breadcrumb: a `crumb` links to a page above, muted in `body-md`, then the current page's title in `title-sm`, which truncates, parted by chevrons. | `above`, `title`; a crumb's `key`, `label`, `open` |
+| `Organisms/Markdown` | organism | `untrusted_markdown` and `skill_file` (`src/markdown.rs`): Markdown from an author the app does not trust, as selectable text. Only an `http` or `https` address is a link, opened in the browser; an image shows as its alternative text and raw HTML as written, so nothing loads and nothing is hidden. `skill_file` lists YAML frontmatter as keys and values in a card, keyed `{key}-frontmatter`, over the text; `without_frontmatter` drops it for a page that lists it its own way. | `key`, `source` |
+| `Organisms/DiffView` | organism | `diff_view` (`src/diff_view.rs`): a patch's files in one scrolling list over rune-kit's `DiffView`, unified, its long lines scrolling sideways: a sticky header with a fold chevron, an A, M, or D mark, the path, a change of mode, how many changed lines are too long to show in full, and `figures` (`+2 −1`); old and new line numbers, a `+` or `−`, and the kit's change backgrounds; long unchanged stretches fold into "N unchanged lines". The window's state is a `KeepsDiff`: it holds the `DiffState`, which `changed_files` reads from a patch off the UI thread, and says why a file shows no lines. | `key`, the state |
 
 ## Tokens
 
 | Module | Holds | Source |
 | --- | --- | --- |
-| `themes/skillbinder.json` | The Kit `ThemeSet`, light and dark: the colors Kit has a key for, `radius`, `radius.lg`. Read through `cx.theme()`. | `DESIGN.md` `colors`, `rounded` |
-| `tokens::color` | The colors Kit has no key for, as a `Tone` with a light and a dark value: `hairline`, `accent-soft*`, the `*-text` tones, `preset-*`. Read with `Tone::of(cx.theme())`. | `DESIGN.md` `colors` |
+| `kit::kit(dark)` | A `rune_kit::Kit`: the palette, radii, the twelve type slots, and the shadows, from `Kit::neutral(dark)` with `DESIGN.md`'s values set. It carries `Extra`, so `kit.ext::<Extra>()` borrows it. | `colors`, `rounded`, `typography`, `elevation` |
+| `kit::Extra` | The colors the palette has no field for, in the kit's mode: `sidebar-foreground`, `scrollbar-thumb*`, `primary-hover`, `primary-active`, `accent-soft*`, `preset-*` (`presets()` lists them). | `colors` |
 | `tokens::space` | Spacing `2xs`…`3xl` and fixed heights (controls, sidebar row, list row, header). | `spacing` |
 | `tokens::radius` | Corner radii `xs`…`full`. | `rounded` |
-| `tokens::text` | Type levels `title-lg`…`mono-sm` as `TypeLevel`: size, weight (medium is 520), line height. | `typography` |
+| `tokens::text` | Type levels `title-lg`…`mono-sm` as Rune `TextStyle`: size, weight (medium is 520), line height in points; `mono-sm` takes Rune's mono family. | `typography` |
 | `tokens::icon` | Icon sizes 12, 14, 16, 20. | Layout prose |
-| `tokens::opacity` | `INACTIVE` 0.5, `DISABLED` 0.4. | Components prose |
-| `tokens::elevation` | The shadow layers of `flat`, `raised`, `overlay`, and `modal`, as `Shadow`s in black or a Kit theme color. Read through `Surface`. | `elevation` |
-| `page`, `sidebar`, `menu`, `library`, `explore`, `sync` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype; `menu`'s sit with the Menu organism. `page` is the page column's gutter and block gap, shared by every page. | the scales |
+| `tokens::opacity` | `INACTIVE` 0.5, `DISABLED` 0.4, `WASH` 0.7. | Components prose |
+| `dialog` | `window_sized(window)`, a picker or long list dialog's size: 92% of the window's width and 90% of its height; `SEARCH_WIDTH`, its search field's; `selected_width(dialog)`, the skill picker's Selected pane's; `PROMPT_WIDTH` and `CONFIRM_WIDTH`, a short prompt's and a confirmation's. | Layout prose |
+| `page`, `sidebar`, `library`, `explore`, `sync`, `onboarding`, `settings` | Feature metrics, each an alias of a scale token or a layout measurement from a prototype. `page` is the page column's gutter and block gap, shared by every page. | the scales |
+| `glyphs::glyphs(base)` | The glyphs rune-kit's components draw, which `kit(dark)` sets: retained Hugeicons artwork, apart from the eye glyphs only a password field draws. | `assets/hugeicons` |
+| `FONT_FAMILIES` | `("system-ui", "ui-monospace")`, for Rune's `AppSpec::families`. | Typography prose |
 
-`src/tokens.rs` and `themes/skillbinder.json` are generated; never edit them by hand. To change a token:
+Where the kit has no field for a `DESIGN.md` role, the palette takes it under a kit name: the sidebar canvas is `c.bg_deep`, a selected sidebar row `c.pressed`, a popover and dialog fill `c.layer_01`, the hover fill `c.hover`, a divider `c.border_muted`, a status `-text` tone `c.<status>.fg`, and its fill `c.<status>.icon`. A type level is a `TextStyle`, applied with `El::font`: `text(s).font(tokens::text::BODY_SM)`.
 
-1. Edit `DESIGN.md`.
-2. Run `cargo run -p xtask -- design-tokens`.
-3. Lint with `npx -y @google/design.md@0.4.0 lint DESIGN.md`.
-4. Commit the spec and the regenerated files together.
-
-`cargo run -p xtask -- verify` fails while either generated file differs from what `DESIGN.md` generates. Every color goes to exactly one place, as `DESIGN.md` § Implementation lists; the generator fails on a color with no destination.
-
-## Rules
-
-- Use the GPUI Kit component first, styled through its public API.
-- Plain props and callbacks in; text comes in through props.
-- The crate depends on `gpui-kit` only, which `xtask verify`'s graph policy enforces, so a component cannot import the app.
-- Every size, color, radius, alpha, and shadow comes from a token. In `crates/ui`, raw `px(<number>)`, `rgb(0x…)`, `hsla(…)`, and alpha literals, and numeric `f32`/`f64` constants, count against the off-token ratchet in `xtask verify` (`xtask/off-token-baseline.txt`). `verify` fails unless the count equals the baseline, so it only goes down: after removing literals, run `cargo run -p xtask -- off-token`, which lists them and lowers the baseline, in the same commit. Moving a literal into a constant does not take it off the count, and a zero size or a fully clear or opaque alpha is not counted. The count is at its floor: the literals left are layout constants measured from an approved prototype or the native window, listed with their reasons under [Exceptions](../../docs/design-system/off-token.md#exceptions). A new one needs a row there.
-- Every component has its tier (atom, molecule, organism) in its doc comment.
-
-## Add or change a component
-
-1. Search the catalog; extend a component before adding one.
-2. Pick the tier.
-3. Build on the Kit component, one flat file in `src/`.
-4. Write a test-window test of its variants, inactive and focus states, and accessible name.
-5. Add a gallery entry in `src/gallery.rs` and a catalog row above.
-6. Add it to `DESIGN.md`'s `components` when it has a visual spec.
-
-A piece that needs app state stays in `crates/ui` and composes this crate's components.
-
-## Test
-
-`cargo test -p skillbinder-design` draws each component in a test window (`src/test_window.rs`, test-only) and checks its rendering, variants, inactive and focus states, and accessible labels. The theme test checks that both modes load the generated theme. `crates/ui` keeps its own copy of the test window, since test code does not cross crates.
+`src/tokens.rs` and `src/kit.rs` are generated; never edit them by hand. To change a token, edit `DESIGN.md`, run `cargo run -p xtask -- design-tokens`, lint with `npx -y @google/design.md@0.4.0 lint DESIGN.md`, and commit the spec with the regenerated files. `cargo run -p xtask -- verify` fails while they disagree.

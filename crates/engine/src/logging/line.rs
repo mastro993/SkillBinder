@@ -154,7 +154,7 @@ impl Redactor {
             (r"(?i)(authorization\s*[:=]\s*)[^\r\n]+", "$1[redacted]"),
             (r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+", "$1[redacted]"),
         ].into_iter().filter_map(|(pattern, replacement)| Regex::new(pattern).ok().map(|regex| (regex, replacement))).collect();
-        // The engine writes paths under the resolved home; the desktop, GPUI, and Kit may write
+        // The engine writes paths under the resolved home; the desktop and Rune may write
         // them as given, such as through a symlinked `/home`.
         let mut homes: Vec<String> = [Some(home.to_path_buf()), dunce::canonicalize(home).ok()]
             .into_iter()

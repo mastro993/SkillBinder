@@ -1,6 +1,6 @@
 # Skill update review: design reference
 
-This folder holds the prototype the user approved on 2026-11-26 for [the skill-update-review spec](../../specs/skill-update-review.md) ([ADR 0037](../../adr/0037-updating-one-skill-shows-its-changes-first.md)). Build the same layout, copy, states, and behavior with GPUI Kit's `Diff` and the design system's components first. Small visual differences from Kit are fine, and the diff's own look (gutters, change backgrounds, file headers, folds) is Kit's. The rules are in [decisions.md](decisions.md), and where the prototype and decisions.md disagree, decisions.md holds.
+This folder holds the prototype the user approved on 2026-11-26 for [the skill-update-review spec](../../specs/skill-update-review.md) ([ADR 0037](../../adr/0037-updating-one-skill-shows-its-changes-first.md)). Build the same layout, copy, states, and behavior with rune-kit's `DiffView` and the design system's components first. Small visual differences from rune-kit are fine. The diff's gutters and change backgrounds are rune-kit's; its file headers, folds, and signs are the design system's. The rules are in [decisions.md](decisions.md), and where the prototype and decisions.md disagree, decisions.md holds.
 
 ## Chosen variant
 

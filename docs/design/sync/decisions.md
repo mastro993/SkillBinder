@@ -25,7 +25,7 @@ The user settled these on 2026-11-26. Behavior comes from [the spec](../../specs
   | Unreachable | alert-circle, danger | Can't reach the remote | Last checked <time> · <error> | Try again (outline), with no Check now |
 
   - <device> is the incoming commits' device. With several devices, it reads "<device> and <k> more".
-  - While an action runs, its button shows a spinner and "Syncing…", "Pushing…", "Pulling…", or "Checking…". Every other control on the page is inactive.
+  - While an action runs, its button shows a spinner and "Syncing…", "Pushing…", "Pulling…", or "Checking…". Every other control on the page is inactive, except History's rows, which still open and close, since that only reads.
 - **Y3** The remote facts line shows the remote, the branch, and this device's name, each as a muted fact with its glyph (github or globe, git-branch, laptop). The remote is shown as `host/path` without `.git`; a remote without a host, such as a file URL, shows its path.
 - **Y4** The ⋯ menu holds, in order:
   - Pull only, Push only;

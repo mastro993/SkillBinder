@@ -4,7 +4,7 @@ ADRs: [0010](../adr/0010-onboarding-steps-derived-from-state.md), [0011](../adr/
 
 ## Problem
 
-A new user goes through five screens before Library: Check this computer, Keep sources separate, Sync is optional, Create your library, and Import your skills (`crates/ui/src/native_view/onboarding.rs:29-49`). Git 2.39 is a hard gate with no help installing it (`crates/engine/src/lifecycle.rs:71-128`), although after the library exists only Sync, update checks, Update, and Reinstall need it. SkillBinder manages every detected agent, so a user cannot keep one out of it. The import step's Review list expands under the summary card and stretches the column (`onboarding_import.rs:110-190`). The step is a stored cursor compared by variant number, so adding or removing a step breaks saved data.
+A new user goes through five screens before Library: Check this computer, Keep sources separate, Sync is optional, Create your library, and Import your skills. Git 2.39 is a hard gate with no help installing it, although after the library exists only Sync, update checks, Update, and Reinstall need it. SkillBinder manages every detected agent, so a user cannot keep one out of it. The import step's Review list expands under the summary card and stretches the column. The step is a stored cursor compared by variant number, so adding or removing a step breaks saved data.
 
 ## Outcome
 
@@ -77,6 +77,8 @@ Surfaces: the onboarding frame and its steps; the Import skills dialog with a Do
 
 ## Design
 
+This design shipped before the app moved to Rune ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says how the Rune port realizes it.
+
 ```mermaid
 flowchart LR
   F["facts: storage writable, Git found or skipped,<br/>agent choice saved, onboarding finished"] --> S["engine: ORDER.filter(applies)<br/>current = first not done"]
@@ -89,13 +91,26 @@ flowchart LR
 - **Facts storage**: `device_settings` keys `onboarding_finished` and `git_skipped` (booleans) and `agents` (`AgentChoices { chosen, asked }`, sets of global skill directories; `choose_agents` marks every directory the step showed as asked, ticked or not, and a Settings switch marks its directory, so chosen implies asked). No migration: the table is key-value. The old `onboarding` key is read once: `Complete` sets `onboarding_finished` and chooses and marks asked every detected agent; then the key is deleted.
 - **Library without Git** (ADR 0011): `ensure_library` stages and publishes `skills/` without Git; `ensure_repository` runs the existing `git.initialize` whenever Git is found (open, bootstrap, the step's check) and the library has no `.git`. Sync, source checks, Update, and Reinstall already report or skip without Git; their snapshot fields gain the reason so the UI can say "needs Git".
 - **Finding Git**: `Git::discover` keeps walking `PATH` but tries every candidate instead of stopping at the first, adds `/opt/homebrew/bin`, `/usr/local/bin`, `%ProgramFiles%\Git\cmd`, and `%LocalAppData%\Programs\Git\cmd`, and on macOS uses `/usr/bin/git` only when `xcode-select -p` names a directory holding `usr/bin/git`.
-- **Installing Git**: `engine::git::install` returns `GitInstall { AppleInstaller, Winget, Command(String), DownloadOnly }` for the snapshot and runs the first two as detached processes. The UI opens the download URL through GPUI's `open_url`.
+- **Installing Git**: `engine::git::install` returns `GitInstall { AppleInstaller, Winget, Command(String), DownloadOnly }` for the snapshot and runs the first two as detached processes. The UI opens the download URL in the browser.
 - **Chosen agents** (ADR 0012): `AgentOption` gains `chosen` and `asked`. One engine function, `chosen_agents()`, replaces detected-agent filtering in `scan/registry.rs` (`locations`, `agent_options`), `activation/targets.rs`, `activation/adoption.rs`, and `workspaces/activation.rs`; `detected_agents()` in the UI becomes `your_agents()`. Turning an agent off drops the copy records of its global skill directory, and of each workspace skill directory that no other chosen agent reads, which makes those copies unmanaged; a workspace keeps the directory in its list but writes nothing there while no chosen agent reads it. Turning the agent back on uses those directories again, adopting copies with the library's content and raising conflicts for others, as adding a workspace does.
 - **Review dialog**: `ImportDialog` gains an end mode, `Import` or `Done`; onboarding opens it in a Kit dialog over its own `FirstImport.list`, so ticks need no copying.
-- **UI layout**: `native_view/onboarding.rs` is the frame; `onboarding/` holds `data_location.rs`, `git.rs`, `agents.rs`, and the moved `import.rs`. Settings gains `settings/agents.rs`.
+- **UI layout**: one module frames the steps and one per step draws it; Settings gains an Agents section of its own.
 - **Tests and tooling**: engine tests replace `onboarding_requires_each_step_and_survives_restart`; `tests/support/imports.rs::onboard`, the client `ready()` helper, `apps/desktop/src/native_test.rs::prepare`, and `xtask/src/mcp_smoke.rs` walk the new steps; the onboarding baselines in `fixtures/baseline/` are recaptured.
 
 Docs each slice updates: `docs/features/native/onboarding.md` (split from `setup-and-shell.md`), `imports.md` (First boot), `sync-and-durability.md`, `activation.md`, `workspace-activation.md`, `application-shell-continued.md`, `docs/architecture/native.md`, `README.md`, the `fixtures/contracts/ui-copy.md` superseded notes, and the glossary markers that point here.
+
+## The Rune build
+
+Onboarding shows in place of the shell until it finishes, under a bar that only drags the window. The engine and its steps are unchanged.
+
+- **Module layout.** `crates/ui/src/onboarding.rs` says where the window stands among the engine's steps; `onboarding/view.rs` draws the frame, and each step has a module beside it: `data_location.rs`, `git.rs`, `agents.rs`, `command_line.rs`, `connect.rs`, and `import.rs`.
+- **What the window keeps.** `onboarding::Frame` holds only what the engine's facts lack: the step Back returned to, the step held while its outcome shows, the tiles unticked before Continue saves them, what the command and agents steps read, and the import step's list. Closing the window drops it, and so does finishing.
+- **A held step.** Once Git is found, the command is installed, or every ticked agent is connected, the frame stays on its step for a second on the window's clock, every control inactive, though it may no longer apply, then moves on. With `~/.local/bin` off the PATH the command step stays until its own Continue.
+- **Git setup is one module.** `crates/ui/src/git_setup.rs` and its folder hold the offer, the status line, the waiting state, the buttons, the command box, and the checks, for every page that offers Git. Settings adds its own condition to `checks` in `git_setup/flow.rs` when it is ported.
+- **Focus.** When the window regains the focus, the app refreshes as at launch, and the Git step checks at once. After a skipped Git, that is what makes the library a repository.
+- **Steps crossfade**, as pages do, and switch at once with reduced motion.
+- **Without Git**, Library, a skill's page, the menu bar menu, and the command line say what needs it. The Sync page's comes with #339, and Settings' with #340.
+- **Tests.** Headless runtime tests in `crates/ui` (`onboarding/`, `git_setup/tests.rs`) cover each acceptance item the steps own ([ADR 0046](../adr/0046-native-checks-run-on-runes-headless-runtime-and-inspector.md)). None presses Install Git, which would start the system's real installer.
 
 ## Assumptions
 

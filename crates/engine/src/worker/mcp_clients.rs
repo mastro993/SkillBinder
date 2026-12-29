@@ -3,6 +3,7 @@
 //! moment and installing the command first may wait on the administrator prompt (ADR 0027).
 
 use super::{Engine, action::Action, command_line::on_own_thread};
+use crate::mcp_clients::open_link;
 use skillbinder_proto::*;
 
 impl Engine {
@@ -15,7 +16,7 @@ impl Engine {
         .await
     }
     /// Connects `client` to the installed command, installing the command first when it is
-    /// missing.
+    /// missing, or opens the link where the agent asks the user.
     pub async fn connect_mcp(&self, client: McpClient) -> AppResult<McpConnect> {
         let (command_line, clients) = (
             self.owner.command_line.clone(),
@@ -40,7 +41,10 @@ impl Engine {
                 | CommandLineState::OtherApp => {}
             }
             Ok(match clients.connect(client, &command.path)? {
-                Some(link) => McpConnect::Open(link),
+                Some(link) => {
+                    open_link(&link)?;
+                    McpConnect::Opened
+                }
                 None => McpConnect::Connected,
             })
         });

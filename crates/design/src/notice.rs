@@ -1,190 +1,194 @@
-//! Molecule: a notice, a `Sm` glyph and a line of text in a status `-text` tone (or muted) on no
-//! fill, wrapping beside the glyph. A blocking problem is Kit's alert instead.
+//! Atom. A notice: the `alert-circle` glyph at `sm` and a line in a status tone, on no fill. The
+//! warning tone says why something needs the user, the danger tone why something cannot go ahead,
+//! the info tone what changed, and the success tone, with the `check-circle` glyph, what is done.
+//! In a row or a popover it is a `caption` line, which wraps where the row is narrow; [`page_notice`] is a page's or a dialog's, in
+//! `body-sm`, and wraps beside its glyph. [`quiet_notice`] and [`working_notice`] are its muted
+//! forms: a fact that is no status, and work in flight behind Kit's spinner. [`glyph_notice`] is
+//! muted behind a glyph of its own. Its text carries the key, so the inspector reads the message
+//! under it.
 
-use crate::tokens::{space, text};
-use crate::{IconSize, Spinner, Status, Text, TypeLevel, icon};
-use gpui_kit::component::{
-    ActiveTheme, Sizable,
-    alert::{Alert, AlertVariant},
-};
-use gpui_kit::{
-    App, ElementId, Hsla, IntoElement, ParentElement, Refineable, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, px,
-};
+use crate::icons::{ALERT_CIRCLE, CHECK_CIRCLE};
+use crate::status_glyph::Status;
+use crate::tokens::{icon as glyph, space, text as style};
+use rune::{Color, El, Icon, TextStyle, icon, row, text};
+use rune_kit::{Kit, Spinner};
 
-/// A notice's type size.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum NoticeSize {
-    /// `caption`, under a row or beside a control.
-    #[default]
-    Sm,
-    /// `body-sm`, a line of its own in a dialog or a page.
-    Md,
+/// Says why something needs the user, keyed `key`.
+pub fn warning_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
+    caption(Status::Warning, key.into(), message.into(), k)
 }
 
-impl NoticeSize {
-    /// Both sizes.
-    pub const ALL: [Self; 2] = [Self::Sm, Self::Md];
-
-    fn level(self) -> TypeLevel {
-        match self {
-            Self::Sm => text::CAPTION,
-            Self::Md => text::BODY_SM,
-        }
-    }
+/// Says why something cannot go ahead, such as a blocked skill's validation, keyed `key`.
+pub fn danger_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
+    caption(Status::Danger, key.into(), message.into(), k)
 }
 
-/// The glyph before the text.
-enum Glyph {
-    /// The status's own: `check-circle` for success, `alert-circle` for the others, none for a
-    /// muted notice.
-    Status,
-    /// A retained glyph.
-    Named(SharedString),
-    /// A retained glyph turning, for work in flight.
-    Turning(SharedString),
+/// Says `message` across a page or a dialog, in `status`'s tone, keyed `key`.
+pub fn page_notice(
+    key: impl Into<String>,
+    status: Status,
+    message: impl Into<String>,
+    k: &Kit,
+) -> El {
+    let art = match status {
+        Status::Success => &CHECK_CIRCLE,
+        Status::Info | Status::Warning | Status::Danger => &ALERT_CIRCLE,
+    };
+    let tone = status.tone(k);
+    page(key.into(), message.into(), mark(art, tone), tone)
 }
 
-/// A notice: what happened, in its status's tone. Its id names its text, a label of its own.
-#[derive(IntoElement)]
-pub struct Notice {
-    id: ElementId,
-    style: StyleRefinement,
-    status: Option<Status>,
-    glyph: Glyph,
-    title: Option<SharedString>,
-    text: SharedString,
-    size: NoticeSize,
-    blocking: bool,
+/// Says `message` across a page in the muted tone, keyed `key`.
+pub fn quiet_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
+    let tone = k.c.text_muted;
+    page(key.into(), message.into(), mark(&ALERT_CIRCLE, tone), tone)
 }
 
-impl Notice {
-    /// A muted notice `id` reading `text`, without a glyph until one is set.
-    pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
-        Self {
-            id: id.into(),
-            style: StyleRefinement::default(),
-            status: None,
-            glyph: Glyph::Status,
-            title: None,
-            text: text.into(),
-            size: NoticeSize::default(),
-            blocking: false,
-        }
-    }
-
-    /// A blocking problem: Kit's alert, `title` above `text`, in `status`'s tone.
-    pub fn blocking(
-        id: impl Into<ElementId>,
-        status: Status,
-        title: impl Into<SharedString>,
-        text: impl Into<SharedString>,
-    ) -> Self {
-        Self {
-            title: Some(title.into()),
-            blocking: true,
-            ..Self::new(id, text).status(status)
-        }
-    }
-
-    /// Sets the status, which sets the tone and the default glyph.
-    pub fn status(self, status: Status) -> Self {
-        Self {
-            status: Some(status),
-            ..self
-        }
-    }
-
-    /// Shows the retained glyph `name`.
-    pub fn glyph(self, name: impl Into<SharedString>) -> Self {
-        Self {
-            glyph: Glyph::Named(name.into()),
-            ..self
-        }
-    }
-
-    /// Turns the retained glyph `name`, for work in flight.
-    pub fn turning(self, name: impl Into<SharedString>) -> Self {
-        Self {
-            glyph: Glyph::Turning(name.into()),
-            ..self
-        }
-    }
-
-    /// Sets the type size.
-    pub fn size(self, size: NoticeSize) -> Self {
-        Self { size, ..self }
-    }
-
-    /// The glyph's retained name, if it shows one.
-    fn glyph_name(&self) -> Option<SharedString> {
-        match (&self.glyph, self.status) {
-            (Glyph::Named(name) | Glyph::Turning(name), _) => Some(name.clone()),
-            (Glyph::Status, None) => None,
-            (Glyph::Status, Some(Status::Success)) => Some("check-circle".into()),
-            (Glyph::Status, Some(_)) => Some("alert-circle".into()),
-        }
-    }
-
-    /// Kit's alert in the status's tone, its glyph the notice's or `alert-circle`.
-    fn alert(self, tone: Hsla) -> Alert {
-        let variant = match self.status {
-            Some(Status::Info) | None => AlertVariant::Info,
-            Some(Status::Warning) => AlertVariant::Warning,
-            Some(Status::Danger) => AlertVariant::Error,
-            Some(Status::Success) => AlertVariant::Success,
-        };
-        let glyph = self.glyph_name().unwrap_or_else(|| "alert-circle".into());
-        let mut alert = Alert::new(self.id, self.text)
-            .with_variant(variant)
-            .small()
-            .icon(icon(&glyph).with_size(IconSize::Sm))
-            .text_color(tone);
-        if let Some(title) = self.title {
-            alert = alert.title(title);
-        }
-        alert.style().refine(&self.style);
-        alert
-    }
+/// Says `message` in `font` and the muted tone behind the glyph `art`, keyed `key`, such as
+/// Explore's offline line behind a cloud.
+pub fn glyph_notice(
+    key: impl Into<String>,
+    art: &'static Icon,
+    font: TextStyle,
+    message: impl Into<String>,
+    k: &Kit,
+) -> El {
+    let tone = k.c.text_muted;
+    let words = text(message.into())
+        .key(key.into())
+        .wrap()
+        .min_w(0.0)
+        .shrink();
+    notice(mark(art, tone), font, words, tone)
 }
 
-impl Styled for Notice {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
+/// Says what a page waits on, `message`, in the muted tone behind Kit's spinner, keyed `key`.
+pub fn working_notice(key: impl Into<String>, message: impl Into<String>, k: &Kit) -> El {
+    let spinner = Spinner::new().build(k).a11y_hidden();
+    page(key.into(), message.into(), spinner, k.c.text_muted)
 }
 
-impl RenderOnce for Notice {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
-        let tone = self
-            .status
-            .map_or(theme.muted_foreground, |status| status.text().of(theme));
-        if self.blocking {
-            return self.alert(tone).into_any_element();
-        }
-        let glyph = match (&self.glyph, self.glyph_name()) {
-            (Glyph::Turning(_), Some(name)) => {
-                Some(Spinner::new(IconSize::Sm).glyph(name).into_any_element())
-            }
-            (_, name) => name.map(|name| icon(&name).with_size(IconSize::Sm).into_any_element()),
-        };
-        let level = self.size.level();
-        // Centers the glyph on the first line.
-        let nudge = (level.size * level.line_height - IconSize::Sm.points()).max(0.) / 2.;
-        let mut line = div();
-        line.style().refine(&self.style);
-        level
-            .apply(line)
-            .flex()
-            .items_start()
-            .gap(px(space::SM))
-            .text_color(tone)
-            .children(glyph.map(|glyph| div().flex_none().mt(px(nudge)).child(glyph)))
-            .child(Text::labeled(self.id, self.text).min_w_0().flex_1())
-            .into_any_element()
-    }
+fn mark(art: &'static Icon, tone: Color) -> El {
+    icon(art, glyph::SM).color(tone).a11y_hidden()
+}
+
+fn caption(status: Status, key: String, message: String, k: &Kit) -> El {
+    let tone = status.tone(k);
+    let words = text(message).key(key).wrap().min_w(0.0).shrink();
+    notice(mark(&ALERT_CIRCLE, tone), style::CAPTION, words, tone)
+}
+
+fn page(key: String, message: String, mark: El, tone: Color) -> El {
+    let frame = format!("{key}-notice");
+    let words = text(message).key(key).wrap().min_w(0.0).shrink();
+    notice(mark, style::BODY_SM, words, tone).key(frame)
+}
+
+fn notice(mark: El, font: TextStyle, words: El, tone: Color) -> El {
+    let mark = row().h(font.line_height).items_center().child(mark);
+    row()
+        .gap(space::XS)
+        .items_start()
+        .min_w(0.0)
+        .child(mark)
+        .child(words.font(font).color(tone))
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::{
+        danger_notice, glyph_notice, page_notice, quiet_notice, warning_notice, working_notice,
+    };
+    use crate::icons::CLOUD;
+    use crate::status_glyph::Status;
+    use crate::testing::drawn;
+    use crate::tokens::text as style;
+    use rune::El;
+    use rune_kit::Kit;
+
+    fn both(k: &Kit) -> El {
+        rune::col()
+            .child(warning_notice("why", "Different copy there", k))
+            .child(danger_notice("blocked", "The skill folder is a link", k))
+    }
+
+    #[test]
+    fn each_message_is_read_under_its_key_in_its_own_tone_in_both_modes() {
+        for dark in [false, true] {
+            let k = crate::kit::kit(dark);
+            let elements = drawn(both, dark);
+            let message = |key: &str| {
+                let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+                let Some(found) = found else {
+                    panic!("the message {key} is missing");
+                };
+                assert_eq!(found.role, "text");
+                found.text.clone()
+            };
+            assert_eq!(message("why").as_deref(), Some("Different copy there"));
+            assert_eq!(
+                message("blocked").as_deref(),
+                Some("The skill folder is a link")
+            );
+            let shown: Vec<_> = elements.iter().filter_map(|e| e.text.as_deref()).collect();
+            assert_eq!(shown.len(), 2, "the glyphs say nothing");
+            assert_ne!(k.c.warning.fg, k.c.text_base, "a tone of its own");
+            assert_ne!(k.c.danger.fg, k.c.warning.fg, "each tone its own");
+        }
+    }
+    const LONG: &str = "Changed outside SkillBinder. Reinstall restores the content its record \
+        holds.";
+
+    fn page(k: &Kit) -> El {
+        let each = TONES.map(|status| page_notice(format!("{status:?}"), status, LONG, k));
+        rune::col()
+            .w_full()
+            .children(each)
+            .child(quiet_notice("Quiet", LONG, k))
+            .child(working_notice("Working", LONG, k))
+    }
+
+    fn narrow(k: &Kit) -> El {
+        rune::col()
+            .w_full()
+            .child(glyph_notice("Glyph", &CLOUD, style::CAPTION, LONG, k))
+            .child(danger_notice("Row", LONG, k))
+    }
+
+    const TONES: [Status; 4] = [
+        Status::Info,
+        Status::Warning,
+        Status::Danger,
+        Status::Success,
+    ];
+
+    #[test]
+    fn a_long_notice_wraps_beside_its_glyph_in_each_tone() {
+        for dark in [false, true] {
+            let k = crate::kit::kit(dark);
+            let mut elements = drawn(page, dark);
+            elements.extend(drawn(narrow, dark));
+            let tones = [
+                ("Info", k.c.info.fg),
+                ("Warning", k.c.warning.fg),
+                ("Danger", k.c.danger.fg),
+                ("Success", k.c.success.fg),
+                ("Quiet", k.c.text_muted),
+                ("Working", k.c.text_muted),
+                ("Glyph", k.c.text_muted),
+                ("Row", k.c.danger.fg),
+            ];
+            for (key, tone) in tones {
+                let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+                let Some(line) = found else {
+                    panic!("the notice {key} is missing");
+                };
+                assert_eq!(line.text.as_deref(), Some(LONG));
+                let line_height = style::BODY_SM.line_height;
+                assert!(line.rect[3] > line_height, "{key} wraps");
+                assert!(line.rect[0] > 0.0, "beside its glyph");
+                assert_eq!(line.text_color, Some(tone), "{key}");
+            }
+        }
+    }
+}

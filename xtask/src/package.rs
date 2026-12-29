@@ -47,7 +47,11 @@ struct Binaries<'a> {
     cli: &'a Path,
 }
 fn licenses(root: &Path, destination: &Path) -> anyhow::Result<()> {
-    for name in ["LICENSE", "THIRD_PARTY_NOTICES.md"] {
+    for name in [
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md",
+        "THIRD_PARTY_LICENSES.txt",
+    ] {
         fs::copy(root.join(name), destination.join(name))?;
     }
     Ok(())

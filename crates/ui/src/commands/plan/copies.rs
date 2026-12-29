@@ -3,7 +3,7 @@
 
 use super::Plan;
 use crate::commands::resolve;
-use crate::native_view::shown_dir;
+use crate::pages::library::copies::shown_dir;
 use skillbinder_proto::command_line::{CommandError, ErrorCode};
 use skillbinder_proto::{AppSnapshot, CopyChoice, CopyState, LibrarySnapshot, ManagedCopy};
 

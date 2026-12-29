@@ -1,5 +1,7 @@
 # Off-token values
 
+> The ratchet counts Rune's literals ([ADR 0045](../adr/0045-design-tokens-generate-a-rune-kit.md)): every float literal other than `0.0` and `1.0`, every `hex(`, `rgb(`, and `rgba(` call, and every numeric `f32`/`f64` constant in `crates/ui/src` outside tests, and the count must equal the baseline. The sweep below records the literals of the build before Rune.
+
 The off-token part of the design system [opportunities](opportunities.md), swept on 2026-11-18 at `ffce28e`. Paths are relative to `crates/ui/src/native_view/` unless they start with `crates/` or `apps/`.
 
 There were about 250 raw literals; the ratchet in slice 1 recorded 212. **Done** (#140): the ratchet is at its floor, and every literal left in `crates/ui` is a layout constant measured from an approved prototype or the native window, listed under [Exceptions](#exceptions). The lists below record what the sweep replaced, at the line numbers of the sweep's base commit.
@@ -79,7 +81,7 @@ Each is a named constant whose doc comment gives the same reason.
 | `library_places.rs` `PILL_WIDTH` | 26 | An agent pill, a step wider than tall, from the Library prototype |
 | `onboarding.rs` `NARROW`, `WIDE` | 384, 576 | The onboarding column, from the onboarding prototype (P6) |
 | `page_head.rs` `SEARCH_WIDTH` | 220 | The scoped page search field, from the scoped-page prototype |
-| `place_popover/sections.rs` `TRACK`, `THUMB`, `TRAVEL` | (30, 18), 14, and the 4-point inset in `TRAVEL` | The All agents switch track, thumb, and thumb travel, GPUI Kit's small switch geometry |
+| `place_popover/sections.rs` `TRACK`, `THUMB`, `TRAVEL` | (30, 18), 14, and the 4-point inset in `TRAVEL` | The All agents switch track, thumb, and thumb travel, the previous kit's small switch geometry |
 | `preset_icons.rs` `CELL_SIZE` | 28 | A preset icon picker cell, eight to the menu's width |
 | `progress_strip/render.rs` `PILL_HEIGHT`, `PILL_TOP` | 34, 10 | The progress pill and its distance from the window top, from the progress strip prototype |
 | `shell.rs` `TOGGLE_LEFT_MACOS` | 93 | The sidebar toggle's offset past the macOS traffic lights, from the native window |

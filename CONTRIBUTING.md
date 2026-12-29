@@ -32,15 +32,15 @@ cargo run -p xtask --locked -- dev [<name>] [--fresh] [-- <app arguments>]
 
 This runs a `native-test` build on the development world `.skillbinder-dev/<name>/` in the checkout (`default` when unnamed): a copy of the [synthetic world](fixtures/synthetic/README.md) of fictional agents, projects, a skill source, and a Sync remote. It builds the world on first use and keeps it between runs; `--fresh` rebuilds it, which the task refuses while that world runs. Worlds run beside the installed app, each other, and other checkouts' worlds, and Git ignores `.skillbinder-dev/`. Before launching, the task prints the projects folder to add as workspaces, the Sync remote's URL, and how to reach the world from `skillbinder-cli`. A plain `cargo run -p skillbinder` uses your real library. A `native-test` build refuses to run without an isolated `--data-dir` or on your real home; `cargo run -p xtask -- fixture <dir>` builds the synthetic world at a directory of your choice.
 
-Add `--smoke-test` to exercise native rendering, text, focus, overlays, and orderly exit automatically against the isolated data directory. The `native-test` build also accepts `--mcp --data-dir <isolated-path>` for opt-in UI automation through the [GPUI MCP bridge](docs/native-gate/checks.md#run-the-opt-in-mcp-bridge). Ordinary builds contain no bridge or test flags.
+Add `--smoke-test` to exercise native rendering, text, focus, overlays, and orderly exit automatically against the isolated data directory. The `native-test` build also accepts `--mcp --data-dir <isolated-path>`, which opens [Rune's inspector](docs/native-gate/inspector.md) for opt-in UI automation. Ordinary builds contain no inspector or test flags.
 
-The README's screenshots come from the synthetic world with extra fictional skills, projects, presets, and library folders, captured from a `native-test` build through the MCP bridge in the light and dark themes.
+The README's screenshots come from the synthetic world with extra fictional skills, projects, presets, and library folders, captured from a `native-test` build in the light and dark themes.
 
-Keep modules focused on one feature or responsibility. Centralize dependencies and lint policy in the root manifest. New workspace members or crate dependencies must update `xtask/src/graph.rs` in the same change. Filesystem, process, network, environment, and terminal work belongs in the engine; the workspace `clippy.toml`, generated from `xtask/src/clippy_policy.rs`, enforces it. Preserve the exact GPUI Kit and GPUI backend versions unless a separate dependency decision changes them.
+Keep modules focused on one feature or responsibility. Centralize dependencies and lint policy in the root manifest. New workspace members or crate dependencies must update `xtask/src/graph.rs` in the same change. Filesystem, process, network, environment, and terminal work belongs in the engine; the workspace `clippy.toml`, generated from `xtask/src/clippy_policy.rs`, enforces it. Preserve the pinned Rune revision unless a separate dependency decision changes it.
 
 ## Native UI
 
-Use GPUI Kit public editing, interaction, focus, and overlay APIs without modifying dependency sources. Use retained Hugeicons assets. The application sets the native system font after GPUI Kit initialization.
+Use rune-kit's components and Rune's public editing, focus, and overlay APIs without modifying dependency sources. Use retained Hugeicons assets. The application uses the native system font.
 
 Functional parity comes first; the user deferred visual fidelity and polish. Retained screenshots remain the reference for later appearance work. Never infer native behavior from compilation or fixture images. Record real input, focus, directory selection, and platform results separately.
 
@@ -48,6 +48,6 @@ Functional parity comes first; the user deferred visual fidelity and polish. Ret
 
 Tests use isolated data roots and local bare Git remotes. The application uses a fresh `SkillBinder` directory beneath each operating system's local application-data directory and leaves `~/.skillbinder` untouched. Never run destructive tests against a user's library or sources.
 
-Keep filesystem, hashing, SQLite, and Git work off the GPUI thread. UI code uses typed client operations. Recovery must finish before another durable mutation. Do not bypass source, revision, journal, or Git isolation checks to make a test pass.
+Keep filesystem, hashing, SQLite, and Git work off the UI thread. UI code uses typed client operations. Recovery must finish before another durable mutation. Do not bypass source, revision, journal, or Git isolation checks to make a test pass.
 
 Packaging does not authorize signing, publishing, or merging. Perform those actions only when the task explicitly permits them.

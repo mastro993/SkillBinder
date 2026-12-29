@@ -4,6 +4,7 @@ set -euo pipefail
 unset WAYLAND_DISPLAY
 timeout 70 bash .github/scripts/native-smoke-linux.sh \
   target/debug/skillbinder --smoke-test --data-dir "$RUNNER_TEMP/native-x11"
+timeout 600 cargo run -p xtask --locked -- mcp-smoke target/debug/skillbinder "$HOME/.rune-cli/bin/rune"
 
 weston --backend=x11 --renderer=pixman --no-config --width=1280 --height=800 \
   --socket=wayland-skillbinder \

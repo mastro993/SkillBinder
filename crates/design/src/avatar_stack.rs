@@ -1,194 +1,157 @@
-//! Molecule: Kit avatars showing [`Logo`]s in an overlapping stack, the first few as avatars and
-//! the rest as a `+N` circle, each ringed in the fill behind it so the stack reads as one.
-//!
-//! Kit's `AvatarGroup` shows an ellipsis rather than `+N`, and overlaps its avatars with negative
-//! margins, which GPUI's flexbox sizes as zero wide; the stack places Kit's avatars itself.
+//! Molecule. Logos as avatars in an overlapping stack: the first few as 18-point circles, the
+//! rest as one `+N` circle, each ringed 2 points in the fill behind it so the stack reads as one;
+//! the ring follows that fill while the nearest hover group around the stack is hovered.
+//! A color logo sits on white, clipped to its circle; a monochrome logo or glyph sits on the
+//! muted fill. The `+N` text is a label in the accessibility tree under the key `avatar-more`.
 
-use crate::tokens::text;
-use crate::{IconSize, Level, Logo, Text, tooltip};
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, avatar::Avatar};
-use gpui_kit::{
-    AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px, white,
-};
+use crate::library::{AVATAR_OVERLAP, AVATAR_RING, AVATAR_SIZE};
+use crate::logo::Logo;
+use crate::tokens::{icon as glyph, radius, text as style};
+use rune::{Color, El, el, text};
+use rune_kit::Kit;
 
-/// An avatar's visible circle.
-const SIZE: f32 = 18.;
-/// The ring around the circle, a border in the fill behind it.
-const RING: f32 = 2.;
-/// How far each circle overlaps the one before it.
-const OVERLAP: f32 = 5.;
-/// Avatars a stack shows before the rest collapse into `+N`.
-const LIMIT: usize = 4;
+/// `logos` in a stack, the first `limit` as avatars and the rest as `+N`. `ring` is the fill
+/// behind it, which each avatar's ring takes, and `hovered` the fill behind it while the nearest
+/// hover group around it is hovered.
+pub fn avatar_stack(logos: &[Logo], limit: usize, ring: Color, hovered: Color, k: &Kit) -> El {
+    let ring = Ring {
+        rest: ring,
+        hovered,
+    };
+    let hidden = logos.len().saturating_sub(limit);
+    let shown = logos.iter().take(limit).map(|&logo| avatar(logo, ring, k));
+    let more = (hidden > 0).then(|| more(hidden, ring, k));
+    let circles: Vec<El> = shown.chain(more).collect();
+    let step = AVATAR_SIZE - AVATAR_OVERLAP;
+    let width = match circles.len() {
+        0 => 0.0,
+        count => AVATAR_SIZE + step * (count - 1) as f32,
+    };
+    // Each circle is placed by hand, since the stack takes the room of its visible circles and
+    // the rings take none.
+    let placed = circles
+        .into_iter()
+        .enumerate()
+        .map(|(index, circle)| circle.absolute(step * index as f32 - AVATAR_RING, -AVATAR_RING));
+    el().w(width).h(AVATAR_SIZE).children(placed)
+}
 
-/// The fill behind the avatars, which their rings take: at rest, and while the element `group`
-/// names, such as the row holding them, is hovered.
-#[derive(Clone)]
+/// The fill behind the stack at rest and while its hover group is hovered.
+#[derive(Clone, Copy)]
 struct Ring {
-    rest: Hsla,
-    hovered: Option<(SharedString, Hsla)>,
+    rest: Color,
+    hovered: Color,
 }
 
-impl Ring {
-    /// `element`, a circle `RING` wider on every side than its visible one, ringed.
-    fn around<E: Styled + InteractiveElement>(&self, element: E) -> E {
-        let element = element
-            .size(px(SIZE + 2. * RING))
-            .border(px(RING))
-            .border_color(self.rest);
-        match self.hovered.clone() {
-            Some((group, color)) => {
-                element.group_hover(group, move |style| style.border_color(color))
-            }
-            None => element,
-        }
-    }
+/// A circle a ring wider on every side than the visible one, ringed in the fill behind it.
+fn ringed(ring: Ring) -> El {
+    let side = AVATAR_SIZE + 2.0 * AVATAR_RING;
+    el().size(side, side)
+        .radius(radius::FULL)
+        .border(AVATAR_RING, ring.rest)
+        .group_border(ring.hovered)
+        .center()
 }
 
-/// A stack of agent or directory avatars.
-#[derive(IntoElement)]
-pub struct AvatarStack {
-    logos: Vec<Logo>,
-    limit: usize,
-    rest: Option<Hsla>,
-    hovered: Option<(SharedString, Hsla)>,
-    /// The `+N` circle's id and the name of every logo, which its tooltip lists for the hidden.
-    names: Option<(ElementId, Vec<SharedString>)>,
-}
-
-impl AvatarStack {
-    /// A stack of `logos`, the first four shown, ringed in the flat surface's fill.
-    pub fn new(logos: impl IntoIterator<Item = Logo>) -> Self {
-        Self {
-            logos: logos.into_iter().collect(),
-            limit: LIMIT,
-            rest: None,
-            hovered: None,
-            names: None,
-        }
-    }
-
-    /// Shows the first `limit` logos as avatars and the rest as `+N`.
-    pub fn limit(self, limit: usize) -> Self {
-        Self { limit, ..self }
-    }
-
-    /// Rings the avatars in `fill`, the fill behind them.
-    pub fn ring(self, fill: Hsla) -> Self {
-        Self {
-            rest: Some(fill),
-            ..self
-        }
-    }
-
-    /// Rings the avatars in `fill` while the element of `group` is hovered and fills with it.
-    pub fn hover_ring(self, group: impl Into<SharedString>, fill: Hsla) -> Self {
-        Self {
-            hovered: Some((group.into(), fill)),
-            ..self
-        }
-    }
-
-    /// Names each logo, in order; the `+N` circle, `id`, lists the hidden ones in its tooltip.
-    pub fn names(
-        self,
-        id: impl Into<ElementId>,
-        names: impl IntoIterator<Item = impl Into<SharedString>>,
-    ) -> Self {
-        Self {
-            names: Some((id.into(), names.into_iter().map(Into::into).collect())),
-            ..self
-        }
-    }
-}
-
-impl RenderOnce for AvatarStack {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let ring = Ring {
-            rest: self.rest.unwrap_or_else(|| Level::Flat.fill(cx.theme())),
-            hovered: self.hovered,
-        };
-        let hidden = self.logos.len().saturating_sub(self.limit);
-        let more = (hidden > 0).then(|| {
-            let circle = more(hidden, &ring, cx);
-            match self.names {
-                Some((id, names)) => {
-                    let rest: Vec<&str> = names
-                        .iter()
-                        .skip(self.limit)
-                        .map(SharedString::as_ref)
-                        .collect();
-                    div()
-                        .id(id)
-                        .child(circle)
-                        .tooltip(tooltip(rest.join("\n")))
-                        .into_any_element()
-                }
-                None => circle.into_any_element(),
-            }
-        });
-        overlap(
-            self.logos
-                .into_iter()
-                .take(self.limit)
-                .map(|logo| avatar(logo, &ring, cx).into_any_element())
-                .chain(more),
-        )
-    }
-}
-
-/// Kit's avatar showing `logo`: a color logo on white, else the glyph in the text color on the
-/// muted fill. Kit clips the logo to the circle.
-fn avatar(logo: Logo, ring: &Ring, cx: &App) -> Avatar {
-    let theme = cx.theme();
-    let avatar = ring.around(Avatar::new().with_size(px(SIZE + 2. * RING)));
+/// The avatar showing `logo`: a color logo on white, clipped to the circle, else the glyph in
+/// the text color on the muted fill.
+fn avatar(logo: Logo, ring: Ring, k: &Kit) -> El {
     match logo {
-        Logo::Color(path) => avatar.src(path).p(px(RING)).bg(white()),
-        Logo::Glyph(path) | Logo::Mono(path) => avatar
-            .placeholder(
-                Icon::empty()
-                    .path(path)
-                    .with_size(IconSize::Xs)
-                    .text_color(theme.foreground),
-            )
-            .bg(theme.muted),
+        Logo::Color(_) => ringed(ring)
+            .fill(Color::WHITE)
+            .clip_rounded(radius::FULL)
+            .child(logo.el(AVATAR_SIZE, k.c.text_base, false).a11y_hidden()),
+        Logo::Glyph(_) | Logo::Mono(_) => ringed(ring)
+            .fill(k.c.hover)
+            .child(logo.el(glyph::XS, k.c.text_base, false).a11y_hidden()),
     }
 }
 
 /// The `+N` circle after the shown avatars.
-fn more(count: usize, ring: &Ring, cx: &App) -> Div {
-    let theme = cx.theme();
-    ring.around(div())
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .bg(theme.muted)
-        .text_color(theme.foreground)
-        .child(Text::labeled("more", format!("+{count}")).level(text::MICRO))
-}
-
-/// `items`, each an avatar, each after the first overlapping the one before by `OVERLAP` and
-/// painted over it. The row is as wide and as tall as the circles, so the rings take no room.
-/// Each item is placed absolutely, since GPUI's flexbox sizes a row of items with negative
-/// margins as zero wide.
-fn overlap(items: impl IntoIterator<Item = AnyElement>) -> Div {
-    let step = SIZE - OVERLAP;
-    let mut count = 0u16;
-    let row = div()
-        .relative()
-        .flex_none()
-        .h(px(SIZE))
-        .children(items.into_iter().map(|item| {
-            let left = step * f32::from(count) - RING;
-            count += 1;
-            div().absolute().top(px(-RING)).left(px(left)).child(item)
-        }));
-    row.w(px(count
-        .checked_sub(1)
-        .map_or(0., |rest| SIZE + step * f32::from(rest))))
+fn more(count: usize, ring: Ring, k: &Kit) -> El {
+    let label = text(format!("+{count}"))
+        .key("avatar-more")
+        .font(style::MICRO)
+        .color(k.c.text_base);
+    ringed(ring).fill(k.c.hover).child(label)
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::avatar_stack;
+    use crate::icons::{LAYERS, SQUARE_TERMINAL};
+    use crate::library::{AVATAR_OVERLAP, AVATAR_SIZE};
+    use crate::logo::Logo;
+    use crate::testing::drawn;
+    use rune::{Icon, row};
+    use rune_kit::Kit;
+
+    static BADGE: Icon = Icon::svg(
+        "Badge",
+        r##"<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#D97757"/></svg>"##,
+    );
+    const LOGOS: [Logo; 2] = [Logo::Glyph(&LAYERS), Logo::Mono(&SQUARE_TERMINAL)];
+
+    fn stacks(k: &Kit) -> rune::El {
+        let ring = (k.c.page, k.c.hover);
+        let six = [
+            Logo::Color(&BADGE),
+            LOGOS[0],
+            LOGOS[1],
+            LOGOS[0],
+            LOGOS[1],
+            LOGOS[0],
+        ];
+        row()
+            .child(avatar_stack(&[], 4, ring.0, ring.1, k).key("none"))
+            .child(avatar_stack(&LOGOS[..1], 4, ring.0, ring.1, k).key("one"))
+            .child(avatar_stack(&six[..4], 4, ring.0, ring.1, k).key("four"))
+            .child(avatar_stack(&six, 4, ring.0, ring.1, k).key("six"))
+            .child(avatar_stack(&six, 3, ring.0, ring.1, k).key("fewer"))
+    }
+
+    #[test]
+    fn a_stack_is_as_wide_as_its_circles_less_their_overlaps_in_both_modes() {
+        for dark in [false, true] {
+            let elements = drawn(stacks, dark);
+            let width = |key: &str| {
+                let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+                found.map(|e| (e.rect[2], e.rect[3]))
+            };
+            let step = AVATAR_SIZE - AVATAR_OVERLAP;
+            assert_eq!(width("none"), Some((0.0, AVATAR_SIZE)));
+            assert_eq!(width("one"), Some((AVATAR_SIZE, AVATAR_SIZE)));
+            // Four circles, then four plus the `+N` circle.
+            assert_eq!(width("four").map(|w| w.0), Some(AVATAR_SIZE + step * 3.0));
+            assert_eq!(width("six").map(|w| w.0), Some(AVATAR_SIZE + step * 4.0));
+            assert_eq!(width("fewer").map(|w| w.0), Some(AVATAR_SIZE + step * 3.0));
+        }
+    }
+
+    #[test]
+    fn a_stack_past_its_limit_shows_plus_the_rest_as_one_label() {
+        for dark in [false, true] {
+            let elements = drawn(stacks, dark);
+            let more: Vec<_> = elements
+                .iter()
+                .filter(|e| e.key.as_deref() == Some("avatar-more"))
+                .collect();
+            let labels: Vec<_> = more.iter().map(|e| (e.text.as_deref(), e.role)).collect();
+            assert_eq!(labels, [(Some("+2"), "text"), (Some("+3"), "text")]);
+        }
+    }
+
+    #[test]
+    fn a_color_logo_sits_on_white_and_a_mono_logo_on_the_muted_fill() {
+        let dark = true;
+        let k = crate::kit::kit(dark);
+        let elements = drawn(stacks, dark);
+        let fills: Vec<_> = elements
+            .iter()
+            .filter(|e| e.radius > 0.0 && e.border_color == Some(k.c.page))
+            .filter_map(|e| e.effective_fill)
+            .collect();
+        assert!(fills.contains(&rune::Color::WHITE), "a color logo's white");
+        assert!(fills.contains(&k.c.hover), "the muted fill");
+    }
+}

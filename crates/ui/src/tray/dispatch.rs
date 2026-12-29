@@ -1,96 +1,59 @@
-//! What a menu click does: the same as in the window while one is open, otherwise the same work
-//! run without it (spec rules 12 and 13, A7).
+//! What a menu click does: the window's own work, run against the one state whether or not a
+//! window shows, refused as the window refuses it (spec rules 10, 12, and 13, A7; ADR 0043).
 
-use super::{Tray, TrayAction, open_window};
-use crate::gate::{self, Gate, main_view, update_main_view};
-use crate::native_view::{RestartBlocker, activate, resolved_active, switching};
-use gpui_kit::App;
-use skillbinder_proto::{AppUpdateState, PresetId};
+use super::TrayAction;
+use crate::activity::{Activity, Landing};
+use crate::app_update::restart;
+use crate::pages::library::updates::{show_updates, update_all};
+use crate::presets::resolved_active;
+use crate::state::State;
+use crate::strip::{block, review_copies};
+use rune::Tx;
+use skillbinder_proto::{AppUpdateState, OrganizationChange, PresetId};
 
-pub(super) fn dispatch(action: TrayAction, cx: &mut App) {
+pub(super) fn dispatch(s: &mut State, action: TrayAction, tx: &mut Tx) {
     match action {
+        TrayAction::OpenWindow => s.open_window(),
         TrayAction::ReviewCopies => {
-            open_window(cx);
-            if let Some(view) = main_view(cx) {
-                view.update(cx, |view, cx| view.review_copies(cx));
-            }
+            s.open_window();
+            review_copies(s);
         }
-        TrayAction::UpdateAll => update_all(cx),
-        TrayAction::LibraryUpdates => {
-            open_window(cx);
-            update_main_view(cx, |view, window, cx| view.show_library_updates(window, cx));
-        }
-        TrayAction::ActivatePreset(id) => activate_preset(id, cx),
-        TrayAction::CheckAppUpdate => cx.global::<Tray>().client.check_app_update(),
-        TrayAction::Restart => restart(cx),
+        TrayAction::LibraryUpdates => show_updates(s),
+        TrayAction::UpdateAll => update_all(s),
+        TrayAction::ActivatePreset(id) => activate_preset(s, id),
+        TrayAction::CheckAppUpdate => s.svc.client.check_app_update(),
+        TrayAction::Restart => restart(s),
         TrayAction::DownloadAppUpdate => {
-            if let AppUpdateState::DownloadOnly { notes_url, .. } =
-                &cx.global::<Tray>().client.snapshot().app_update.state
-            {
-                cx.open_url(notes_url);
+            if let AppUpdateState::DownloadOnly { notes_url, .. } = &s.snapshot.app_update.state {
+                let _ = tx.open_url(notes_url);
             }
         }
-        TrayAction::OpenWindow => open_window(cx),
-        TrayAction::Quit => cx.quit(),
+        TrayAction::Quit => s.svc.app.quit(),
     }
 }
 
-/// Switches as clicking the preset in the sidebar does, or with no window, runs the switch behind
-/// the icon, refused while anything blocks it and for the active preset.
-fn activate_preset(id: PresetId, cx: &mut App) {
-    if let Some(view) = main_view(cx) {
-        view.update(cx, |view, cx| view.set_active_preset(id, cx));
+/// Switches to preset `id` as a blocking change, refused while anything blocks one and for the
+/// active preset.
+pub(crate) fn activate_preset(s: &mut State, id: PresetId) {
+    let Some(library) = &s.snapshot.library else {
+        return;
+    };
+    let presets = &library.library.presets;
+    let active = resolved_active(presets, &library.library.active_preset);
+    let Some(preset) = presets.iter().find(|preset| preset.id == id) else {
+        return;
+    };
+    if active.is_some_and(|active| active.id == id) {
         return;
     }
-    let client = cx.global::<Tray>().client.clone();
-    let snapshot = client.snapshot();
-    let active = snapshot
-        .library
-        .as_ref()
-        .and_then(|library| {
-            resolved_active(&library.library.presets, &library.library.active_preset)
-        })
-        .map(|preset| preset.id.clone());
-    if Gate::of(cx).blocked(&snapshot) || active.as_ref() == Some(&id) {
-        return;
-    }
-    if let Some(activity) = switching(&snapshot, &id) {
-        let change = activate(client.clone(), id);
-        gate::start_change(&client, activity, change, cx);
-    }
-}
-
-/// Runs Update all as Library's header does, or with no window, in the client alone, refused
-/// whenever the window would refuse it (spec rule 10).
-fn update_all(cx: &mut App) {
-    if let Some(view) = main_view(cx) {
-        view.update(cx, |view, cx| view.update_all(cx));
-        return;
-    }
-    let client = cx.global::<Tray>().client.clone();
-    if !Gate::of(cx).refuses_update_all(&client.snapshot()) {
-        // The run reports on the snapshot, which the menu shows; nothing else waits for it.
-        client.runtime().spawn(client.update_all());
-    }
-}
-
-/// Restarts as the window's Restart does, or with no window, asks the engine to install the ready
-/// app update at quit and quits, refused while one of Restart's blockers runs. Should the engine
-/// refuse, the window opens to show why.
-fn restart(cx: &mut App) {
-    if main_view(cx).is_none() {
-        let client = cx.global::<Tray>().client.clone();
-        let snapshot = client.snapshot();
-        if RestartBlocker::of(&snapshot, Gate::of(cx).blocked(&snapshot)).is_some() {
-            return;
-        }
-        if client.request_restart().is_ok() {
-            cx.quit();
-            return;
-        }
-        open_window(cx);
-    }
-    if let Some(view) = main_view(cx) {
-        view.update(cx, |view, cx| view.restart(cx));
-    }
+    let activity = Activity::Switching {
+        preset: preset.name.clone(),
+    };
+    let client = s.svc.client.clone();
+    let change = OrganizationChange::ActivatePreset { id };
+    let switch = async move {
+        let changed = client.change_organization(change).await;
+        changed.map(|_| Landing::default())
+    };
+    block(s, activity, switch, |_, _| {});
 }

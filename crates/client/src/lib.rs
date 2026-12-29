@@ -376,10 +376,15 @@ impl Client {
     pub async fn preview_delete(&self, id: PresetId) -> AppResult<DeletePreview> {
         self.shared.engine.preview_delete(id).await
     }
-    /// Stores bounded machine-local preferences.
-    pub async fn save_preferences(&self, preferences: Preferences) -> AppResult<()> {
-        self.refresh_preserving_outcome(self.shared.engine.save_preferences(preferences).await)
-            .await
+    /// Stores bounded machine-local preferences. The save is queued once this returns, so saves
+    /// asked for in turn land in that order.
+    pub fn save_preferences(
+        &self,
+        preferences: Preferences,
+    ) -> impl Future<Output = AppResult<()>> + Send + use<> {
+        let client = self.clone();
+        let saving = self.shared.engine.save_preferences(preferences);
+        async move { client.refresh_preserving_outcome(saving.await).await }
     }
 }
 

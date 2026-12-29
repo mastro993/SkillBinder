@@ -14,10 +14,11 @@ use publisher::Publisher;
 use skillbinder_engine::Engine;
 use skillbinder_proto::{
     ErrorCategory, FileChange, Moved, OrganizationChange, PresetId, ReviewedOutcome,
-    ReviewedUpdate, Shown, SkillId, UpdateOutcome, UpdateReview,
+    ReviewedUpdate, Shown, SkillId, UpdateCheck, UpdateOutcome, UpdateReview,
 };
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 use std::{fs, path::Path};
 use support::Fixture;
 
@@ -236,6 +237,47 @@ async fn update_from_a_review_lands_what_it_showed_and_rewrites_the_copies() {
             .contains(&format!("tree = \"{}\"", review.to))
     );
     assert!(!reviewed.staging_left());
+    reviewed.engine.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn update_from_a_review_leaves_another_skill_its_own_update() {
+    let reviewed = Reviewed::new().await;
+    let sql = SkillId("sql".into());
+    let skill = SKILL.replace("pdf", "sql");
+    let source = reviewed.publisher.dir.join("skills/sql");
+    write(&source, &[("SKILL.md", &skill)]);
+    reviewed.publisher.commit("sql");
+    let workspace = &reviewed.fixture.workspace;
+    write(
+        &workspace.join(".agents/skills/sql"),
+        &[("SKILL.md", &skill)],
+    );
+    let lock = workspace.join("skills-lock.json");
+    let mut locked: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&lock).unwrap()).unwrap();
+    locked["skills"]["sql"] = locked["skills"]["pdf"].clone();
+    locked["skills"]["sql"]["skillPath"] = "skills/sql/SKILL.md".into();
+    fs::write(&lock, locked.to_string()).unwrap();
+    let scan = reviewed.fixture.scan(&reviewed.engine).await;
+    let found = scan.candidates.iter().find(|found| found.slug == "sql");
+    let imported = reviewed
+        .fixture
+        .import_one(&reviewed.engine, found.unwrap())
+        .await;
+    assert_eq!(imported, sql);
+
+    write(&source, &[("SKILL.md", &skill.replace("read", "query"))]);
+    reviewed.publish(&second(), "second");
+    reviewed.engine.check_updates(Duration::ZERO).await.unwrap();
+    let review = reviewed.review().await;
+    assert_eq!(reviewed.update(&review).await, updated());
+
+    let updates = reviewed.engine.snapshot().await.unwrap().updates;
+    assert_eq!(updates[&pdf()].check, UpdateCheck::UpToDate);
+    assert_eq!(updates[&sql].check, UpdateCheck::Available);
+    let kept = reviewed.library().with_file_name("sql").join("SKILL.md");
+    assert_eq!(fs::read_to_string(kept).unwrap(), skill);
     reviewed.engine.shutdown().await.unwrap();
 }
 

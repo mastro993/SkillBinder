@@ -1,80 +1,91 @@
-//! Molecule: a code block, a command in `mono-sm` on the `muted` fill with Kit's clipboard
-//! button, Copy, which turns to a check for a moment once it has copied.
+//! Molecule. A command to copy: the command in `mono-sm` on the `muted` fill, wrapping, with
+//! Kit's copy button at its end, which reads Copied behind a check while `copied`.
 
-use crate::Text;
-use crate::tokens::{radius, space, text};
-use gpui_kit::component::{ActiveTheme, Sizable, Size, clipboard::Clipboard};
-use gpui_kit::{
-    App, Div, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString,
-    Stateful, StyleRefinement, Styled, Window, div, px,
-};
-use std::rc::Rc;
+use crate::tokens::{radius, space, text as style};
+use rune::{El, Tx, row, text};
+use rune_kit::{ButtonVariant, ControlSize, CopyButton, Kit};
 
-/// Runs after Copy put the text on the clipboard.
-type Copied = Rc<dyn Fn(&mut Window, &mut App)>;
-
-/// A command to copy, such as a package manager's install line.
-#[derive(IntoElement)]
-pub struct CodeBlock {
-    base: Stateful<Div>,
-    text: SharedString,
-    on_copy: Option<Copied>,
-}
-
-impl CodeBlock {
-    /// The block `id` showing `text`. Its Copy button is `id` too, inside the block.
-    pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
-        Self {
-            base: div().id(id),
-            text: text.into(),
-            on_copy: None,
-        }
-    }
-
-    /// Runs `copied` after Copy put the text on the clipboard.
-    pub fn on_copy(self, copied: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        Self {
-            on_copy: Some(Rc::new(copied)),
-            ..self
-        }
-    }
-}
-
-impl Styled for CodeBlock {
-    fn style(&mut self) -> &mut StyleRefinement {
-        self.base.style()
-    }
-}
-
-impl RenderOnce for CodeBlock {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
-        let mut copy = Clipboard::new("copy")
-            .label("Copy")
-            .value(self.text.clone())
-            .with_size(Size::Small);
-        if let Some(copied) = self.on_copy {
-            copy = copy.on_copied(move |_, window, cx| copied(window, cx));
-        }
-        self.base
-            .flex()
-            .items_center()
-            .gap(px(space::MD))
-            .pl(px(space::LG))
-            .pr(px(space::XS))
-            .py(px(space::XS))
-            .rounded(px(radius::MD))
-            .bg(theme.muted)
-            .text_color(theme.foreground)
-            .child(
-                Text::labeled("command", self.text)
-                    .level(text::MONO_SM)
-                    .flex_1()
-                    .min_w_0(),
-            )
-            .child(copy)
-    }
+/// The block keyed `key` holding `command`. Copy, keyed `{key}-copy`, puts the command on the
+/// clipboard, then runs `on_copy` on the app's state `S`, which remembers for a moment that it is
+/// `copied`.
+pub fn code_block<S: 'static>(
+    key: &str,
+    command: &str,
+    copied: bool,
+    on_copy: impl Fn(&mut S, &mut Tx) + 'static,
+    k: &Kit,
+) -> El {
+    let copy = CopyButton::new(command)
+        .show_label(true)
+        .label("Copy")
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .copied(copied)
+        .on_copy(on_copy)
+        .build(k)
+        .key(format!("{key}-copy"));
+    let line = text(command)
+        .key(format!("{key}-command"))
+        .font(style::MONO_SM)
+        .color(k.c.text_base)
+        .wrap()
+        .grow(1.0)
+        .min_w(0.0);
+    row()
+        .key(key)
+        .w_full()
+        .items_center()
+        .gap(space::MD)
+        .pl(space::LG)
+        .pr(space::XS)
+        .py(space::XS)
+        .radius(radius::MD)
+        .fill(k.c.hover)
+        .child(line)
+        .child(copy)
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::code_block;
+    use crate::kit::kit;
+    use crate::testing::window;
+    use rune::{Cx, El, ElementInfo, Runtime};
+
+    const COMMAND: &str = "sudo apt install git";
+
+    fn view(copied: &bool, cx: &mut Cx<bool>) -> El {
+        let k = kit(cx.system_dark());
+        let on_copy = |copied: &mut bool, _: &mut _| *copied = true;
+        code_block("git", COMMAND, *copied, on_copy, &k)
+    }
+
+    fn find(rt: &Runtime<bool>, key: &str) -> ElementInfo {
+        let found = rt.elements().into_iter();
+        let mut keyed = found.filter(|e| e.key.as_deref() == Some(key));
+        keyed.next().unwrap_or_else(|| panic!("{key} shows"))
+    }
+
+    #[test]
+    fn copy_puts_the_command_on_the_clipboard_then_reads_copied_in_both_modes() {
+        for dark in [false, true] {
+            let mut rt = window(|| false, view, dark);
+            let clipboard = rune::clipboard::memory();
+            rt.use_clipboard(&clipboard);
+            let command = find(&rt, "git-command");
+            assert_eq!(command.text.as_deref(), Some(COMMAND));
+            assert_eq!(find(&rt, "git").effective_fill, Some(kit(dark).c.hover));
+            let named = |rt: &Runtime<bool>| find(rt, "git-copy").accessible_name;
+            assert_eq!(named(&rt).as_deref(), Some("Copy"));
+
+            rt.click("git-copy");
+            rt.frame(1.0 / 60.0);
+            assert_eq!(
+                clipboard.text().as_deref().map(String::as_str),
+                Some(COMMAND)
+            );
+            assert!(rt.state, "it tells the app");
+            assert_eq!(named(&rt).as_deref(), Some("Copied"));
+        }
+    }
+}

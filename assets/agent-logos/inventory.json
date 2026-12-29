@@ -1,5 +1,5 @@
 {
-  "note": "Monochrome agent logos copied byte-for-byte from the packages below, plus full-color `<agent>-color.svg` variants from lobe-icons whose `1em` width and height are replaced with 64 so GPUI rasterizes them sharply. The artwork licenses cover the drawings only; each logo remains a trademark of its owner and identifies that owner's agent. Agents without an entry show the Hugeicons SquareTerminalIcon.",
+  "note": "Monochrome agent logos copied byte-for-byte from the packages below, plus full-color `<agent>-color.svg` variants from lobe-icons whose `1em` width and height are replaced with 64 so they rasterize sharply. The artwork licenses cover the drawings only; each logo remains a trademark of its owner and identifies that owner's agent. Agents without an entry show the Hugeicons SquareTerminalIcon.",
   "sources": [
     {
       "name": "lobe-icons",

@@ -1,8 +1,10 @@
 # Design system plan
 
+> This plan built the design system on the UI toolkit the app used before Rune, which "Kit" and "the previous kit" name below. [ADR 0045](../adr/0045-design-tokens-generate-a-rune-kit.md) moved it to Rune: `xtask design-tokens` writes `tokens.rs` and `kit.rs`, there is no theme JSON or `init`, components are built on rune-kit, each with a playground story instead of a gallery entry, and the ratchet counts Rune's literals. The crate's [README](../../crates/design/README.md) describes it as it is.
+
 ## Summary
 
-SkillBinder gets a design system: one crate, `crates/design` (`skillbinder-design`), grown from `crates/theme`. It holds the tokens and the app's generic components, built on GPUI Kit. The look follows [DESIGN.md](../../DESIGN.md), which is the "Inset canvas" direction chosen on 2026-11-18 ([ADR 0013](../adr/0013-design-system-inset-canvas.md)). Tokens are generated from `DESIGN.md`, so `xtask verify` catches drift between the spec and the code.
+SkillBinder gets a design system: one crate, `crates/design` (`skillbinder-design`), grown from `crates/theme`. It holds the tokens and the app's generic components, built on the previous kit. The look follows [DESIGN.md](../../DESIGN.md), which is the "Inset canvas" direction chosen on 2026-11-18 ([ADR 0013](../adr/0013-design-system-inset-canvas.md)). Tokens are generated from `DESIGN.md`, so `xtask verify` catches drift between the spec and the code.
 
 What changes when you build UI:
 
@@ -12,8 +14,8 @@ What changes when you build UI:
 
 ## What exists
 
-- **Stack:** GPUI Kit 0.10.
-  - Its theme lives in gpui-component 0.10's `theme/`: `ThemeColor` with about 150 roles, `radius`/`radius_lg`, and `ThemeRegistry::load_themes_from_str` for JSON themes.
+- **Stack:** the previous kit, 0.10.
+  - Its theme lives in its `theme/`: `ThemeColor` with about 150 roles, `radius`/`radius_lg`, and `ThemeRegistry::load_themes_from_str` for JSON themes.
   - Its controls include Button, Tag, Badge, Avatar(Group), Switch, Checkbox, Input, TabBar, Dialog, Notification, Popover, Tooltip, Spinner, Progress, Separator, Empty, Alert, DescriptionList, Clipboard and Kbd.
   - It has no Card.
 - **Tokens:** `crates/theme/src/lib.rs`.
@@ -30,7 +32,7 @@ What changes when you build UI:
 - **Tests:**
   - `cargo test` with Kit's `test-support`.
   - `controls/frames.rs` draws a view in a test window and reads its accessibility tree.
-  - Native checks run through gpui-mcp behind `native-test`.
+  - Native checks run through Rune's inspector behind `native-test` (ADR 0046).
 
 ## Critique
 
@@ -79,7 +81,7 @@ Declined: none.
 
 ## Module
 
-`crates/design` replaces `crates/theme`. Its package is `skillbinder-design`, and the graph policy in `xtask/src/graph.rs` allows it `gpui-kit` only. Because of that, a component cannot import the app.
+`crates/design` replaces `crates/theme`. Its package is `skillbinder-design`, and the graph policy in `xtask/src/graph.rs` allows it the kit only. Because of that, a component cannot import the app.
 
 The layout is flat, one file per component:
 
@@ -96,17 +98,16 @@ crates/design/
 
 **How tokens flow:**
 
-- `DESIGN.md` → `cargo run -p xtask -- design-tokens` → `themes/skillbinder.json` + `src/tokens.rs`. Both files are marked `linguist-generated`.
-- Each color goes to exactly one file, as listed in DESIGN.md § Implementation: Kit's theme keys, or a mode-aware Rust color for `hairline`, `accent-soft*`, `*-text` and `preset-*`. The generator fails on a color with no destination.
-- `init` loads the JSON with `ThemeRegistry::load_themes_from_str` and applies the light or dark config through `Theme::update`.
-- Components read colors from `cx.theme()` and sizes from `tokens`.
+- `DESIGN.md` → `cargo run -p xtask -- design-tokens` → `src/tokens.rs` + `src/kit.rs`. Both files are marked `linguist-generated`.
+- Each color goes to exactly one place, as listed in DESIGN.md § Implementation: a field of the kit's `Palette`, or `Extra`. The generator fails on a color with no destination, and on a kit slot whose role DESIGN.md lacks.
+- The app builds `kit(dark)` and passes it to Rune; components read colors from the kit (`kit.c`, `kit.ext::<Extra>()`) and sizes from `tokens`.
 - `xtask verify` regenerates both files in memory and fails on a difference. This is the same pattern as `clippy-policy`.
 - The generator parses YAML with the workspace's `yaml-rust2`. Adding it to xtask needs a graph-policy entry.
 
 **Dependency rule:**
 
 - `ui` depends on `design`.
-- `design` depends on `gpui-kit` only.
+- `design` depends on the kit only.
 - Components take plain props and callbacks, and their text comes in through props.
 - Domain-aware wrappers stay in `crates/ui`.
 
@@ -151,16 +152,16 @@ The full opportunity list, with every call site, is in [opportunities.md](opport
 
 `crates/design/README.md`:
 
-1. **What it is.** The tokens and generic components on GPUI Kit. `DESIGN.md` is the source of truth.
-2. **Explore.** The component gallery (`native-test` build, Gallery route), the catalog tables, and the tests.
+1. **What it is.** The tokens, the Rune kit, and generic components on rune-kit. `DESIGN.md` is the source of truth.
+2. **Explore.** The component stories (`native-test` build, playground), the catalog tables, and the tests.
 3. **Catalog.** One table each for Atoms, Molecules and Organisms: component, purpose, main props.
 4. **Tokens.**
    - To change a token, edit `DESIGN.md`, run `xtask design-tokens`, then lint.
-   - Components read tokens through `tokens::*`, `elevation::*` and `cx.theme()`.
+   - Components read tokens through `tokens::*`, the kit, and `Extra`.
 5. **Rules.**
    - Use the Kit component first.
    - Plain props in.
-   - The crate depends on `gpui-kit` only.
+   - The crate depends on the kit only.
    - Every value comes from a token.
    - Every component has a tier in its doc comment.
 6. **Add or change a component.**

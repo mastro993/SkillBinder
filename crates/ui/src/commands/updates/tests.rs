@@ -3,9 +3,10 @@ use super::{
 };
 use crate::commands::plan::{Plan, plan};
 use crate::commands::run::refusal;
-use crate::gate::Gate;
-use crate::native_view::fixture::{Fixture, id};
-use crate::native_view::{GIT_NEEDED, fixture::agents};
+use crate::skill_updates::GIT_NEEDED;
+use crate::snapshot_query::fixture::agents;
+use crate::snapshot_query::fixture::{Fixture, id};
+use crate::state::Gate;
 use skillbinder_proto::command_line::{Change, ErrorCode, Failure, Output, Query, ReviewsOutput};
 use skillbinder_proto::{
     AppError, AppSnapshot, Drift, ErrorCategory, SkillSource, SkillUpdate, UpdateCheck,

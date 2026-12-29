@@ -16,7 +16,7 @@ use device::git;
 use pair::Pair;
 use skillbinder_proto::{
     ChangeKind, ChangedSkill, Choice, Conflict, ConflictSide, Reason, Side, SkillId, SyncAction,
-    SyncState,
+    SyncSnapshot, SyncState, VersionChoice,
 };
 use std::collections::BTreeMap;
 
@@ -33,8 +33,10 @@ async fn conflicting() -> Pair {
     pair
 }
 
-fn choose(slug: &str, side: Side) -> BTreeMap<String, Side> {
-    BTreeMap::from([(slug.to_owned(), side)])
+/// `side` for each skill changed on both sides, chosen between the versions `shown` lists.
+fn choose(shown: &SyncSnapshot, side: Side) -> BTreeMap<String, VersionChoice> {
+    let chosen = |conflict: &Conflict| (conflict.slug.clone(), conflict.keep(side));
+    shown.conflicts.iter().map(chosen).collect()
 }
 
 #[tokio::test]
@@ -77,8 +79,8 @@ async fn sync_refuses_until_each_skill_changed_on_both_sides_has_a_choice() {
     assert_eq!(refused.unwrap_err().message, missing);
     let refused = pair.laptop.engine.resolve_sync(BTreeMap::new()).await;
     assert_eq!(refused.unwrap_err().message, missing);
-    let mut stale = choose("alpha", Side::Local);
-    stale.insert("beta".into(), Side::Local);
+    let mut stale = choose(&conflict, Side::Local);
+    stale.insert("beta".into(), stale["alpha"].clone());
     let refused = pair.laptop.engine.resolve_sync(stale).await;
     assert_eq!(
         refused.unwrap_err().message,
@@ -93,8 +95,9 @@ async fn sync_refuses_until_each_skill_changed_on_both_sides_has_a_choice() {
 #[tokio::test]
 async fn keeping_this_device_s_version_publishes_it_and_the_remote_s_stays_restorable() {
     let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
     let synced = (pair.laptop.engine)
-        .resolve_sync(choose("alpha", Side::Local))
+        .resolve_sync(choose(&shown, Side::Local))
         .await
         .unwrap();
     assert_eq!(synced.state, SyncState::Synced);
@@ -141,9 +144,9 @@ async fn keeping_this_device_s_version_publishes_it_and_the_remote_s_stays_resto
 #[tokio::test]
 async fn taking_the_remote_s_version_keeps_this_device_s_restorable_from_the_merge() {
     let pair = conflicting().await;
-    pair.laptop.refresh().await;
+    let shown = pair.laptop.refresh().await;
     let synced = (pair.laptop.engine)
-        .resolve_sync(choose("alpha", Side::Remote))
+        .resolve_sync(choose(&shown, Side::Remote))
         .await
         .unwrap();
     assert_eq!(synced.state, SyncState::Synced);
@@ -168,4 +171,105 @@ async fn taking_the_remote_s_version_keeps_this_device_s_restorable_from_the_mer
         .await
         .unwrap();
     assert_eq!(pair.laptop.body("alpha").unwrap(), "Laptop's alpha");
+}
+
+const CHANGED: &str = "The skills changed on both sides changed. Choose again.";
+
+/// Another version of `alpha` reaches the remote after Laptop's last check.
+async fn pushed_since(pair: &Pair) {
+    pair.studio.edit("alpha", "Studio's newer alpha");
+    pair.studio
+        .engine
+        .synchronize(SyncAction::Push)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_choice_made_before_a_newer_push_of_the_skill_is_refused_and_asked_again() {
+    for side in [Side::Local, Side::Remote] {
+        let pair = conflicting().await;
+        let shown = pair.laptop.refresh().await;
+        pushed_since(&pair).await;
+        let (published, head) = (pair.published(), pair.laptop.head());
+        let refused = (pair.laptop.engine)
+            .resolve_sync(choose(&shown, side))
+            .await;
+        assert_eq!(refused.unwrap_err().message, CHANGED, "{side:?}");
+        // Nothing was committed or pushed, and the library still holds this device's version.
+        assert_eq!(pair.published(), published);
+        assert_eq!(pair.laptop.head(), head);
+        assert_eq!(pair.laptop.body("alpha").unwrap(), "Laptop's alpha");
+
+        // The versions now shown are the current ones, and a choice between them syncs.
+        let current = pair.laptop.sync().await;
+        assert_ne!(current.conflicts, shown.conflicts);
+        let synced = (pair.laptop.engine)
+            .resolve_sync(choose(&current, side))
+            .await
+            .unwrap();
+        assert_eq!(synced.state, SyncState::Synced);
+        let kept = match side {
+            Side::Local => "Laptop's alpha",
+            Side::Remote => "Studio's newer alpha",
+        };
+        assert_eq!(pair.laptop.body("alpha").unwrap(), kept);
+    }
+}
+
+#[tokio::test]
+async fn a_choice_made_before_this_device_s_version_changed_again_is_refused() {
+    let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
+    pair.laptop.edit("alpha", "Laptop's newer alpha");
+    let refused = (pair.laptop.engine)
+        .resolve_sync(choose(&shown, Side::Local))
+        .await;
+    assert_eq!(refused.unwrap_err().message, CHANGED);
+    assert_eq!(pair.laptop.body("alpha").unwrap(), "Laptop's newer alpha");
+}
+
+#[tokio::test]
+async fn a_newer_push_of_another_skill_leaves_the_choice_standing() {
+    let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
+    pair.studio.edit("beta", "Studio's beta");
+    pair.studio
+        .engine
+        .synchronize(SyncAction::Push)
+        .await
+        .unwrap();
+    let synced = (pair.laptop.engine)
+        .resolve_sync(choose(&shown, Side::Local))
+        .await
+        .unwrap();
+    assert_eq!(synced.state, SyncState::Synced);
+    assert_eq!(pair.laptop.body("alpha").unwrap(), "Laptop's alpha");
+    assert_eq!(pair.laptop.body("beta").unwrap(), "Studio's beta");
+}
+
+#[tokio::test]
+async fn a_choice_is_refused_once_the_sides_no_longer_both_have_changes() {
+    // This device's change is put back by hand, so a Sync would only take a newer push.
+    let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
+    git(&pair.laptop.library(), &["checkout", "--", "skills/alpha"]);
+    pushed_since(&pair).await;
+    let before = pair.laptop.body("alpha");
+    let refused = (pair.laptop.engine)
+        .resolve_sync(choose(&shown, Side::Local))
+        .await;
+    assert_eq!(refused.unwrap_err().message, CHANGED);
+    assert_eq!(pair.laptop.body("alpha"), before);
+
+    // The remote's change is taken back, so a Sync would only publish this device's version.
+    let pair = conflicting().await;
+    let shown = pair.laptop.refresh().await;
+    git(&pair.remote, &["update-ref", "refs/heads/main", "main~1"]);
+    let published = pair.published();
+    let refused = (pair.laptop.engine)
+        .resolve_sync(choose(&shown, Side::Remote))
+        .await;
+    assert_eq!(refused.unwrap_err().message, CHANGED);
+    assert_eq!(pair.published(), published);
 }

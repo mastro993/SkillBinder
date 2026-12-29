@@ -1,6 +1,6 @@
 # Plugins: design reference
 
-This folder holds the prototypes for listing and managing the coding agents' plugins in SkillBinder. They follow the decisions agreed with the owner on 2026-11-25 ([decisions.md](decisions.md): P1–P8, A1–A7), and each variant names the reference it draws on ([references.md](references.md)). Build the same layout, copy, states, and behavior with GPUI Kit and the design system's components first; small visual differences from Kit are fine. Where a prototype and decisions.md disagree, decisions.md holds.
+This folder holds the prototypes for listing and managing the coding agents' plugins in SkillBinder. They follow the decisions agreed with the owner on 2026-11-25 ([decisions.md](decisions.md): P1–P8, A1–A7), and each variant names the reference it draws on ([references.md](references.md)). Build the same layout, copy, states, and behavior with rune-kit's components and the design system's first; small visual differences from rune-kit are fine. Where a prototype and decisions.md disagree, decisions.md holds.
 
 ## Chosen variants
 
@@ -68,6 +68,28 @@ States: feature-design (`fstack/feature-design`), Also in Library (`caveman/cave
 - An agent that is not chosen (A6: never shown).
 - Antigravity CLI, which P2 lists as plugin-capable, is not among the sample's chosen agents.
 - Codex and Cursor rows when the plugin is installed there show status only, with no Uninstall and no hint; decisions.md does not say how to remove a plugin from an agent without a command.
+
+## Component map
+
+The pages are `crates/ui/src/pages/plugins.rs` and its folder; the dialogs are `install_plugin` and `uninstall_plugin` in `crates/ui/src/dialogs/`; the plugin skill row is `crates/ui/src/skill_list/plugin_item.rs`. Lowercase names are functions of `crates/design` ([README](../../../crates/design/README.md)).
+
+| Element | Renders with |
+|---|---|
+| Plugins tab | `counted_header_tab` with the puzzle glyph and the plugin count, after All skills |
+| Plugins search | rune-kit's `TextInput`, placeholder "Search plugins", in the toolbar row |
+| Plugin rows | rune-kit's `ListRow` in a `card_list`: a glyph tile, the name and muted source, the description, then the skill count, the agents' `avatar_stack`, and a chevron |
+| Loading | rune-kit's `Skeleton` rows in the list's place |
+| No plugins, no match | `EmptyState` with the puzzle or search glyph |
+| Unread agent | `danger_notice`, the reason in its tooltip |
+| Plugin header | A glyph tile, the name in `title-md`, the description, the source with the package or folder glyph, the repository as rune-kit's small muted ghost `Button` with the github glyph ("Open in browser"), and the version as a neutral `chip` |
+| Agents card | `section_header` "Agents" over a `card_list` of `ListRow`s: the agent's logo, its status, any failure as `danger_notice`, and rune-kit's small outline `Button`s; a running command shows its `Spinner` in the button |
+| Skills | `section_header` with the count, over `ListRow`s with a chevron |
+| README, SKILL.md | `untrusted_markdown`; SKILL.md through `skill_file`, as a library skill's page |
+| From plugin, Also in Library | Outline `chip` buttons |
+| Install dialog | rune-kit's `Dialog` with Cancel and a primary Install; the summary and marketplace step as lines; each command as a copyable block (`copied::command`) |
+| Uninstall confirmation | rune-kit's `Dialog` at `dialog::CONFIRM_WIDTH`, with a danger Uninstall |
+| Plugin skill row | Library's row frame: the slug, a neutral `chip` with the puzzle glyph and the plugin's name, the description, and the agents' `avatar_stack` with a chevron |
+| Also in <plugin> | An outline `chip` among the row's marks |
 
 ## Icons
 

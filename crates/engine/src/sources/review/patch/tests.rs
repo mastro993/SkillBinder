@@ -1,8 +1,8 @@
-//! Every shape the review's patch takes reads back through GPUI Kit's `Diff` parser, which the
-//! window draws it with, with the same files, statuses, and figures.
+//! Every shape the review's patch takes reads back through rune-kit's diff parser, with the same
+//! files, statuses, and figures.
 
 use super::{Files, PATCH_CAP, build};
-use gpui_kit::component::diff::{DiffFile, DiffFileStatus};
+use rune_kit::diff::{FileDiff, FileStatus, parse};
 use skillbinder_proto::{FileChange, ReviewedFile, Shown};
 
 fn side<'a>(files: &[(&'a str, &'a str, bool)]) -> Files<'a> {
@@ -13,12 +13,12 @@ fn side<'a>(files: &[(&'a str, &'a str, bool)]) -> Files<'a> {
 }
 
 /// The patch from `before` to `after`, checked to parse into the files it lists.
-fn parsed(before: &Files, after: &Files) -> (Vec<ReviewedFile>, Vec<DiffFile>, String) {
+fn parsed(before: &Files, after: &Files) -> (Vec<ReviewedFile>, Vec<FileDiff>, String) {
     let (files, patch) = build(before, after);
-    let parsed = DiffFile::parse(&patch).unwrap_or_else(|error| panic!("{error}:\n{patch}"));
+    let parsed = parse(&patch);
     assert_eq!(parsed.len(), files.len(), "{patch}");
     for (file, read) in files.iter().zip(&parsed) {
-        assert_eq!(read.path().as_ref(), file.path, "{patch}");
+        assert_eq!(read.path(), file.path, "{patch}");
         assert_eq!(read.additions() as u64, file.additions, "{patch}");
         assert_eq!(read.deletions() as u64, file.deletions, "{patch}");
     }
@@ -60,22 +60,17 @@ fn added_changed_and_removed_files_read_back_sorted_by_path() {
             ("scripts/fill_form.py", FileChange::Added, 1, 0),
         ]
     );
-    let statuses: Vec<_> = parsed.iter().map(DiffFile::status).collect();
+    let statuses: Vec<_> = parsed.iter().map(|file| file.status).collect();
     assert_eq!(
         statuses,
         [
-            DiffFileStatus::Modified,
-            DiffFileStatus::Deleted,
-            DiffFileStatus::Modified,
-            DiffFileStatus::Added,
+            FileStatus::Modified,
+            FileStatus::Deleted,
+            FileStatus::Modified,
+            FileStatus::Added,
         ]
     );
-    assert!(
-        parsed[3]
-            .extended_headers()
-            .iter()
-            .any(|header| header.as_ref() == "new file mode 100755")
-    );
+    assert_eq!(parsed[3].new_mode.as_deref(), Some("100755"));
 }
 
 #[test]
@@ -90,7 +85,7 @@ fn the_whole_text_is_context_so_every_unchanged_line_can_unfold() {
 }
 
 #[test]
-fn a_mode_change_alone_reads_back_as_extended_headers() {
+fn a_mode_change_alone_reads_back_as_both_modes() {
     let (files, parsed, patch) = parsed(
         &side(&[("run.sh", "echo\n", false)]),
         &side(&[("run.sh", "echo\n", true)]),
@@ -100,7 +95,8 @@ fn a_mode_change_alone_reads_back_as_extended_headers() {
         patch.contains("old mode 100644\nnew mode 100755\n"),
         "{patch}"
     );
-    assert!(parsed[0].has_changes());
+    let modes = (parsed[0].old_mode.as_deref(), parsed[0].new_mode.as_deref());
+    assert_eq!(modes, (Some("100644"), Some("100755")), "{patch}");
 }
 
 #[test]
@@ -120,7 +116,7 @@ fn binary_or_non_utf8_content_is_one_line_not_garbage() {
     ]
     .into();
     let (files, parsed, patch) = parsed(&before, &after);
-    assert!(parsed.iter().all(DiffFile::is_binary), "{patch}");
+    assert!(parsed.iter().all(|file| file.binary), "{patch}");
     assert!(patch.contains("Binary files /dev/null and b/latin1.txt differ"));
     let shown: Vec<_> = files
         .iter()
@@ -167,7 +163,7 @@ fn a_text_file_over_the_preview_limit_on_either_side_shows_without_lines() {
         shown,
         [("SKILL.md", Shown::Lines), ("big.md", Shown::TooLarge)]
     );
-    assert_eq!(parsed[1].status(), DiffFileStatus::Modified);
+    assert_eq!(parsed[1].status, FileStatus::Modified);
     assert!(
         !patch.contains("a line of text"),
         "big.md's lines are not in the patch"

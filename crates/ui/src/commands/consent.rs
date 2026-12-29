@@ -3,7 +3,7 @@
 //! the user answers; otherwise only `--replace` or `--yes` does, and the rest waits.
 
 use super::Peer;
-use crate::native_view::shown_dir;
+use crate::pages::library::copies::shown_dir;
 use skillbinder_proto::command_line::{CommandError, ErrorCode, Permission};
 use skillbinder_proto::{CopyState, ManagedCopy};
 

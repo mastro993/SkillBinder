@@ -1,5 +1,7 @@
 # Log lines are levelled and structured, written by the engine's own logger
 
+Partly superseded by ADR 0048: the `ui` lines are Rune's structured diagnostics, forwarded through the `log` bridge by the desktop, and what Rune prints to stderr is not in the file.
+
 The log, `logs/skillbinder.log` in application data, is what the user and their agents read to find out what happened and why ([spec](../specs/diagnostic-logs.md)). On 2026-11-25 the owner's log held 41,102 lines. 97% of them were `Missing scan location <path>`, written for every registry directory of every workspace on every scan. Each line had a Unix-seconds timestamp, no level, and no area. Nothing marked where one run of the app ended and the next began. Only failures were written, so nothing showed what came before them. The desktop executable's own failures went to stderr, which is lost when the app starts from Finder, the Dock, or the menu bar. GPUI's and GPUI Kit's `log` records went nowhere outside `native-test`.
 
 So every line now has the same shape:

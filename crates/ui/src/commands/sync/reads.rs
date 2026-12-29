@@ -2,7 +2,8 @@
 //! sides, and History, each skill with its kind and why in the page's words.
 
 use super::super::updates::needs_git;
-use crate::native_view::{HISTORY_PAGE, change_day, change_time, kept, why, why_changed};
+use crate::pages::sync::copy::{kept, why, why_changed};
+use crate::pages::sync::days;
 use chrono::{DateTime, TimeZone};
 use skillbinder_client::Client;
 use skillbinder_proto::command_line::{
@@ -71,7 +72,7 @@ pub(super) fn page_size(
     limit: Option<usize>,
 ) -> Result<usize, CommandError> {
     needs_git(snapshot)?;
-    match limit.unwrap_or(HISTORY_PAGE) {
+    match limit.unwrap_or(days::PAGE) {
         0 => Err(CommandError::new(
             ErrorCode::Usage,
             "Ask for at least 1 change.",
@@ -88,7 +89,7 @@ where
     HistoryRow {
         commit: change.commit.clone(),
         at: change.at,
-        when: format!("{}, {}", change_day(change, now), change_time(change, now)),
+        when: format!("{}, {}", days::day(change, now), days::time(change, now)),
         device: change.device.clone(),
         skills: change.skills.iter().map(row).collect(),
         choices: change

@@ -1,6 +1,6 @@
 # Window shell design reference
 
-This folder holds the prototype the user picked a window shell from on 2026-11-19 ([ADR 0016](../../adr/0016-split-columns-shell.md)). The sizes and colors are in `DESIGN.md` § Layout; the behavior is in [the application shell](../../features/native/application-shell-continued.md). Build it with GPUI Kit components and the design system's components first, styled through their public API. Small visual differences from Kit's defaults are fine.
+This folder holds the prototype the user picked a window shell from on 2026-11-19 ([ADR 0016](../../adr/0016-split-columns-shell.md)). The sizes and colors are in `DESIGN.md` § Layout; the behavior is in [the application shell](../../features/native/application-shell-continued.md). Build it with rune-kit components and the design system's components first, styled through their public API. Small visual differences from Kit's defaults are fine.
 
 ## Chosen variant
 

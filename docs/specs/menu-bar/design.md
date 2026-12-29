@@ -2,6 +2,8 @@
 
 Behavior: [menu-bar.md](../menu-bar.md). Decisions: [ADR 0020](../../adr/0020-stay-running-in-the-menu-bar.md), [ADR 0021](../../adr/0021-tray-through-tray-icon-and-ksni.md).
 
+Partly superseded by ADR 0043 and ADR 0047: the app is one Rune state that outlives the window, and Rune's `Tray` draws the menu on all three systems. The model below stands; the parts, events, running work, lifecycle, and dependencies are the first build's design (ADR 0021), and [Native menu bar](../../architecture/native-menu-bar.md) describes how the app does it now.
+
 ## Parts
 
 ```mermaid
@@ -12,7 +14,7 @@ flowchart LR
   Blocking[Gate global] --> View
   Blocking --> Model
   Model -- TrayMenu --> Backend[tray-icon+muda / ksni]
-  Backend -- clicks --> Channel --> Dispatch[tray::dispatch, GPUI task]
+  Backend -- clicks --> Channel --> Dispatch[tray::dispatch, UI task]
   Dispatch -- window open --> View
   Dispatch -- no window --> Client
   Desktop[apps/desktop lifecycle] --> Dispatch
@@ -65,13 +67,13 @@ The backend's callback (`MenuEvent::set_event_handler`, `TrayIconEvent` for the 
 | `OpenWindow` | brings it forward | opens it |
 | `Quit` | `cx.quit()` | same |
 
-"Window open" means that a `NativeView` entity exists. `apps/desktop` keeps it in a GPUI global, `MainWindow(Option<WindowHandle<Root>>, WeakEntity<NativeView>)`, set when the window opens and cleared in `on_window_closed`.
+"Window open" means that a `NativeView` entity exists. `apps/desktop` keeps it in a global, `MainWindow(Option<WindowHandle<Root>>, WeakEntity<NativeView>)`, set when the window opens and cleared in `on_window_closed`.
 
 ## Running work
 
-- `Gate { change: Option<Change>, busy: bool }` is a GPUI global, with `Change { activity: Activity, state: ChangeState }` and `enum ChangeState { Running, Landed(Landing), Refused(AppError) }`. Its fields live as long as the work they guard, not as long as the window:
+- `Gate { change: Option<Change>, busy: bool }` is a global, with `Change { activity: Activity, state: ChangeState }` and `enum ChangeState { Running, Landed(Landing), Refused(AppError) }`. Its fields live as long as the work they guard, not as long as the window:
   - **`change`** is set before a blocking change starts, by the view's `block` or by menu dispatch. The task that awaits the change updates the global through the app, not through the view entity, so it runs even after the window is gone. What happens when the change ends depends on whether a window exists, meaning `MainWindow`'s weak view upgrades. It does not depend on what the strip shows.
-    - **With a window:** the task writes its result into the gate when it returns: `Landed(landing)` on `Ok`, or `Refused(error)` on `Err`. This is the only path from a change's result to its strip, whether the window or the menu started the change. The view's own `run` effect no longer lands the strip. The view observes the gate with `cx.observe_global`. When its strip is up and the change leaves `Running`, it calls `land_strip(landing)` or `fail_strip(error)`, and the strip ends through its usual paths, with the real `Landing` for the toast. A strip the window adopted, opened mid-switch, ends exactly like one it started. The strip owns the clearing: `take_strip` clears `change` on every path that ends the strip. That covers the toast after the minimum show time, the close after a refused change, and the Done pill's Close or Review. Until then, `change` keeps `blocked()` true, whether the strip is working, landed but still inside its minimum show time, or showing the Done pill.
+    - **With a window:** the task writes its result into the gate when it returns: `Landed(landing)` on `Ok`, or `Refused(error)` on `Err`. This is the only path from a change's result to its strip, whether the window or the menu started the change. The view's own `run` effect no longer lands the strip. The view observes the gate with `cx.observe_global`. When its strip is up and the change leaves `Running`, it calls `land_strip(landing)` or `fail_strip(error)`, and the strip ends through its usual paths, with the real `Landing` for the toast. A strip the window adopted, opened mid-switch, ends exactly like one it started. The strip owns the clearing: `take_strip` clears `change` on every path that ends the strip. That covers the toast after the minimum show time, the close after a refused change, and the Done pill's Close or Review, or the pill ending by itself once no copy waits. Until then, `change` keeps `blocked()` true, whether the strip is working, landed but still inside its minimum show time, or showing the Done pill.
     - **With no window, or once the window has closed:** the task clears `change` when it returns, `Ok` or `Err`.
     - **Closing the window** clears a change that is no longer `Running` at once. A change that has not landed is left for its task to clear. Closing the window during a switch therefore ends with no Done pill, and copies left waiting show only as rule 7.1's item.
   - **`busy`** mirrors the view's own short work: a single-skill Update and optimistic organization saves. A closing window clears it. The work itself finishes in the engine, whose worker serializes it with any later change.
@@ -85,7 +87,7 @@ The backend's callback (`MenuEvent::set_event_handler`, `TrayIconEvent` for the 
 
 ## Lifecycle (`apps/desktop`)
 
-- `gpui_kit::application().with_quit_mode(QuitMode::Explicit)`.
+- The app quits only when it is told to (`QuitMode::Explicit`), not when its last window closes.
 - `open_main_window(cx, client)` is today's `open_window` body. On macOS it also calls `cx.set_activation_policy(Regular)` and `cx.activate(true)`. Launch, `OpenWindow`, `cx.on_reopen`, and the instance lock's activation watch call it. The watch currently only activates existing windows; it calls `open_main_window` when there are none.
 - `on_window_closed`: when no window is left, if `tray.shown()` (the preference is on and the backend is available), set Accessory on macOS. Otherwise call `cx.quit()`.
 - The tray is created after `skillbinder_ui::init`, on the main thread, from the preference read out of the first snapshot. It is created and destroyed again as `Preferences.show_in_tray` changes, and destroyed when Linux reports the host gone. If that happens with no window open, the app opens the window, so it is never invisible.
@@ -104,4 +106,4 @@ The backend's callback (`MenuEvent::set_event_handler`, `TrayIconEvent` for the 
 - **macOS policy flip:** switching to Accessory while a sheet or a Kit dialog is open is not possible, because the window is closed first. Switching back to Regular needs `activate`, or the window opens behind others.
 - **muda updates while the menu is open** apply live on macOS and Windows. ksni re-sends the menu, and some hosts redraw it only when it reopens. That is acceptable.
 - **Two writers of the `Gate`'s change:** the model disables presets while `blocked()` holds, dispatch refuses a preset click then too, and `set_active_preset` already checks `blocked()`. One change at a time, as today.
-- **The off-token ratchet** does not apply: the tray draws no GPUI.
+- **The off-token ratchet** does not apply: the system draws the tray.

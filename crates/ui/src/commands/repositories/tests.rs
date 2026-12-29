@@ -1,7 +1,7 @@
 use super::{plan_install_all, problem, repositories, repository};
 use crate::commands::explore::tests::{ACME, world};
 use crate::commands::plan::{Plan, plan};
-use crate::native_view::fixture::id;
+use crate::snapshot_query::fixture::id;
 use skillbinder_proto::RepositoryProblem;
 use skillbinder_proto::command_line::{Change, ErrorCode};
 

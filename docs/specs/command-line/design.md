@@ -8,12 +8,11 @@ Behavior: [command-line.md](../command-line.md). Decisions: [ADR 0022](../../adr
 flowchart LR
   CLI[apps/cli: skillbinder-cli] -- JSON lines over local socket --> Server[apps/desktop: command server]
   CLI -. no answer: spawn --background .-> App[apps/desktop lifecycle]
-  Server -- Request + reply sender --> Channel --> Dispatch[crates/ui: commands::dispatch, GPUI task]
-  Dispatch -- window open --> View[NativeView]
-  Dispatch -- no window --> Gate[Gate + Client]
-  Gate --> Client --> Engine
+  Server -- Request + reply sender --> Channel --> Dispatch[crates/ui: commands::dispatch]
+  Dispatch -- window or none --> State[State + Gate, on the UI thread]
+  State --> Client --> Engine
   Dispatch -- Progress / Outcome --> Server --> CLI
-  Settings[crates/ui settings::general] --> Client -- command_line_status / install --> Engine[crates/engine command_line]
+  Settings[crates/ui settings::command_line] --> Client -- command_line_status / install --> Engine[crates/engine command_line]
 ```
 
 | Piece | Crate | Job | Calls for it |
@@ -23,9 +22,9 @@ flowchart LR
 | `command_server` | `apps/desktop` | binds the socket after the instance lock, accepts connections on the Tokio runtime, checks `Hello`, forwards `Open` to `open_main_window` and every other request to the dispatch channel, counts connected commands for the no-icon quit | D2, rules 11, 12 |
 | `commands` | `crates/ui` | `dispatch(request, replies, cx)`: resolves names against the snapshot, refuses through `Gate::blocked`, runs the window's call or the client's like `tray::dispatch`, builds outputs with `snapshot_query` | rules 1, 2, 6–8 |
 | `command_line` | `crates/engine` | `status()`, `install()`, `uninstall()` per platform; Linux refresh at launch | D5, D6, ADR 0024 |
-| `settings::general` row | `crates/ui` | the Command line tool row and its toasts | Settings table |
+| `pages::settings::command_line` | `crates/ui` | the Command line tool row and its toasts | Settings table |
 
-The command server and the dispatch are split by the I/O policy: sockets and process spawning are allowed only in `apps/desktop`, `crates/engine`, and `xtask`, while the `Gate`, the view, and `snapshot_query` live in `crates/ui`. This is the same seam as the tray, whose backends hand events to a GPUI task through a channel (ADR 0021).
+The command server and the dispatch are split by the I/O policy: sockets and process spawning are allowed only in `apps/desktop`, `crates/engine`, and `xtask`, while the `Gate`, the view, and `snapshot_query` live in `crates/ui`. This is the same seam as the tray, whose events reach the one state through the app's handle (ADR 0043, ADR 0047).
 
 ## Protocol
 
@@ -80,7 +79,7 @@ Run `skillbinder copies replace pdf --in ~/.claude/skills`, or review it in Skil
 
 ## Dependencies and policy
 
-- New member `apps/cli`: `skillbinder-proto`, `clap` 4, `interprocess` 2, `directories` (the engine's application data lookup), `serde`, and `serde_json`. `xtask/src/graph.rs` records it; it must never reach `engine`, `client`, `ui`, or GPUI.
+- New member `apps/cli`: `skillbinder-proto`, `clap` 4, `interprocess` 2, `directories` (the engine's application data lookup), `serde`, and `serde_json`. `xtask/src/graph.rs` records it; it must never reach `engine`, `client`, `ui`, or Rune.
 - `apps/desktop` gains `interprocess` (Tokio feature). `crates/engine` gains `winsafe` with its `advapi` feature for the registry, Windows only.
 - `xtask/src/clippy_policy.rs` gives `apps/cli` its own `clippy.toml` (stdout, process, filesystem, environment allowed), and `xtask verify` accepts it.
 - `THIRD_PARTY_NOTICES.md` gains `clap` and `interprocess`; `winsafe` is already listed.

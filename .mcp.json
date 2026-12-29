@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "gpui-skillbinder": {
+    "skillbinder-inspector": {
       "type": "stdio",
-      "command": "gpui-mcp",
-      "args": ["--app-id", "skillbinder"]
+      "command": "cargo",
+      "args": ["run", "-q", "-p", "xtask", "--locked", "--", "inspect-mcp"]
     }
   }
 }

@@ -3,8 +3,8 @@
 //! skill update (A1).
 
 use super::{TrayAction, TrayItem};
-use crate::gate::Gate;
-use crate::native_view::RestartBlocker;
+use crate::app_update::RestartBlocker;
+use crate::state::Gate;
 use skillbinder_proto::{AppSnapshot, AppUpdateState};
 
 const CHECK: &str = "Check for app updates";
@@ -42,7 +42,7 @@ pub(super) fn app_update(snapshot: &AppSnapshot, gate: &Gate) -> Vec<TrayItem> {
         AppUpdateState::Ready { version, .. } => vec![TrayItem::Action {
             action: TrayAction::Restart,
             label: format!("Restart to install SkillBinder {version}"),
-            enabled: RestartBlocker::of(snapshot, gate.blocked(snapshot)).is_none(),
+            enabled: RestartBlocker::of(snapshot, gate).is_none(),
             checked: None,
             shortcut: None,
         }],

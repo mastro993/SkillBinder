@@ -1,212 +1,370 @@
-//! Molecule: a selectable tile, a bordered box with the theme's large radius holding optional
-//! media, such as a logo, a `title-sm` name that wraps, and an optional line under it, with its
-//! indicator at the top right. It fills its share of a row and stretches to the row's height.
+//! Molecule. A tile that is picked whole: a `border` outline rounded `lg` around optional media,
+//! such as a logo, a `title-sm` name that wraps, and an optional line under it, with its indicator
+//! at the top right. It fills its share of a row and stretches to the row's height.
 //!
-//! A tile that picks several is Kit's checkbox, and one that picks one of a set is Kit's radio,
-//! each drawn as the whole tile: a click, or Enter or Space while it has focus, selects it, and
-//! Kit's focus ring shows on it. A selected tile is outlined 2 points in `primary`. A tile with a
-//! corner, such as a connected mark or a spinner, shows it in place of the indicator and is no
-//! control; so is a tile with nothing to run when selected, which shows its indicator as a
-//! picture.
+//! A tile that picks several is a checkbox, and one that picks one of a set is a radio, drawn with
+//! Kit's own indicator: a click, or Space while it has focus, picks it, and the focus ring shows on
+//! the tile. A picked tile is outlined 2 points in `primary`. A tile with a corner, such as a
+//! connected mark or a spinner, shows it in place of the indicator and is no control; so is a tile
+//! with nothing to run, which shows its indicator as a picture.
 
-use crate::Checkbox;
-use crate::Text;
-use crate::tokens::{space, text};
-use gpui_kit::component::{ActiveTheme, Theme, radio::Radio, v_flex};
-use gpui_kit::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
-};
-use std::rc::Rc;
+use crate::tokens::{radius, space, text as style};
+use rune::{Cursor, El, col, el, row, text};
+use rune_kit::{Acts, Checkbox, FocusRingMetrics, Kit, RadioItem, headless};
 
-/// The tile's inner margin, inside a 1-point outline.
-const PADDING: f32 = space::LG;
-/// How much the selected outline is wider than the plain one, which the padding gives back so
-/// selecting a tile never moves its content.
-const SELECTED_GROWTH: f32 = space::XXS / 2.;
+/// How wide a tile's outline is, plain and picked. An outline is drawn inside the tile, so
+/// picking one never moves its content.
+const OUTLINE: f32 = 1.0;
+const PICKED: f32 = space::XXS;
 
 /// What a tile picks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Pick {
-    /// One of several that are each on or off: a checkbox.
+    /// One of several that are each on or off.
     Many,
-    /// One of a set: a radio.
+    /// One of a set.
     One,
 }
 
-/// Runs when the tile is selected, or toggled for a checkbox.
-type OnSelect = Rc<dyn Fn(&mut Window, &mut App)>;
-
-/// A selectable tile.
-#[derive(IntoElement)]
+/// A tile that is picked whole, built with [`SelectTile::build`].
 pub struct SelectTile {
-    id: ElementId,
+    key: String,
     pick: Pick,
-    name: SharedString,
-    media: Option<AnyElement>,
-    detail: Option<AnyElement>,
+    name: String,
     selected: bool,
-    corner: Option<AnyElement>,
-    on_select: Option<OnSelect>,
+    media: Option<El>,
+    detail: Option<El>,
+    description: Option<String>,
+    corner: Option<El>,
+    acts: Option<Acts>,
 }
 
 impl SelectTile {
-    /// A tile `id`, named `name`, that toggles on and off as a checkbox among others.
-    pub fn checkbox(id: impl Into<ElementId>, name: impl Into<SharedString>) -> Self {
-        Self::new(id, name, Pick::Many)
+    /// The tile keyed `key`, named `name`, that turns on and off among others.
+    pub fn checkbox(key: impl Into<String>, name: impl Into<String>, selected: bool) -> Self {
+        Self::new(key.into(), name.into(), selected, Pick::Many)
     }
 
-    /// A tile `id`, named `name`, that is one radio of a set.
-    pub fn radio(id: impl Into<ElementId>, name: impl Into<SharedString>) -> Self {
-        Self::new(id, name, Pick::One)
+    /// The tile keyed `key`, named `name`, that is one radio of a set.
+    pub fn radio(key: impl Into<String>, name: impl Into<String>, selected: bool) -> Self {
+        Self::new(key.into(), name.into(), selected, Pick::One)
     }
 
-    fn new(id: impl Into<ElementId>, name: impl Into<SharedString>, pick: Pick) -> Self {
+    fn new(key: String, name: String, selected: bool, pick: Pick) -> Self {
         Self {
-            id: id.into(),
+            key,
             pick,
-            name: name.into(),
+            name,
+            selected,
             media: None,
             detail: None,
-            selected: false,
+            description: None,
             corner: None,
-            on_select: None,
+            acts: None,
         }
     }
 
     /// Shows `media`, such as a logo, above the name.
-    pub fn media(self, media: impl IntoElement) -> Self {
+    pub fn media(self, media: El) -> Self {
         Self {
-            media: Some(media.into_any_element()),
+            media: Some(media),
             ..self
         }
     }
 
-    /// The line under the name, such as a muted folder or why and when.
-    pub fn detail(self, detail: impl IntoElement) -> Self {
+    /// The line under the name, such as a muted folder, which assistive technology reads as
+    /// `description`.
+    pub fn detail(self, detail: El, description: impl Into<String>) -> Self {
         Self {
-            detail: Some(detail.into_any_element()),
+            detail: Some(detail),
+            description: Some(description.into()),
             ..self
         }
-    }
-
-    /// Sets whether the tile is selected.
-    pub fn selected(self, selected: bool) -> Self {
-        Self { selected, ..self }
     }
 
     /// Shows `corner` in place of the indicator; the tile is then no control.
-    pub fn corner(self, corner: impl IntoElement) -> Self {
+    pub fn corner(self, corner: El) -> Self {
         Self {
-            corner: Some(corner.into_any_element()),
+            corner: Some(corner),
             ..self
         }
     }
 
-    /// Runs `handler` when the tile is selected, or toggled for a checkbox; without one the tile
-    /// is no control.
-    pub fn on_select(self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        Self {
-            on_select: Some(Rc::new(handler)),
-            ..self
-        }
+    /// Runs `f` on the app's state `S` when the tile is picked, or toggled for a checkbox.
+    pub fn on_select<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        let mut acts = Acts::new();
+        acts.press(f);
+        self.acts = Some(acts);
+        self
     }
-}
 
-impl RenderOnce for SelectTile {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    /// The tile, drawn for `k`.
+    pub fn build(self, k: &Kit) -> El {
         let Self {
-            id,
+            key,
             pick,
             name,
+            selected,
             media,
             detail,
-            selected,
+            description,
             corner,
-            on_select,
+            acts,
         } = self;
-        let theme = cx.theme();
-        let content = v_flex()
-            .flex_1()
-            .min_w_0()
-            .items_start()
-            .gap(px(space::MD))
-            .children(media)
+        let acts = acts.filter(|_| corner.is_none());
+        let words = col()
+            .w_full()
+            .min_w(0.0)
+            .gap(space::XXS)
             .child(
-                v_flex()
-                    .w_full()
-                    .gap(px(space::XXS))
-                    .child(Text::labeled(format!("{id}-name"), name.clone()).level(text::TITLE_SM))
-                    .children(detail),
-            );
-        let Some(select) = on_select.filter(|_| corner.is_none()) else {
-            // A tile that selects nothing is no control: it shows its corner, or its indicator
-            // as a picture.
-            let corner = corner.unwrap_or_else(|| indicator(pick, &id, selected));
-            return frame(div().id(id).aria_label(name), selected, theme)
-                .child(div().flex_none().child(corner))
-                .child(content)
-                .into_any_element();
+                text(name.as_str())
+                    .key(format!("{key}-name"))
+                    .font(style::TITLE_SM)
+                    .color(k.c.text_base)
+                    .wrap(),
+            )
+            .children(detail);
+        let content = col()
+            .grow(1.0)
+            .min_w(0.0)
+            .gap(space::MD)
+            .children(media)
+            .child(words);
+        let corner = corner.unwrap_or_else(|| indicator(pick, selected, k));
+        let (width, outline) = match selected {
+            true => (PICKED, k.c.bg_accent),
+            false => (OUTLINE, k.c.border_weak),
         };
-        match pick {
+        let shape = row()
+            .grow(1.0)
+            .min_w(0.0)
+            .items_start()
+            .gap(space::MD)
+            .padding(space::LG)
+            .radius(radius::LG)
+            .fill(k.c.page)
+            .border(width, outline)
+            .child(content)
+            .child(corner);
+        let Some(acts) = acts else {
+            let shape = shape.role("group").label(name);
+            let shape = match description {
+                Some(description) => shape.description(description),
+                None => shape,
+            };
+            return shape.key(key);
+        };
+        let shape = shape.cursor(Cursor::Pointer);
+        let tile = match pick {
             Pick::Many => {
-                let tile = Checkbox::new(id)
-                    .checked(selected)
-                    .accessibility_label(name)
-                    .child(content)
-                    .on_change(move |_, window, cx| select(window, cx));
-                frame(tile, selected, theme).into_any_element()
+                let tile = headless::Checkbox::new(selected, shape).label(name);
+                let tile = match description {
+                    Some(description) => tile.description(description),
+                    None => tile,
+                };
+                tile.with_acts(acts).build()
             }
             Pick::One => {
-                let tile = Radio::new(id)
+                let tile = headless::RadioItem::new(key.as_str(), name)
                     .checked(selected)
-                    .accessibility_label(name)
-                    .child(content)
-                    .on_click(move |_, window, cx| select(window, cx));
-                frame(tile.cursor_pointer(), selected, theme).into_any_element()
+                    .visual(shape);
+                let tile = match description {
+                    Some(description) => tile.description(description),
+                    None => tile,
+                };
+                tile.with_acts(acts).build()
             }
-        }
+        };
+        let ring = k
+            .metrics
+            .focus_ring
+            .unwrap_or_else(|| FocusRingMetrics::kit(k));
+        k.focus_ring(tile, ring.width, ring.offset).key(key)
     }
 }
 
-/// The indicator of a tile that selects nothing: the checkbox's box alone, with no role of its
-/// own, or an inactive radio.
-fn indicator(pick: Pick, id: &ElementId, selected: bool) -> AnyElement {
-    match pick {
-        Pick::Many => Checkbox::new(format!("{id}-check"))
-            .checked(selected)
-            .indicator()
-            .into_any_element(),
-        Pick::One => Radio::new(format!("{id}-radio"))
-            .checked(selected)
-            .disabled(true)
-            .tab_stop(false)
-            .into_any_element(),
-    }
-}
-
-/// `tile` drawn as the box: its indicator, or corner, at the top right, outlined in `primary`
-/// when `selected`.
-fn frame<E: Styled>(tile: E, selected: bool, theme: &Theme) -> E {
-    let tile = tile
-        .relative()
-        .flex()
-        .flex_row_reverse()
-        .items_start()
-        .justify_between()
-        .gap(px(space::MD))
-        .flex_1()
-        .min_w_0()
-        .rounded(theme.radius_lg)
-        .bg(theme.background);
-    if selected {
-        tile.p(px(PADDING - SELECTED_GROWTH))
-            .border_2()
-            .border_color(theme.primary)
-    } else {
-        tile.p(px(PADDING)).border_1().border_color(theme.border)
-    }
+/// Kit's own checkbox or radio as a picture: the tile is the control, so the indicator takes no
+/// focus or press and says nothing.
+fn indicator(pick: Pick, selected: bool, k: &Kit) -> El {
+    let drawn = match pick {
+        Pick::Many => Checkbox::new(selected).build(k),
+        Pick::One => RadioItem::new("", selected).hide_label().build(k),
+    };
+    el().child(drawn.focusable(false)).a11y_hidden()
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::SelectTile;
+    use crate::kit::kit;
+    use crate::testing::window;
+    use rune::rune_json::Value;
+    use rune::{Cx, El, ElementInfo, Key, KeyEvent, Mods, Runtime, row, text};
+
+    /// What the tiles' picks did.
+    struct World {
+        dark: bool,
+        on: bool,
+        side: usize,
+    }
+
+    fn world(dark: bool) -> Runtime<World> {
+        let init = match dark {
+            true => || World {
+                dark: true,
+                on: false,
+                side: 0,
+            },
+            false => || World {
+                dark: false,
+                on: false,
+                side: 0,
+            },
+        };
+        window(init, view, dark)
+    }
+
+    fn view(w: &World, _: &mut Cx<World>) -> El {
+        let k = kit(w.dark);
+        let folder = || text("~/.claude/skills").key("folder");
+        let claude = SelectTile::checkbox("claude", "Claude Code", w.on)
+            .media(text("logo").key("logo"))
+            .detail(folder(), "~/.claude/skills")
+            .on_select(|w: &mut World| w.on = !w.on);
+        let connected = SelectTile::checkbox("codex", "Codex", true)
+            .corner(text("Connected").key("connected"))
+            .on_select(|w: &mut World| w.on = !w.on);
+        let picture = SelectTile::checkbox("cursor", "Cursor", true);
+        let sides = [("mine", "This device"), ("theirs", "The remote")];
+        let sides = sides.into_iter().enumerate().map(|(index, (key, name))| {
+            SelectTile::radio(key, name, w.side == index)
+                .on_select(move |w: &mut World| w.side = index)
+                .build(&k)
+        });
+        rune::col()
+            .w_full()
+            .gap(8.0)
+            .child(
+                row()
+                    .w_full()
+                    .gap(8.0)
+                    .child(claude.build(&k))
+                    .child(connected.build(&k))
+                    .child(picture.build(&k)),
+            )
+            .child(row().w_full().gap(8.0).children(sides))
+    }
+
+    fn find(rt: &Runtime<World>, key: &str) -> ElementInfo {
+        let found = rt.elements().into_iter();
+        let mut keyed = found.filter(|e| e.key.as_deref() == Some(key));
+        keyed.next().unwrap_or_else(|| panic!("{key} shows"))
+    }
+
+    fn node(tree: &Value, key: &str) -> Option<Value> {
+        if tree["key"] == key {
+            return Some(tree.clone());
+        }
+        let children = tree["children"].as_array()?;
+        children.iter().find_map(|child| node(child, key))
+    }
+
+    fn read(rt: &Runtime<World>, key: &str) -> Value {
+        node(&rt.accessibility_json(), key).unwrap_or_else(|| panic!("{key} is read"))
+    }
+
+    fn checked(rt: &Runtime<World>, key: &str) -> bool {
+        let read = read(rt, key);
+        let states = read["states"].as_array();
+        states.is_some_and(|states| states.iter().any(|state| state == "checked"))
+    }
+
+    fn press(rt: &mut Runtime<World>, key: Key) {
+        rt.key(KeyEvent {
+            key,
+            mods: Mods::default(),
+        });
+        rt.frame(1.0 / 60.0);
+    }
+
+    #[test]
+    fn a_checkbox_tile_is_one_named_checkbox_a_click_or_space_toggles_in_both_modes() {
+        for dark in [false, true] {
+            let mut rt = world(dark);
+            let tile = read(&rt, "claude");
+            assert_eq!(tile["role"], "check-box");
+            assert_eq!(tile["name"], "Claude Code");
+            assert_eq!(tile["description"], "~/.claude/skills");
+            assert!(!checked(&rt, "claude"));
+            rt.click("folder");
+            rt.frame(1.0 / 60.0);
+            assert!(rt.state.on, "a press anywhere on it toggles it");
+            assert!(checked(&rt, "claude"));
+            press(&mut rt, Key::Text(" ".into()));
+            assert!(!rt.state.on, "Space toggles the focused tile");
+        }
+    }
+
+    #[test]
+    fn the_indicator_takes_no_focus_of_its_own() {
+        let mut rt = world(false);
+        let mut focused = Vec::new();
+        for _ in 0..3 {
+            press(&mut rt, Key::Tab);
+            let at = rt.elements().into_iter().find(|element| element.focused);
+            focused.extend(at.and_then(|element| element.key));
+        }
+        assert_eq!(focused, ["claude", "mine", "theirs"], "each tile once");
+    }
+
+    #[test]
+    fn a_picked_tile_is_outlined_in_primary_and_its_content_stays_put() {
+        for dark in [false, true] {
+            let k = kit(dark);
+            let mut rt = world(dark);
+            let plain = (find(&rt, "claude"), find(&rt, "claude-name").rect);
+            assert_eq!(plain.0.border_color, Some(k.c.border_weak));
+            rt.click("claude");
+            rt.frame(1.0 / 60.0);
+            rt.settle_all();
+            rt.frame(1.0 / 60.0);
+            let picked = (find(&rt, "claude"), find(&rt, "claude-name").rect);
+            assert_eq!(picked.0.border_color, Some(k.c.bg_accent));
+            assert_eq!((plain.0.rect, plain.1), (picked.0.rect, picked.1));
+        }
+    }
+
+    #[test]
+    fn a_tile_with_a_corner_or_nothing_to_run_is_no_control() {
+        let mut rt = world(false);
+        for key in ["codex", "cursor"] {
+            let tile = read(&rt, key);
+            assert_eq!(tile["role"], "group", "{key}");
+            assert!(!find(&rt, key).focusable, "{key}");
+            rt.click(key);
+            rt.frame(1.0 / 60.0);
+            assert!(!rt.state.on, "{key} toggles nothing");
+        }
+        assert_eq!(read(&rt, "codex")["name"], "Codex");
+        assert_eq!(find(&rt, "connected").text.as_deref(), Some("Connected"));
+    }
+
+    #[test]
+    fn a_radio_tile_picks_one_of_its_set() {
+        let mut rt = world(false);
+        assert_eq!(read(&rt, "mine")["role"], "radio-button");
+        assert!(checked(&rt, "mine") && !checked(&rt, "theirs"));
+        rt.click("theirs");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.side, 1);
+        assert!(!checked(&rt, "mine") && checked(&rt, "theirs"));
+    }
+
+    #[test]
+    fn tiles_share_a_row_evenly_and_stretch_to_its_height() {
+        let rt = world(false);
+        let [claude, codex, cursor] = ["claude", "codex", "cursor"].map(|key| find(&rt, key).rect);
+        assert_eq!((claude[2], claude[3]), (codex[2], codex[3]));
+        assert_eq!((claude[2], claude[3]), (cursor[2], cursor[3]));
+    }
+}

@@ -1,23 +1,53 @@
-//! Native application views and framework integration.
+//! The desktop app's interface on Rune: one state that outlives the window (ADR 0043), the shell
+//! with its pages and dialogs, the menu bar menu (ADR 0047), and the `skillbinder` command's app
+//! side (ADR 0022).
 
-mod assets;
+mod activity;
+mod agent_choice;
+mod app_update;
+mod appearance;
 mod commands;
-mod gate;
-mod native_view;
-mod tray;
-
-pub use assets::Assets;
-pub use commands::{Commands, Connection, Session, quit_if_unseen, start_commands};
-pub use gate::main_window_closed;
+mod copied;
+mod dialogs;
+mod flash;
+mod git_setup;
+mod images;
+mod logos;
+mod name_field;
+mod notices;
+mod onboarding;
+mod pages;
+mod place;
+mod place_popover;
+mod preferences;
+mod presets;
+mod removal;
+mod reorder;
+mod shell;
+mod short_work;
+mod skill_list;
+mod skill_updates;
 #[cfg(feature = "native-test")]
-pub use native_view::StripHold;
-pub use native_view::{GoBack, GoForward, NativeView, ToggleSidebar};
-pub use tray::start_tray;
+pub mod smoke;
+mod snapshot_query;
+mod state;
+mod strip;
+#[cfg(feature = "native-test")]
+mod test_controls;
+#[cfg(test)]
+mod testing;
+mod toasts;
+mod tray;
+mod workspace_icon;
 
-/// Initializes GPUI Kit, the design system's light and dark themes and typography, and the key
-/// bindings of the app's own controls.
-pub fn init(cx: &mut gpui_kit::App) {
-    gpui_kit::init(cx);
-    skillbinder_design::init(cx);
-    native_view::bind_keys(cx);
+pub use commands::{Commands, Connection, Session};
+pub use state::{Launch, OnQuit, Services, State, app};
+
+/// The playground a `native-test` build mounts (ADR 0045): the design system's stories. It has no
+/// bar, so the app's layout stays as it is, and it is on in release builds too.
+#[cfg(feature = "native-test")]
+pub fn playground() -> rune::Playground<State> {
+    skillbinder_design::stories::stories()
+        .bar(false)
+        .enabled(true)
 }

@@ -1,5 +1,5 @@
-use super::{rows, snapshot, switching};
-use crate::gate::{ChangeState, Gate};
+use super::{busy, item_id, rows, snapshot, switching};
+use crate::state::Gate;
 use crate::tray::menu::TrayMenu;
 use skillbinder_proto::{
     AppSnapshot, AppUpdateState, AppVersion, CannotInstall, CheckFailure, InstallState, SyncAction,
@@ -44,7 +44,7 @@ fn group(snapshot: &AppSnapshot, gate: &Gate) -> Vec<String> {
     menu.items
         .iter()
         .zip(rows(&menu))
-        .filter(|(item, _)| IDS.contains(&item.id().as_str()))
+        .filter(|(item, _)| IDS.contains(&item_id(item).as_str()))
         .map(|(_, row)| row)
         .collect()
 }
@@ -125,10 +125,6 @@ fn restart_is_disabled_while_one_of_its_blockers_runs() {
     for snapshot in [updating, syncing, installing] {
         assert_eq!(group(&snapshot, &Gate::default()), off);
     }
-    let busy = Gate {
-        busy: true,
-        ..Gate::default()
-    };
-    assert_eq!(group(&ready(), &busy), off);
-    assert_eq!(group(&ready(), &switching(ChangeState::Running)), off);
+    assert_eq!(group(&ready(), &busy()), off);
+    assert_eq!(group(&ready(), &switching()), off);
 }

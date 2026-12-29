@@ -10,14 +10,19 @@ use skillbinder_engine::{CatalogSource, EngineConfig, GitSearch, UpdatePayload, 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum NativeMode {
     Interactive,
-    Smoke,
+    /// The smoke run; it `seed`s the home it owns, the one beside the data directory.
+    Smoke {
+        seed: bool,
+    },
     Mcp,
 }
 
+/// The engine's isolated configuration, the mode, and Rune's own flags to pass on through
+/// `App::args`: `--playground [<story>]` and `--snap <path>` (ADR 0045).
 pub(crate) fn parse_launch(
     args: impl IntoIterator<Item = OsString>,
-) -> anyhow::Result<(EngineConfig, NativeMode)> {
-    let mut args = args.into_iter();
+) -> anyhow::Result<(EngineConfig, NativeMode, Vec<String>)> {
+    let mut args = args.into_iter().peekable();
     let mut data = None;
     let mut home = None;
     let mut git = None;
@@ -27,21 +32,15 @@ pub(crate) fn parse_launch(
     let mut bundle = None;
     let mut appimage = None;
     let mut mode = NativeMode::Interactive;
+    let mut playground = None;
+    let mut snap = None;
     while let Some(argument) = args.next() {
         match argument.to_str() {
             Some(
                 "--data-dir" | "--home" | "--git-dir" | "--catalog-dir" | "--update-dir"
                 | "--app-version" | "--app-bundle" | "--appimage",
             ) => {
-                let value = args.next().ok_or_else(|| {
-                    anyhow::anyhow!("Missing value for {}", argument.to_string_lossy())
-                })?;
-                ensure!(
-                    !value.to_string_lossy().starts_with("--"),
-                    "Missing value for {}",
-                    argument.to_string_lossy()
-                );
-                let path = PathBuf::from(value);
+                let path = PathBuf::from(value(&argument, &mut args)?);
                 ensure!(
                     !path.as_os_str().is_empty(),
                     "Empty value for {}",
@@ -63,17 +62,40 @@ pub(crate) fn parse_launch(
                     argument.to_string_lossy()
                 );
             }
-            Some("--smoke-test") if mode == NativeMode::Interactive => mode = NativeMode::Smoke,
+            Some("--smoke-test") if mode == NativeMode::Interactive => {
+                mode = NativeMode::Smoke { seed: false }
+            }
             Some("--mcp") if mode == NativeMode::Interactive => mode = NativeMode::Mcp,
             Some("--smoke-test" | "--mcp") => {
                 bail!("Native test modes cannot be combined or repeated")
             }
+            // Rune's `--playground [NAME]`: the story's path, when the next argument isn't a flag.
+            Some("--playground") if playground.is_none() => {
+                let story = args.next_if(|next| !next.to_string_lossy().starts_with("--"));
+                playground = Some(story.map(utf8).transpose()?);
+            }
+            Some("--snap") if snap.is_none() => snap = Some(utf8(value(&argument, &mut args)?)?),
             _ => bail!(
                 "Unknown native-test argument: {}",
                 argument.to_string_lossy()
             ),
         }
     }
+    if let NativeMode::Smoke { seed } = &mut mode {
+        *seed = home.is_none();
+    }
+    let mut rune = Vec::new();
+    if let Some(story) = playground {
+        rune.push("--playground".to_owned());
+        rune.extend(story);
+    }
+    if let Some(snap) = snap {
+        rune.extend(["--snap".to_owned(), snap]);
+    }
+    ensure!(
+        rune.is_empty() || !matches!(mode, NativeMode::Smoke { .. }),
+        "--playground and --snap don't combine with --smoke-test"
+    );
     let data =
         data.ok_or_else(|| anyhow::anyhow!("Native test builds require an isolated --data-dir"))?;
     let platform = EngineConfig::platform()?;
@@ -82,7 +104,12 @@ pub(crate) fn parse_launch(
         data != resolved_path(&platform.data_dir)?,
         "--data-dir cannot use the platform data directory"
     );
-    let home = resolved_path(&home.unwrap_or_else(|| data.join("fixture-home")))?;
+    // Beside the data directory, not in it: the engine writes no copy inside its own storage.
+    // Resolved either way, so a link there to the real home fails the check below.
+    let home = resolved_path(&match home {
+        Some(home) => home,
+        None => beside(&data, "home")?,
+    })?;
     ensure!(
         home != resolved_path(&platform.home)?,
         "--home cannot use the real home"
@@ -125,14 +152,45 @@ pub(crate) fn parse_launch(
     if let Some(appimage) = appimage {
         config.placement.appimage = Some(resolved_path(&appimage)?);
     }
-    Ok((config, mode))
+    Ok((config, mode, rune))
 }
 
-fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
+/// `<path>-<suffix>`, the folder beside `path`.
+fn beside(path: &Path, suffix: &str) -> anyhow::Result<PathBuf> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("Invalid native test path"))?;
+    let mut sibling = name.to_owned();
+    sibling.push(format!("-{suffix}"));
+    Ok(path.with_file_name(sibling))
+}
+
+/// The value after `flag`, which may not be another flag.
+fn value(flag: &OsString, args: &mut impl Iterator<Item = OsString>) -> anyhow::Result<OsString> {
+    let flag = flag.to_string_lossy();
+    let value = args
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("Missing value for {flag}"))?;
+    ensure!(
+        !value.to_string_lossy().starts_with("--"),
+        "Missing value for {flag}"
+    );
+    Ok(value)
+}
+
+/// Rune reads its flags as UTF-8.
+fn utf8(value: OsString) -> anyhow::Result<String> {
+    value
+        .into_string()
+        .map_err(|value| anyhow::anyhow!("{} is not UTF-8", value.to_string_lossy()))
+}
+
+/// `path` with every link resolved, down to the deepest part that exists; a dangling link fails.
+pub(super) fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
     let absolute = std::path::absolute(path).context("Could not resolve native test path")?;
     let mut ancestor = absolute.as_path();
     let mut missing = Vec::new();
-    while !ancestor.exists() {
+    while ancestor.symlink_metadata().is_err() {
         let name = ancestor
             .file_name()
             .ok_or_else(|| anyhow::anyhow!("Invalid native test path"))?;
@@ -152,7 +210,7 @@ fn resolved_path(path: &Path) -> anyhow::Result<PathBuf> {
 mod tests {
     use super::*;
 
-    fn parse(args: &[&str]) -> anyhow::Result<(EngineConfig, NativeMode)> {
+    fn parse(args: &[&str]) -> anyhow::Result<(EngineConfig, NativeMode, Vec<String>)> {
         parse_launch(args.iter().map(OsString::from))
     }
 
@@ -162,6 +220,15 @@ mod tests {
         let fixture = fixture.to_str().context("fixture path is not UTF-8")?;
         assert_eq!(parse(&["--data-dir", fixture])?.1, NativeMode::Interactive);
         assert_eq!(parse(&["--data-dir", fixture, "--mcp"])?.1, NativeMode::Mcp);
+        assert_eq!(
+            parse(&["--data-dir", fixture, "--smoke-test"])?.1,
+            NativeMode::Smoke { seed: true }
+        );
+        assert_eq!(
+            parse(&["--data-dir", fixture, "--home", fixture, "--smoke-test"])?.1,
+            NativeMode::Smoke { seed: false },
+            "a given home, such as a development world's, is not seeded"
+        );
         assert_eq!(
             parse(&["--data-dir", fixture, "--git-dir", fixture])?
                 .0
@@ -184,6 +251,11 @@ mod tests {
                 .app_version
                 .to_string(),
             "0.1.1-beta.12"
+        );
+        assert_eq!(
+            parse(&["--data-dir", fixture])?.0.home,
+            resolved_path(Path::new(&format!("{fixture}-home")))?,
+            "the default home is beside the data directory, outside the engine's storage"
         );
         assert_eq!(parse(&["--data-dir", fixture])?.0.app_update, None);
         assert_eq!(parse(&["--data-dir", fixture])?.0.placement.bundle, None);
@@ -230,6 +302,38 @@ mod tests {
     }
 
     #[test]
+    fn passes_the_playground_and_snap_on_to_rune() -> anyhow::Result<()> {
+        let fixture = std::env::temp_dir().join("skillbinder-parser-fixture");
+        let fixture = fixture.to_str().context("fixture path is not UTF-8")?;
+        let rune = |args: &[&str]| {
+            let args = [&["--data-dir", fixture][..], args].concat();
+            parse(&args).map(|(_, mode, rune)| (mode, rune))
+        };
+        let none = Vec::<String>::new();
+        assert_eq!(rune(&[])?, (NativeMode::Interactive, none));
+        assert_eq!(
+            rune(&["--playground", "--mcp"])?,
+            (NativeMode::Mcp, vec!["--playground".to_owned()])
+        );
+        assert_eq!(
+            rune(&["--playground", "Tokens/Type", "--snap", "type.png"])?.1,
+            ["--playground", "Tokens/Type", "--snap", "type.png"]
+        );
+        assert_eq!(rune(&["--snap", "app.png"])?.1, ["--snap", "app.png"]);
+        for args in [
+            &["--snap"][..],
+            &["--snap", "--mcp"],
+            &["--playground", "--playground"],
+            &["--snap", "a.png", "--snap", "b.png"],
+            &["--smoke-test", "--playground"],
+            &["--snap", "a.png", "--smoke-test"],
+        ] {
+            assert!(rune(args).is_err(), "accepted {args:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn rejects_real_data_and_home_paths() -> anyhow::Result<()> {
         let platform = EngineConfig::platform()?;
         let fixture = std::env::temp_dir().join("skillbinder-parser-fixture");
@@ -256,6 +360,25 @@ mod tests {
                     .context("home directory is not UTF-8")?
             ])
             .is_err()
+        );
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_default_home_that_links_to_the_real_home() -> anyhow::Result<()> {
+        let root =
+            std::env::temp_dir().join(format!("skillbinder-home-link-{}", std::process::id()));
+        fs::create_dir_all(&root)?;
+        let link = root.join("data-home");
+        std::os::unix::fs::symlink(EngineConfig::platform()?.home, &link)?;
+        let data = root.join("data");
+        let parsed = parse(&["--data-dir", data.to_str().context("not UTF-8")?]);
+        fs::remove_file(&link)?;
+        fs::remove_dir(&root)?;
+        assert!(
+            parsed.is_err(),
+            "accepted a default home linked to the real home"
         );
         Ok(())
     }

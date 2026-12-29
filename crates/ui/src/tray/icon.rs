@@ -1,7 +1,7 @@
 //! The icon's artwork in `assets/tray`: SkillBinder's mark as a one-color glyph, with a dot
 //! variant for when something waits for the user (spec rule 14, D6).
 
-use gpui_kit::WindowAppearance;
+use rune::{TrayError, TrayIcon};
 
 macro_rules! artwork {
     ($file:literal) => {
@@ -9,7 +9,7 @@ macro_rules! artwork {
     };
 }
 
-/// macOS recolors this template for the menu bar.
+/// The template Rune tints: for the menu bar on macOS, by the taskbar's theme on Windows.
 const TEMPLATE: &[u8] = artwork!("tray-template");
 const TEMPLATE_DOT: &[u8] = artwork!("tray-template-dot");
 /// A black glyph for light panels, smallest first.
@@ -39,126 +39,66 @@ const WHITE_DOT: [&[u8]; 4] = [
     artwork!("tray-white-dot-32"),
 ];
 
-/// One square image, as straight RGBA rows.
-pub(super) struct Artwork {
-    pub(super) rgba: Vec<u8>,
-    pub(super) size: u32,
-}
-
-/// The images this platform shows, with the dot or without: the template on macOS, the 32 px
-/// glyph on Windows, which scales it to the notification area, and every size on Linux, whose
-/// host picks one. The glyph follows the system appearance, the nearest the app knows of the
-/// panel's own.
-pub(super) fn artwork(
-    appearance: WindowAppearance,
-    dot: bool,
-) -> Result<Vec<Artwork>, png::DecodingError> {
-    let dark = matches!(
-        appearance,
-        WindowAppearance::Dark | WindowAppearance::VibrantDark
-    );
-    let glyph = match (dark, dot) {
+/// The icon this platform shows, with the dot or without: the template on macOS and Windows,
+/// and on Linux, whose hosts don't tint it, every size of the glyph that contrasts with a `dark`
+/// desktop or a light one, for the host to pick from.
+pub(super) fn icon(dark: bool, dot: bool) -> Result<TrayIcon, TrayError> {
+    if !cfg!(target_os = "linux") {
+        let template = if dot { TEMPLATE_DOT } else { TEMPLATE };
+        return Ok(TrayIcon::from_png(template)?.template(true));
+    }
+    let [smallest, larger @ ..] = match (dark, dot) {
         (true, false) => WHITE,
         (true, true) => WHITE_DOT,
         (false, false) => BLACK,
         (false, true) => BLACK_DOT,
     };
-    let files: &[&[u8]] = if cfg!(target_os = "macos") {
-        if dot { &[TEMPLATE_DOT] } else { &[TEMPLATE] }
-    } else if cfg!(windows) {
-        &glyph[3..]
-    } else {
-        &glyph
-    };
-    files.iter().map(|file| decode(file)).collect()
-}
-
-fn decode(file: &[u8]) -> Result<Artwork, png::DecodingError> {
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(file));
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder.read_info()?;
-    let mut rgba = vec![0; reader.output_buffer_size().unwrap_or_default()];
-    let frame = reader.next_frame(&mut rgba)?;
-    rgba.truncate(frame.buffer_size());
-    Ok(Artwork {
-        rgba,
-        size: frame.width,
-    })
+    larger
+        .iter()
+        .try_fold(TrayIcon::from_png(smallest)?, |icon, file| {
+            Ok(icon.with_representation(TrayIcon::from_png(file)?))
+        })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BLACK, BLACK_DOT, TEMPLATE, TEMPLATE_DOT, WHITE, WHITE_DOT, artwork, decode};
-    use gpui_kit::WindowAppearance;
+    use super::{BLACK, BLACK_DOT, TEMPLATE, TEMPLATE_DOT, WHITE, WHITE_DOT, icon};
+    use rune::{TrayError, TrayIcon};
 
     #[test]
-    fn every_file_is_a_square_rgba_image_of_its_size() -> Result<(), png::DecodingError> {
+    fn every_file_is_a_square_image_of_its_size() -> Result<(), TrayError> {
         let sized = [BLACK, WHITE, BLACK_DOT, WHITE_DOT]
             .iter()
             .flatten()
             .zip([16, 20, 24, 32].repeat(4))
             .chain([(&TEMPLATE, 44), (&TEMPLATE_DOT, 44)]);
         for (file, size) in sized {
-            let image = decode(file)?;
-            assert_eq!(image.size, size);
-            assert_eq!(image.rgba.len(), (size * size * 4) as usize);
+            // Fitting it to its own size leaves it as it is.
+            let image = TrayIcon::from_png(file)?;
+            assert_eq!(TrayIcon::from_png_resized(file, size)?, image);
+            assert_ne!(TrayIcon::from_png_resized(file, size + 1)?, image);
         }
         Ok(())
     }
 
     #[test]
-    fn the_glyph_contrasts_with_the_appearance() -> Result<(), png::DecodingError> {
+    fn the_dot_variant_differs_from_the_plain_one() -> Result<(), TrayError> {
+        for dark in [false, true] {
+            assert_ne!(icon(dark, false)?, icon(dark, true)?);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn linux_follows_the_desktop_and_the_others_show_the_template() -> Result<(), TrayError> {
         for dot in [false, true] {
-            glyph_contrasts(dot)?;
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn the_dot_variant_differs_only_by_its_dot() -> Result<(), png::DecodingError> {
-        for appearance in [WindowAppearance::Light, WindowAppearance::Dark] {
-            let plain = artwork(appearance, false)?;
-            let dot = artwork(appearance, true)?;
-            for (plain, dot) in plain.iter().zip(&dot) {
-                assert_eq!(plain.size, dot.size);
-                assert_ne!(plain.rgba, dot.rgba);
-                // The dot sits in the top right quarter; the rune's lower half is untouched.
-                let half = plain.rgba.len() / 2;
-                assert_eq!(plain.rgba[half..], dot.rgba[half..]);
-            }
-        }
-        Ok(())
-    }
-
-    fn glyph_contrasts(dot: bool) -> Result<(), png::DecodingError> {
-        let light = artwork(WindowAppearance::Light, dot)?;
-        let dark = artwork(WindowAppearance::Dark, dot)?;
-        let expected = if cfg!(target_os = "linux") { 4 } else { 1 };
-        assert_eq!((light.len(), dark.len()), (expected, expected));
-        // Only the stroke is opaque, the halo never is, so every opaque pixel is the glyph's color.
-        let stroke = |image: &super::Artwork| {
-            let opaque: Vec<_> = image
-                .rgba
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .filter(|pixel| pixel[3] == 255)
-                .map(|pixel| pixel[..3].to_vec())
-                .collect();
-            assert!(!opaque.is_empty());
-            opaque
-                .iter()
-                .all(|color| *color == opaque[0])
-                .then(|| opaque[0].clone())
-        };
-        if cfg!(target_os = "macos") {
-            assert_eq!(stroke(&light[0]), stroke(&dark[0]));
-        } else {
-            for image in &light {
-                assert_eq!(stroke(image), Some(vec![0, 0, 0]));
-            }
-            for image in &dark {
-                assert_eq!(stroke(image), Some(vec![255, 255, 255]));
+            let (light, dark) = (icon(false, dot)?, icon(true, dot)?);
+            if cfg!(target_os = "linux") {
+                assert_ne!(light, dark);
+            } else {
+                let template = if dot { TEMPLATE_DOT } else { TEMPLATE };
+                assert_eq!(light, TrayIcon::from_png(template)?.template(true));
+                assert_eq!(light, dark);
             }
         }
         Ok(())

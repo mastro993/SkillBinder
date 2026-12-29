@@ -213,7 +213,7 @@ Contributions are welcome, from a typo fix to a new feature. Here is how to make
 
 **Find something to work on.** Browse the [issues](https://github.com/mastro993/SkillBinder/issues), or open one to discuss an idea before you build it.
 
-**Get to know the code.** SkillBinder is pure Rust on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridge/gpui-kit), split into small crates with clear jobs:
+**Get to know the code.** SkillBinder is pure Rust on [Rune](https://github.com/anomalyco/rune), split into small crates with clear jobs:
 
 | Crate | Owns |
 |---|---|
@@ -258,7 +258,7 @@ The full guide is in [CONTRIBUTING.md](CONTRIBUTING.md), and [verification statu
 
 SkillBinder is released under the [MIT License](LICENSE).
 
-It stands on the shoulders of [GPUI](https://www.gpui.rs), [GPUI Kit](https://github.com/longbridge/gpui-kit), and icons from [Hugeicons](https://hugeicons.com). Agent logos belong to their owners and only identify their agents; SkillBinder is not affiliated with any of them. Every dependency and asset license is listed in [third-party notices](THIRD_PARTY_NOTICES.md).
+It stands on the shoulders of [Rune](https://github.com/anomalyco/rune) and icons from [Hugeicons](https://hugeicons.com). Agent logos belong to their owners and only identify their agents; SkillBinder is not affiliated with any of them. Every dependency and asset license is listed in [third-party notices](THIRD_PARTY_NOTICES.md).
 
 <div align="center">
 <br>

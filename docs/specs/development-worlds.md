@@ -30,8 +30,8 @@ Out: running Release and Beta at once; a live catalog or the user's Git credenti
 
 1. `cargo run -p xtask -- dev [<name>] [--fresh] [-- <app arguments>]` runs the world `<checkout>/.skillbinder-dev/<name>/`, where `<name>` defaults to `default`.
 2. A world is complete once it holds `<world>/.complete`, which the task writes after `fixture::build` returns. When the world folder is missing, the task builds the synthetic world there first. When the folder exists without the marker, as after an interrupted build, the task deletes it and builds it again. With `--fresh`, it deletes a complete world and builds it again. Neither deletes a world whose app is running: when `<world>/data/application.lock` is held, the task stops with `The <name> world is running; quit it first.` and changes nothing.
-3. It then runs `cargo run -p skillbinder --features native-test --locked -- --data-dir <world>/data --home <world>/home --catalog-dir <world>/catalog --update-dir <world>/app-updates <app arguments>`, with the terminal attached, and exits with the app's status. `-- --mcp` drives it through the bridge, and `-- --app-version 0.1.1-beta.12` runs it as a beta.
-4. Before launching, it prints the world's path, its projects folder (to add as workspaces), its Sync remote's `file://` URL, and how to reach it from the command: `cargo run -p skillbinder-cli -- --data-dir <world>/data <command>`.
+3. It then runs `cargo run -p skillbinder --features native-test --locked -- --data-dir <world>/data --home <world>/home --catalog-dir <world>/catalog --update-dir <world>/app-updates <app arguments>`, with the terminal attached, and exits with the app's status. `-- --mcp` opens Rune's inspector (ADR 0046), and `-- --app-version 0.1.1-beta.12` runs it as a beta.
+4. Before launching, it prints the world's path, its projects folder (to add as workspaces), its Sync remote's `file://` URL, and how to reach it from the command: `cargo run -p skillbinder-cli -- --data-dir <world>/data <command>`. With `--mcp` among the app arguments, it also prints `Inspector: rune inspect --socket <path>`, the socket the app derives from the world's data folder.
 5. The first launch opens at onboarding on the synthetic agents. Later launches open where the world was left.
 6. Launching a world that is already running brings its window forward, and the new process exits. Other worlds, other checkouts, and the installed app are unaffected.
 7. Any number of worlds run at once: one per name in each checkout.
@@ -40,11 +40,11 @@ Out: running Release and Beta at once; a live catalog or the user's Git credenti
 10. The `skillbinder-dev` skill is offered to agents working in the repository when they need to run, launch, screenshot, or drive SkillBinder, or to check a change in the real app. It tells them to:
     - launch with `cargo run -p xtask -- dev [<name>]`, never a plain `cargo run -p skillbinder`, which opens the user's real library, unless the user asks for real data;
     - use a name per parallel task, and `--fresh` for a clean onboarding;
-    - drive the app with `-- --mcp` and `GPUI_MCP_BACKGROUND=1` through the `gpui-skillbinder` MCP server in `.mcp.json`, calling `select_app` when more than one world runs;
+    - drive the app with `-- --mcp` through Rune's inspector: the `skillbinder-inspector` MCP server in `.mcp.json` for the default world, and `rune inspect --socket <path>` with the path `xtask dev` prints for any world (ADR 0046);
     - reach a world from the command with `cargo run -p skillbinder-cli -- --data-dir <world>/data`;
     - find what the synthetic world holds and which states it exercises in `fixtures/synthetic/README.md`;
-    - use the world's knobs: `--git-dir` for no Git, `--app-version` to run as a beta, `--update-dir` with `--app-bundle` for app updates, renaming `catalog`/`app-updates` to go offline, `<world>/home/.gitconfig` `insteadOf` rewrites to make catalog installs and Sync reach local repositories, and the `add_workspace` and `hold_activation` app commands;
-    - take screenshots without the username (Settings and Sync show paths), and on macOS capture by window ID when MCP screenshots time out.
+    - use the world's knobs: `--git-dir` for no Git, `--app-version` to run as a beta, `--update-dir` with `--app-bundle` for app updates, renaming `catalog`/`app-updates` to go offline, `<world>/home/.gitconfig` `insteadOf` rewrites to make catalog installs and Sync reach local repositories, `skillbinder workspace add` on the command socket, and the `test-controls` holds;
+    - take screenshots without the username (Settings and Sync show paths).
 
     It links `docs/native-gate/checks.md` for the details and doesn't copy them.
 

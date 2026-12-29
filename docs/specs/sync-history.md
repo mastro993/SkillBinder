@@ -4,12 +4,12 @@ ADRs: [0038](../adr/0038-sync-history-is-the-librarys-git-history.md), [0039](..
 
 ## Problem
 
-The Sync page (`crates/ui/src/native_view/sync.rs`) has several gaps:
+Before this spec, the Sync page had several gaps:
 
-- It prints the state's debug name ("NeedsPush · 1 ahead · 0 behind · local changes") and the last check as raw Unix seconds.
-- It offers five equal buttons, with no confirmation for Disconnect and no feedback when an action succeeds.
-- It cannot say which skills will be pushed or pulled, what changed earlier, or which computer changed it. Every commit reads `chore(skills): synchronize library`.
-- When both sides changed, every action fails with "Local and remote changes require manual reconciliation.", and the user must run Git in a hidden application folder.
+- It printed the state's debug name ("NeedsPush · 1 ahead · 0 behind · local changes") and the last check as raw Unix seconds.
+- It offered five equal buttons, with no confirmation for Disconnect and no feedback when an action succeeded.
+- It could not say which skills would be pushed or pulled, what changed earlier, or which computer changed it. Every commit read `chore(skills): synchronize library`.
+- When both sides changed, every action failed with "Local and remote changes require manual reconciliation.", and the user had to run Git in a hidden application folder.
 
 ## Outcome
 
@@ -105,8 +105,8 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
    - The engine computes them in `Git::status`. Local entries come from the porcelain status plus `diff base..HEAD`. Each entry's why comes from its slug's `pending_changes` row when there is one. Otherwise it comes from the latest `SkillBinder-Skill` trailer for that slug in `base..HEAD`, which covers unpushed commits, such as after a push that failed. Only with neither is it `outside`. Incoming entries come from `diff base..incoming`, with devices from the incoming commits' trailers. Conflicts are the slugs both lists hold whose `ls-tree` ids differ.
    - `SyncState` gains `NeedsResolve` and `Unreachable`. Existing values keep their wire names for the command's `status`.
 5. **Per-skill merge (ADR 0039).**
-   - `SyncAction::Sync` is unchanged when there are no conflicts. A new `Engine::resolve(choices: BTreeMap<String, Side>)` handles a Sync that needs choices.
-   - With divergence, the engine first refuses unless every conflict has a choice. It then:
+   - `SyncAction::Sync` is unchanged when there are no conflicts. `Engine::resolve_sync(chosen: BTreeMap<String, VersionChoice>)` handles a Sync that needs choices: a side for each conflict, with both sides' versions as they were shown.
+   - With divergence, the engine fetches, then refuses unless every conflict has a choice made between the versions both sides hold now. It then:
      1. commits the local changes as `<local>`, keeping the commit id it gets back (never a reflog entry such as `HEAD@{1}`, since the user's global `core.logAllRefUpdates=false` turns reflogs off);
      2. runs `read-tree <incoming>` into a temporary `GIT_INDEX_FILE`;
      3. for each local-only slug, and each conflict that chose local, takes this device's `skills/<slug>` and `records/<slug>.toml`, or removes them, with `update-index`;
@@ -135,17 +135,19 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
    - It falls back to "This computer".
    - `Engine::rename_device(name)` trims the name and requires 1–64 characters with no control characters or newlines. It refuses with "Choose a name of 1 to 64 characters on one line."
 8. **Periodic check.** The client reruns the background Refresh that launch and focus already run every 15 minutes while a remote is set and no blocking change, Update all, Sync, or install runs. A failed check sets `last_error` and is not a toast, so the page shows Unreachable.
-9. **Change branch** reuses `connect_remote` with the same URL. **Open in browser** turns the remote into an `https://host/path` URL in `crates/ui`, from the pure parse in `crates/proto`, and opens it with GPUI's `open_url`.
-10. **UI.** `crates/ui/src/native_view/sync.rs` becomes a `sync.rs` with a `sync/` folder:
+9. **Change branch** reuses `connect_remote` with the same URL. **Open in browser** turns the remote into an `https://host/path` URL with the pure parse in `crates/proto`, and opens it in the system's browser.
+10. **UI.** The page is `crates/ui/src/pages/sync.rs` with a `sync/` folder:
     - `status.rs` (Y2–Y4)
     - `pending.rs` (Y5)
-    - `history.rs` (Y6)
-    - `dialogs.rs` (Y7, Y9, Y11)
+    - `history.rs`, which reads the pages, with `history/view.rs` (Y6) and `days.rs`, its grouping by day
+    - `resolve.rs`, the sides chosen (Y9)
     - `setup.rs` (Y10)
     - `copy.rs` (state, reason, and relative-time text, unit-tested)
 
+    Its dialogs are `crates/ui/src/dialogs/sync.rs` (Y7, Y11) and `crates/ui/src/dialogs/resolve_sync.rs` (Y9).
+
     These rules apply:
-    - Components come from the design crate (Button, KeyValueList, Tag) and GPUI Kit (DropdownMenu, Dialog, Radio).
+    - Components come from rune-kit and the design crate first; the [component map](../design/sync/README.md#component-map) lists them.
     - Toasts go through the toast seam.
     - Every size comes from the tokens.
     - The new Hugeicons are retained in `assets/hugeicons` with inventory entries.
@@ -173,7 +175,7 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
 ## Acceptance
 
 1. Each state in the States table shows the title, line, glyph, and main action of Y2. Last checked reads as relative time.
-2. Push, Pull, Sync, and Check now spin while running, make the rest of the page inactive, and end with Y7's toast.
+2. Push, Pull, Sync, and Check now spin while running, make the rest of the page inactive but for opening and closing History's rows, and end with Y7's toast.
 3. Disconnect asks first, and leaves the library and the remote unchanged.
 4. Rename this device changes the remote facts line and the device in the next commit. Change branch rechecks the remote.
 5. A Push of an import, an update, and a hand edit writes one commit that `git log` shows as `<device>: add …, update …, update …`, with a `SkillBinder-Device` trailer and three `SkillBinder-Skill` trailers.
@@ -182,7 +184,7 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
 8. Restore writes the skill and its record from that version, rewrites its managed copies, lists it under Not synced yet as "Restored to the version of <day>", and Undo discards it.
 9. Discarding a changed, removed, or added skill returns the library to the base for that slug, and the row leaves the list. Discarding an added skill leaves its agents' copies in place.
 10. Two devices that changed different skills both Sync without an error. Each gets the other's skills, and History shows the merge as one change.
-11. Two devices that changed the same skill to different trees show Conflict. Sync refuses until every conflict has a choice. After it, the library holds the chosen version, and History can restore the other: from the remote device's commit when local won, or from the merge row's second parent when remote won. On both devices, History lists each device's published commits, and the merge credited to the device that made it.
+11. Two devices that changed the same skill to different trees show Conflict. Sync refuses until every conflict has a choice. A choice made before either side's version changed again, such as by a newer push since the last check, is refused with nothing committed or pushed, and the current versions are shown to choose between. After it, the library holds the chosen version, and History can restore the other: from the remote device's commit when local won, or from the merge row's second parent when remote won. On both devices, History lists each device's published commits, and the merge credited to the device that made it.
 12. A merge never publishes a tree that a fetch would refuse.
 13. With the remote unreachable, the periodic check shows Unreachable without a toast, and Try again recovers.
 14. `skillbinder sync history`, `sync restore`, `sync discard`, `sync resolve`, and `device rename`, and the matching MCP actions, do what the page does. `skillbinder sync` during a conflict exits 2 with the message in Design 11.

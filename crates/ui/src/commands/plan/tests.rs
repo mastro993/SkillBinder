@@ -1,5 +1,5 @@
 use super::{Plan, Save, plan};
-use crate::native_view::fixture::{Fixture, agents, id, preset_id};
+use crate::snapshot_query::fixture::{Fixture, agents, id, preset_id};
 use skillbinder_proto::command_line::{Change, ErrorCode};
 use skillbinder_proto::{
     AppSnapshot, CopyChoice, CopyState, ManagedCopy, OrganizationChange, PresetSwitch, Targets,
