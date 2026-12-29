@@ -26,8 +26,6 @@ python3 -I docs/design/scoped-pages/source/kit/inline.py docs/design/scan-import
 
 ## Component map
 
-The Library entry and the dialog are on Rune; the onboarding rows wait for the onboarding port.
-
 | Element | Renders with |
 |---|---|
 | Scan for skills button and count | rune-kit ghost small `Button` with the folder-search glyph and a muted count, or a ghost `IconButton` when nothing is found, at the end of Library's header actions (`crates/ui/src/dialogs/import_skills/entry.rs`) |
