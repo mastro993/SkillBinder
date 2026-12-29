@@ -1,13 +1,13 @@
 //! Not connected's setup column (Y10): what syncs, the Remote URL and Branch fields, and
 //! Connect; without Git, the same column offers Install Git and Check again.
 
-use super::{inactive, page};
+use super::{inactive, page, working};
 use crate::git_setup::{self, GitButton, GitFacts};
 use crate::short_work;
 use crate::skill_updates::GIT_NEEDED;
 use crate::state::State;
 use rune::{El, TextEdit, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Field, Kit, Spinner, TextInput};
+use rune_kit::{Button, ButtonVariant, Field, Kit, TextInput};
 use skillbinder_design::icons::GIT_BRANCH;
 use skillbinder_design::sync::{SETUP_COLUMN, SETUP_TILE, SETUP_TOP};
 use skillbinder_design::tokens::{icon as glyph, radius, space, text as style};
@@ -63,9 +63,7 @@ pub(super) fn view(s: &State, setup: &Setup, k: &Kit) -> El {
         .build(k)
         .key("sync-remote-branch");
     let connect = match connecting {
-        true => Button::new("Connect")
-            .variant(ButtonVariant::Loading)
-            .leading(Spinner::new().size(glyph::SM).build(k)),
+        true => working("Connect", k),
         false => Button::new("Connect").variant(ButtonVariant::Submit),
     };
     let connect = connect

@@ -4,14 +4,14 @@
 //! "Kept <device>'s <slug>" and, where the remote's version won, Restore <device>'s version.
 
 use super::super::pending::{UNNAMED, caption, device, line, mark, revealed, section, skill_row};
-use super::super::{copy, days, inactive};
+use super::super::{copy, days, inactive, working};
 use super::{History, show_more, toggle};
 use crate::dialogs::sync::{self as dialogs, Restoring};
 use crate::pages::explore::cards::pressable;
 use crate::state::State;
 use chrono::{DateTime, Local};
 use rune::{El, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Divider, Kit, Spinner};
+use rune_kit::{Button, ButtonVariant, ControlSize, Divider, Kit};
 use skillbinder_design::card_list::card_list;
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::flash::flash;
@@ -48,15 +48,16 @@ pub(in crate::pages::sync) fn view(s: &State, history: &History, k: &Kit) -> Opt
     });
     let days = col().w_full().gap(space::MD).children(days);
     let more = history.next.as_ref().map(|_| {
-        let button = Button::new("Show more").control_size(ControlSize::Small);
         let button = match history.more {
-            Some(_) => button
-                .variant(ButtonVariant::Loading)
-                .leading(Spinner::new().size(glyph::SM).build(k)),
-            None => button.variant(ButtonVariant::Neutral),
+            Some(_) => working("Show more", k),
+            None => Button::new("Show more").variant(ButtonVariant::Neutral),
         };
-        let button = button.aria_disabled(inactive(s) || history.more.is_some());
-        let button = button.on_press(show_more).build(k).key("sync-history-more");
+        let button = button
+            .control_size(ControlSize::Small)
+            .aria_disabled(inactive(s) || history.more.is_some())
+            .on_press(show_more)
+            .build(k)
+            .key("sync-history-more");
         row().pt(space::XXS).child(button)
     });
     let blocks = [days].into_iter().chain(more);
@@ -116,20 +117,23 @@ impl Shown<'_> {
         let this = who == Some(self.s.snapshot.sync.device.as_str());
         let (shown, more) = days::chips(&change.skills);
         let more = (more > 0).then(|| caption(format!("{key}-more"), format!("+{more} more"), k));
-        let chips = row()
-            .w_full()
-            .flex_wrap()
-            .gap(space::XS)
-            .items_center()
-            .children(shown.iter().map(|skill| skill_chip(key, skill, k)))
-            .children(more);
+        // A merge that only kept the remote's versions contributed no skill.
+        let chips = (!shown.is_empty()).then(|| {
+            row()
+                .w_full()
+                .flex_wrap()
+                .gap(space::XS)
+                .items_center()
+                .children(shown.iter().map(|skill| skill_chip(key, skill, k)))
+                .children(more)
+        });
         let words = col()
             .grow(1.0)
             .shrink()
             .min_w(0.0)
             .gap(space::SM)
             .child(device(&format!("{key}-device"), who, this, k))
-            .child(chips);
+            .children(chips);
         let chevron = match open {
             true => &ARROW_DOWN,
             false => &ARROW_RIGHT,

@@ -3,15 +3,14 @@
 //! (Y3).
 
 use super::copy::{self, Next, Status, Tint};
-use super::{inactive, synchronize};
+use super::{inactive, synchronize, working};
 use crate::dialogs::{resolve_sync, sync as dialogs};
 use crate::pages::{Menu, close_menu, open_menu};
 use crate::state::{State, WindowState};
 use crate::toasts;
 use rune::{Color, El, Icon, Tx, col, icon, row, text};
 use rune_kit::{
-    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu as KitMenu, MenuItem,
-    Placement, Spinner,
+    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu as KitMenu, MenuItem, Placement,
 };
 use skillbinder_design::card_list::card_list;
 use skillbinder_design::icons::{self, COPY, GIT_BRANCH, GITHUB, GLOBE, LAPTOP, REFRESH, UNPLUG};
@@ -79,7 +78,9 @@ pub(super) fn card(s: &State, window: &WindowState, k: &Kit, layer: &mut Vec<El>
 /// The state's one next action: Try again is the outline button, and every other the primary.
 fn next_action(s: &State, next: Next, k: &Kit) -> El {
     let button = match next {
-        Next::Run(action) if s.snapshot.syncing == Some(action) => working(action, k),
+        Next::Run(action) if s.snapshot.syncing == Some(action) => {
+            working(copy::running(action), k)
+        }
         Next::Run(SyncAction::Refresh) => {
             Button::new(copy::main_label(next)).variant(ButtonVariant::Neutral)
         }
@@ -101,7 +102,7 @@ fn next_action(s: &State, next: Next, k: &Kit) -> El {
 
 fn check_now(s: &State, k: &Kit) -> El {
     let button = match s.snapshot.syncing {
-        Some(SyncAction::Refresh) => working(SyncAction::Refresh, k),
+        Some(SyncAction::Refresh) => working(copy::running(SyncAction::Refresh), k),
         _ => Button::new("Check now")
             .variant(ButtonVariant::Neutral)
             .icon(&REFRESH),
@@ -114,13 +115,6 @@ fn check_now(s: &State, k: &Kit) -> El {
         })
         .build(k)
         .key("sync-check")
-}
-
-/// The button of `action` while it runs.
-fn working(action: SyncAction, k: &Kit) -> Button {
-    Button::new(copy::running(action))
-        .variant(ButtonVariant::Loading)
-        .leading(Spinner::new().size(glyph::SM).build(k))
 }
 
 /// The ⋯ button and its menu.

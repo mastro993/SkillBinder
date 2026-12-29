@@ -95,6 +95,22 @@ fn an_action_spins_with_the_rest_of_the_page_inactive_until_it_returns() {
 }
 
 #[test]
+fn the_keyboards_focus_stays_on_check_now_through_its_check() {
+    let mut world = sync(connected(SyncState::Synced));
+    world.rt.update(|_, tx| tx.focus("sync-check", true));
+    world.frame();
+    world.press(rune::Key::Text(" ".to_owned()));
+    let mut checking = connected(SyncState::Synced);
+    checking.syncing = Some(SyncAction::Refresh);
+    world.publish(checking);
+    world.pass(0.5);
+    world.until("the check returns", |rt| rt.state.gate.attempt.is_none());
+    world.publish(connected(SyncState::Synced));
+    world.pass(0.5);
+    assert!(world.focus_within("sync-check"));
+}
+
+#[test]
 fn each_running_action_names_itself() {
     let mut pull = connected(SyncState::NeedsPull);
     pull.sync.incoming = incoming(vec![changed("pdf", ChangeKind::Added, Reason::Installed)]);

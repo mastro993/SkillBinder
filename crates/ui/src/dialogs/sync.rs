@@ -5,13 +5,15 @@
 //! leaves it open. Restore ends with a toast whose Undo discards it.
 
 use super::{DialogState, close, footer};
-use crate::pages::sync::{CONNECT, MORE, copy, discard as discard_change, inactive, synchronize};
+use crate::pages::sync::{
+    CONNECT, MORE, copy, discard as discard_change, inactive, synchronize, working,
+};
 use crate::state::{State, WindowState};
 use crate::{pages, short_work, toasts};
 use rune::{El, TextEdit, Tx, col, text};
-use rune_kit::{Button, ButtonVariant, Dialog, Field, Kit, Spinner, TextInput};
+use rune_kit::{Button, ButtonVariant, Dialog, Field, Kit, TextInput};
 use skillbinder_design::dialog::{CONFIRM_WIDTH, PROMPT_WIDTH};
-use skillbinder_design::tokens::{icon as glyph, space, text as style};
+use skillbinder_design::tokens::{space, text as style};
 use skillbinder_proto::{AppResult, AppSnapshot, ChangedSkill, RemoteConfig, SkillId, SyncAction};
 
 const FIELD: &str = "sync-dialog-field";
@@ -238,13 +240,10 @@ pub(super) fn view(s: &State, dialog: &SyncDialog, k: &Kit, layer: &mut Vec<El>)
         .on_press(close)
         .build(k)
         .key("sync-dialog-cancel");
-    let button = Button::new(label);
     let button = match (pending, danger) {
-        (true, _) => button
-            .variant(ButtonVariant::Loading)
-            .leading(Spinner::new().size(glyph::SM).build(k)),
-        (false, true) => button.variant(ButtonVariant::Danger),
-        (false, false) => button.variant(ButtonVariant::Submit),
+        (true, _) => working(label, k),
+        (false, true) => Button::new(label).variant(ButtonVariant::Danger),
+        (false, false) => Button::new(label).variant(ButtonVariant::Submit),
     };
     let button = button
         .aria_disabled(inactive(s))

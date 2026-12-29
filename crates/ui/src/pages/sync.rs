@@ -23,9 +23,9 @@ use crate::{short_work, toasts};
 use history::History;
 use resolve::Choices;
 use rune::{El, col};
-use rune_kit::Kit;
+use rune_kit::{Button, ButtonSkin, ButtonVariant, Kit, Spinner};
 use setup::Setup;
-use skillbinder_design::tokens::space;
+use skillbinder_design::tokens::{icon as glyph, space};
 use skillbinder_proto::{
     AppResult, AppSnapshot, RemoteConfig, Side, SkillId, SyncAction, SyncState,
 };
@@ -92,6 +92,14 @@ pub(crate) fn follow(s: &mut State, previous: &AppSnapshot) {
 /// Whether the page's controls are inactive: while other work or a Git operation runs.
 pub(crate) fn inactive(s: &State) -> bool {
     s.gate.blocked_or_syncing(&s.snapshot)
+}
+
+/// A button reading `label` while its work runs, for the caller to make inactive. It looks as Kit's
+/// loading button, which takes no focus, so a press from the keyboard would lose its place.
+pub(crate) fn working(label: &str, k: &Kit) -> Button {
+    Button::new(label)
+        .skin(ButtonSkin::for_variant(k, ButtonVariant::Loading))
+        .leading(Spinner::new().size(glyph::SM).build(k))
 }
 
 /// Runs one Git operation unless anything blocks it, and returns whether it started; the client
