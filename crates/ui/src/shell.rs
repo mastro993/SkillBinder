@@ -216,7 +216,7 @@ fn error_notice(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
         ))
         .build(k)
         .key("global-error")
-        .max_w(page::NOTICE_WIDTH);
+        .w(page::NOTICE_WIDTH);
     Some(notice)
 }
 

@@ -54,3 +54,18 @@ fn the_headers_actions_stay_clear_of_the_windows_caption_buttons() {
     world.frame();
     assert!(world.rt.state.window.is_some(), "the click closed nothing");
 }
+
+#[test]
+fn a_long_error_reads_across_its_notice() {
+    let mut world = World::showing(Fixture::new().build());
+    let message = "Git operation failed. Check access and repository state.";
+    let error = skillbinder_proto::AppError::validation(message);
+    world.rt.update(move |s, _| s.show_error(error));
+    world.frame();
+    let elements = world.rt.elements();
+    let notice = elements
+        .iter()
+        .find(|e| e.key.as_deref() == Some("global-error"));
+    let width = notice.map(|notice| notice.rect[2]);
+    assert_eq!(width, Some(skillbinder_design::page::NOTICE_WIDTH));
+}

@@ -212,3 +212,20 @@ fn the_sidebars_row_marks_what_waits_and_spins_while_it_syncs() {
     assert_ne!(quiet, waits);
     assert_ne!(waits, busy);
 }
+
+#[test]
+fn in_the_smallest_window_a_long_state_leaves_its_actions_room() {
+    let mut unreachable = connected(SyncState::Unreachable);
+    let why = "Git operation failed. Check access and repository state. ".repeat(4);
+    unreachable.sync.last_error = Some(AppError::validation(why.clone()));
+    let mut world = World::showing_in((860.0, 588.0), unreachable);
+    click(&mut world, "nav-sync");
+    let rect = |key: &str| {
+        let elements = world.rt.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("{key} shows")).rect
+    };
+    let right = |rect: [f32; 4]| rect[0] + rect[2];
+    assert!(right(rect("sync-line")) <= rect("sync-main")[0]);
+    assert!(right(rect("sync-more")) <= right(rect("sync-status")));
+}
