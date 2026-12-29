@@ -13,6 +13,7 @@ use crate::pages::workspace::targets::NAME_SEPARATOR;
 use crate::skill_list::opener::{Opener, rest_fill};
 use crate::snapshot_query::SkillPlaces;
 use crate::state::State;
+use crate::workspace_icon::workspace_icon;
 use rune::{El, el, icon, row};
 use rune_kit::{Kit, Placement, popover};
 use skillbinder_design::avatar_stack::avatar_stack;
@@ -59,7 +60,7 @@ pub(crate) fn trigger(
     let skill = places.skill.clone();
     let (content, label) = match places.is_active() {
         true => (
-            held(places, open, narrow, k),
+            held(s, places, open, narrow, k),
             format!("Change where {skill} is on"),
         ),
         false => (turn_on(k), format!("Turn on {skill}")),
@@ -124,7 +125,7 @@ pub(crate) fn close(s: &mut State) {
 }
 
 /// An active skill's trigger, `open` or not: its agents' logos, its workspaces, and a chevron.
-fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
+fn held(s: &State, places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
     let skill = places.skill;
     let agents: Vec<_> = places.held_agents().collect();
     let logos: Vec<Logo> = agents
@@ -156,9 +157,9 @@ fn held(places: &SkillPlaces, open: bool, narrow: bool, k: &Kit) -> El {
                 .shrink()
                 .min_w(0.0)
                 .max_w(WORKSPACE_CHIP_MAX);
-            let folder = icon(&CODE_FOLDER, glyph::SM).color(chip_ink);
+            let own = workspace_icon(s, place.workspace, chip_ink, glyph::SM, k);
             let tooltip = format!("{}\n{}", place.workspace.name, place.held_names());
-            let chip = chip(ChipTone::Outline, [folder, name], k);
+            let chip = chip(ChipTone::Outline, [own, name], k);
             Some(chip.shrink().min_w(0.0).help(tooltip))
         }
         places => {

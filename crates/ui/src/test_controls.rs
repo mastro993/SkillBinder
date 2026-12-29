@@ -12,7 +12,7 @@ use rune::{El, el};
 pub(crate) const KEY: &str = "test-controls";
 
 /// What a native check holds: the activation progress strip and its end toast
-/// (`docs/features/native/activation-progress.md`), which read these once they are on Rune.
+/// (`docs/features/native/activation-progress.md`), which read these.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Holds {
     pub(crate) strip: bool,

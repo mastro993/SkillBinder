@@ -142,7 +142,6 @@ Library and the place pages share one skill list on Rune, in `crates/ui/src/skil
   - Delete and its Undo are `removal.rs`, which runs the save as the window's short work, with no strip.
   - `found.rs` draws the found and ignored skills ([found-skills-on-pages](found-skills-on-pages.md#the-rune-build)).
 - **Add skill** (`pages/place/add.rs`): the design system's `SplitButton` with rune-kit's menu. The picker is `dialogs/skill_picker.rs`; its Add runs on the strip as a blocking change.
-- **Not yet on Rune:** plugin skills in Library's list, and a plugin skill's page, come with Plugins.
 - **Tests.** Headless runtime tests in `crates/ui` cover each acceptance item ([ADR 0046](../adr/0046-native-checks-run-on-runes-headless-runtime-and-inspector.md)). The native smoke opens a row's popover and a folder tab in Library and visits a workspace's, Universal's, and an agent's page. On the workspace's page it adds a skill through the picker, deletes it, and restores it with Undo.
 
 ## Acceptance

@@ -106,10 +106,10 @@ Onboarding shows in place of the shell until it finishes, under a bar that only 
 - **Module layout.** `crates/ui/src/onboarding.rs` says where the window stands among the engine's steps; `onboarding/view.rs` draws the frame, and each step has a module beside it: `data_location.rs`, `git.rs`, `agents.rs`, `command_line.rs`, `connect.rs`, and `import.rs`.
 - **What the window keeps.** `onboarding::Frame` holds only what the engine's facts lack: the step Back returned to, the step held while its outcome shows, the tiles unticked before Continue saves them, what the command and agents steps read, and the import step's list. Closing the window drops it, and so does finishing.
 - **A held step.** Once Git is found, the command is installed, or every ticked agent is connected, the frame stays on its step for a second on the window's clock, every control inactive, though it may no longer apply, then moves on. With `~/.local/bin` off the PATH the command step stays until its own Continue.
-- **Git setup is one module.** `crates/ui/src/git_setup.rs` and its folder hold the offer, the status line, the waiting state, the buttons, the command box, and the checks, for every page that offers Git. Settings adds its own condition to `checks` in `git_setup/flow.rs` when it is ported.
+- **Git setup is one module.** `crates/ui/src/git_setup.rs` and its folder hold the offer, the status line, the waiting state, the buttons, the command box, and the checks, for every page that offers Git. `checks` in `git_setup/flow.rs` says when the app looks for Git.
 - **Focus.** When the window regains the focus, the app refreshes as at launch, and the Git step checks at once. After a skipped Git, that is what makes the library a repository.
 - **Steps crossfade**, as pages do, and switch at once with reduced motion.
-- **Without Git**, Library, a skill's page, the menu bar menu, and the command line say what needs it. The Sync page's comes with #339, and Settings' with #340.
+- **Without Git**, Library, a skill's page, Explore, Sync, Settings, the menu bar menu, and the command line say what needs it.
 - **Tests.** Headless runtime tests in `crates/ui` (`onboarding/`, `git_setup/tests.rs`) cover each acceptance item the steps own ([ADR 0046](../adr/0046-native-checks-run-on-runes-headless-runtime-and-inspector.md)). None presses Install Git, which would start the system's real installer.
 
 ## Assumptions
