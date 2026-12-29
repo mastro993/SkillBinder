@@ -1,6 +1,6 @@
 # Agent instructions
 
-SkillBinder is a native Rust desktop application using Rune. Its interface was ported to Rune on the branch `chore/migrate-to-rune`, which merges to `main` at cut-over (ADR 0044).
+SkillBinder is a native Rust desktop application using [Rune](https://github.com/anomalyco/rune).
 
 ## Boundaries
 
@@ -31,10 +31,10 @@ Update affected behavior documents in `docs/`. Keep application code and documen
 
 ## Design system
 
-`DESIGN.md` specifies the look and is the source of truth for every token. The design-system crate holds the tokens, the app's Rune kit, and the generic components and depends on `rune` and `rune-kit` only; its README catalogs the components as atoms, molecules, and organisms (rebuilt on Rune as pages are ported, ADR 0045). The build plan and every known drift are in `docs/design-system/` (ADR 0013).
+`DESIGN.md` specifies the look and is the source of truth for every token. The design-system crate holds the tokens, the app's Rune kit, and the generic components and depends on `rune` and `rune-kit` only; its README catalogs the components as atoms, molecules, and organisms. The build plan and every known drift are in `docs/design-system/` (ADR 0013).
 
 - **Theming** (a color, size, radius, type level, opacity, or shadow): edit `DESIGN.md` first, run `cargo run -p xtask -- design-tokens`, lint with `npx -y @google/design.md@0.4.0 lint DESIGN.md`, and commit the spec with the regenerated files. Generated token files change only through the generator.
-- **Building UI**: take every size, color, alpha, and shadow from the crate's tokens, the kit (`kit(dark)`), and `kit.ext::<Extra>()`, and controls from the catalog. A float literal other than `0.0` and `1.0`, a `hex(`, `rgb(`, or `rgba(` call, or a numeric `f32`/`f64` constant in `crates/ui` counts against the off-token ratchet in `xtask verify`, which fails when the count exceeds its baseline (while pages are ported, ADR 0044): after removing some, lower it with `cargo run -p xtask -- off-token` in the same commit.
+- **Building UI**: take every size, color, alpha, and shadow from the crate's tokens, the kit (`kit(dark)`), and `kit.ext::<Extra>()`, and controls from the catalog. A float literal other than `0.0` and `1.0`, a `hex(`, `rgb(`, or `rgba(` call, or a numeric `f32`/`f64` constant in `crates/ui` counts against the off-token ratchet in `xtask verify`, which requires the count to equal its baseline: after removing some, lower it with `cargo run -p xtask -- off-token` in the same commit.
 - **New component**: start from the rune-kit component and style it through its public API. A domain-free piece goes into the crate, one flat file per component: its tier in the doc comment, plain props and callbacks, a headless runtime test of its variants, states, and accessible name, a playground story behind `native-test`, and a README catalog row. A piece that needs app state stays in `crates/ui` and composes crate components. When the right Kit component or tier is unclear, ask before building.
 
 ## Research and verification

@@ -1,7 +1,6 @@
-//! The playground's stories (ADR 0045), in `native-test` builds only: the token scales today, and
-//! a story for each component in the README's catalog as components are rebuilt on Rune. A
-//! `native-test` app mounts them; `--playground "<story>" --snap <path>` captures one with no
-//! window.
+//! The playground's stories (ADR 0045), in `native-test` builds only: the token scales, and a story
+//! for each component in the README's catalog. A `native-test` app mounts them;
+//! `--playground "<story>" --snap <path>` captures one with no window.
 
 mod components;
 #[cfg(test)]

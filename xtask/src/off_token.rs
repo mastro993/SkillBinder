@@ -4,9 +4,9 @@
 //! constructors (ADR 0045), so the ratchet counts every float literal other than `0.0` and `1.0`,
 //! every `hex(`, `rgb(`, and `rgba(` call, and every numeric `f32`/`f64` constant, which would
 //! otherwise hide a literal behind a name. Each is debt: sizes, colors, and alphas come from the
-//! design-system tokens. While pages are ported (ADR 0044) `xtask verify` fails only when the count
-//! exceeds the checked-in baseline; `cargo run -p xtask -- off-token` lowers the baseline after a
-//! change removes some.
+//! design-system tokens. `xtask verify` fails unless the count equals the checked-in baseline, so the
+//! baseline drops with the literals: `cargo run -p xtask -- off-token` lowers it after a change
+//! removes some.
 use anyhow::{Context, bail, ensure};
 use std::{fs, path::Path};
 
@@ -27,14 +27,18 @@ enum Kind {
     Constant,
 }
 
-/// Fails when `crates/ui` has more literals than the baseline records. Fewer passes while pages
-/// are being ported; the cut-over unit restores the equality check.
+/// Fails unless `crates/ui` has exactly as many literals as the baseline records, so a change
+/// that removes literals lowers the baseline in the same commit and leaves no slack behind.
 pub fn verify(root: &Path) -> anyhow::Result<()> {
     let count = count(root)?.len();
     let baseline = baseline(root)?;
     ensure!(
         count <= baseline,
         "crates/ui has {count} off-token literals, more than the {baseline} in {BASELINE}; take the new values from crates/design's tokens (`cargo run -p xtask -- off-token` lists every literal)"
+    );
+    ensure!(
+        count == baseline,
+        "crates/ui has {count} off-token literals, below the baseline of {baseline} in {BASELINE}; run `cargo run -p xtask -- off-token` to lower it"
     );
     Ok(())
 }

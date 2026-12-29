@@ -23,7 +23,7 @@ Run the commands below from the checkout's root. [Launch on the synthetic world]
 2. **Skip a new world's onboarding**, while it isn't running, unless onboarding is what you check. A world is new when `.skillbinder-dev/<name>/` doesn't exist yet or you just used `--fresh`, and it opens on onboarding until this run, or Skip and Continue in its window, finishes it:
 
    ```sh
-   cargo run -p xtask --locked -- dev <name> -- --smoke-test --allow-unported
+   cargo run -p xtask --locked -- dev <name> -- --smoke-test
    ```
 
    It prints `NATIVE_SMOKE_OK` and exits. It imports nothing and adds a Library folder named "Smoke".
@@ -51,7 +51,7 @@ Run the commands below from the checkout's root. [Launch on the synthetic world]
 
 ## Drive
 
-- **MCP:** the `skillbinder-inspector` server in `.mcp.json` drives the `default` world only. The client starts it with the session, before any world runs, so it warns on stderr; its tools (`rune_tree`, `rune_input`, `rune_action`, `rune_wait`, `rune_snap`, and more) answer once the world runs, in JSON text. Missing tools mean the server didn't start at session start: no pinned `rune` on PATH, or `cargo run -q -p xtask` was busy (another build held the cargo lock) or slow (xtask's first build in a fresh checkout). Either way, use the command, which needs no server.
+- **MCP:** the `skillbinder-inspector` server in `.mcp.json` drives the `default` world only. The client starts it with the session, before any world runs, so it says on stderr how to start one; its tools (`rune_tree`, `rune_input`, `rune_action`, `rune_wait`, `rune_snap`, and more) answer once the world runs, in JSON text. Missing tools mean the server didn't start at session start: no pinned `rune` on PATH, or `cargo run -q -p xtask` was busy (another build held the cargo lock) or slow (xtask's first build in a fresh checkout). Either way, use the command, which needs no server.
 - **The command** drives any world, and two at once, since each call names its socket:
 
 ```sh

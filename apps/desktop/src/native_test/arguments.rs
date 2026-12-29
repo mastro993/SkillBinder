@@ -32,7 +32,6 @@ pub(crate) fn parse_launch(
     let mut bundle = None;
     let mut appimage = None;
     let mut mode = NativeMode::Interactive;
-    let mut allow_unported = false;
     let mut playground = None;
     let mut snap = None;
     while let Some(argument) = args.next() {
@@ -70,8 +69,6 @@ pub(crate) fn parse_launch(
             Some("--smoke-test" | "--mcp") => {
                 bail!("Native test modes cannot be combined or repeated")
             }
-            // Skips nothing now that every page is on Rune; cut-over removes it (ADR 0044).
-            Some("--allow-unported") if !allow_unported => allow_unported = true,
             // Rune's `--playground [NAME]`: the story's path, when the next argument isn't a flag.
             Some("--playground") if playground.is_none() => {
                 let story = args.next_if(|next| !next.to_string_lossy().starts_with("--"));
@@ -83,9 +80,6 @@ pub(crate) fn parse_launch(
                 argument.to_string_lossy()
             ),
         }
-    }
-    if allow_unported && !matches!(mode, NativeMode::Smoke { .. }) {
-        bail!("--allow-unported needs --smoke-test");
     }
     if let NativeMode::Smoke { seed } = &mut mode {
         *seed = home.is_none();
@@ -227,7 +221,7 @@ mod tests {
         assert_eq!(parse(&["--data-dir", fixture])?.1, NativeMode::Interactive);
         assert_eq!(parse(&["--data-dir", fixture, "--mcp"])?.1, NativeMode::Mcp);
         assert_eq!(
-            parse(&["--data-dir", fixture, "--smoke-test", "--allow-unported"])?.1,
+            parse(&["--data-dir", fixture, "--smoke-test"])?.1,
             NativeMode::Smoke { seed: true }
         );
         assert_eq!(
@@ -289,8 +283,6 @@ mod tests {
             vec!["--smoke-test"],
             vec!["--mcp", "--smoke-test", "--data-dir", fixture],
             vec!["--mcp", "--mcp", "--data-dir", fixture],
-            vec!["--allow-unported", "--data-dir", fixture],
-            vec!["--mcp", "--allow-unported", "--data-dir", fixture],
             vec!["--home", fixture],
             vec!["--data-dir"],
             vec!["--data-dir", "--mcp"],
