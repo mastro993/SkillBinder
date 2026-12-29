@@ -8,7 +8,7 @@ use super::item::{description, lines, name_chip, title};
 use crate::pages::plugins::install_logos;
 use crate::snapshot_query::PluginEntry;
 use crate::state::{Route, State};
-use rune::{Cursor, El, icon, row};
+use rune::{El, icon, row};
 use rune_kit::{Kit, ListRow};
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::icons::{ARROW_RIGHT, PUZZLE};
@@ -57,7 +57,6 @@ pub(crate) fn view(entry: &PluginEntry, layout: LibraryView, k: &Kit) -> El {
                 .label(skill.slug.as_str())
                 .focusable(true)
                 .press_on_return()
-                .cursor(Cursor::Pointer)
                 .hover_fill(k.c.hover)
                 .on_press(open)
         }
@@ -79,7 +78,6 @@ fn opens_plugin(element: El, plugin: &Plugin) -> El {
     element
         .role("button")
         .label(format!("Open plugin {}", plugin.name))
-        .cursor(Cursor::Pointer)
         .on_press(move |s: &mut State| s.navigate(|nav| nav.go(route.clone())))
 }
 

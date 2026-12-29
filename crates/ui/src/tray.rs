@@ -104,7 +104,10 @@ fn show(s: &State) -> Shown {
                 resend: false,
             },
         },
-        Err(_) => Shown::Unavailable,
+        Err(error) => {
+            log::warn!("The menu bar icon can't show: {error}");
+            Shown::Unavailable
+        }
     }
 }
 

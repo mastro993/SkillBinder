@@ -47,6 +47,30 @@ pub struct Conflict {
     pub remote: ConflictSide,
 }
 
+impl Conflict {
+    /// The choice to keep `side`'s version, made between the versions both sides hold now.
+    pub fn keep(&self, side: Side) -> VersionChoice {
+        VersionChoice {
+            side,
+            local: self.local.version.clone(),
+            remote: self.remote.version.clone(),
+        }
+    }
+}
+
+/// Whose version a Sync keeps of a skill changed on both sides, and the versions the user chose
+/// between, as [`ConflictSide::version`] names them. Once either side holds another, the choice
+/// was made for a version that is gone, and Sync asks again.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VersionChoice {
+    /// The side to keep.
+    pub side: Side,
+    /// This device's version when the choice was made.
+    pub local: String,
+    /// The remote's version when the choice was made.
+    pub remote: String,
+}
+
 /// One side's change to a skill changed on both.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ConflictSide {

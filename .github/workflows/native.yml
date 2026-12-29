@@ -2,8 +2,7 @@ name: Native builds
 
 on:
   push:
-    # The Rune migration's long-lived branch (ADR 0044) until it lands on main.
-    branches: [main, chore/migrate-to-rune]
+    branches: [main]
   workflow_dispatch:
   # release.yml and nightly.yml run it again on the commit they ship.
   workflow_call:
@@ -65,14 +64,36 @@ jobs:
       - name: Exercise native renderer on macOS
         if: runner.os == 'macOS'
         timeout-minutes: 2
-        run: target/${{ matrix.target-dir }}debug/skillbinder --smoke-test --allow-unported --data-dir "$RUNNER_TEMP/native-smoke"
+        run: target/${{ matrix.target-dir }}debug/skillbinder --smoke-test --data-dir "$RUNNER_TEMP/native-smoke"
       - name: Exercise native renderer on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $process = Start-Process target/debug/skillbinder.exe -ArgumentList @('--smoke-test', '--allow-unported', '--data-dir', "$env:RUNNER_TEMP/native-smoke") -PassThru -NoNewWindow
+          $process = Start-Process target/debug/skillbinder.exe -ArgumentList @('--smoke-test', '--data-dir', "$env:RUNNER_TEMP/native-smoke") -PassThru -NoNewWindow
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Native smoke timed out' }
           if ($process.ExitCode -ne 0) { throw "Native smoke failed: $($process.ExitCode)" }
+      # The inspector's own command, built from the revision the workspace pins. The Intel job
+      # leaves it out: it would only build xtask a second time to drive the same code.
+      - name: Read the pinned Rune revision
+        if: ${{ !matrix.target }}
+        id: rune
+        shell: bash
+        run: echo "rev=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - name: Cache the rune command
+        if: ${{ !matrix.target }}
+        id: rune-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.rune-cli
+          key: rune-cli-${{ steps.rune.outputs.rev }}-rust-1.100.0-${{ runner.os }}
+      - name: Install the rune command
+        if: ${{ !matrix.target && steps.rune-cache.outputs.cache-hit != 'true' }}
+        # Not in Bash on Windows, whose own link.exe hides the MSVC linker.
+        run: cargo install --git https://github.com/anomalyco/rune --rev ${{ steps.rune.outputs.rev }} --locked --root "$HOME/.rune-cli" rune-cli
+      - name: Drive the app through Rune's inspector
+        if: ${{ !matrix.target && runner.os != 'Linux' }}
+        timeout-minutes: 10
+        run: cargo run -p xtask --locked -- mcp-smoke target/debug/skillbinder "$HOME/.rune-cli/bin/rune"
       - name: Exercise Linux X11 and Wayland
         if: runner.os == 'Linux'
         run: |

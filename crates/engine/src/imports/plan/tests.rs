@@ -24,6 +24,11 @@ fn a_source_that_changed_since_the_scan_is_left_out_of_the_plan() {
     let found = source(&directory);
     assert!(plannable(&found).unwrap().is_some(), "unchanged source");
 
+    // Windows tells directories apart by when they were created, and two made within one tick of
+    // its clock, at most 15.6 ms, share that time.
+    if cfg!(windows) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     // The replacement exists beside the original before it takes its place, so the file
     // system cannot hand it the original's freed inode, as Linux does on a delete and recreate.
     let replacement = directory.with_file_name("replacement");

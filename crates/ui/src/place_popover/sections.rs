@@ -67,7 +67,8 @@ pub(super) fn view(s: &State, places: &SkillPlaces, k: &Kit) -> El {
         .w_full()
         .max_h(POPOVER_LIST_MAX_HEIGHT)
         .gap(space::SM)
-        .scroll(ScrollSpec::default());
+        .scroll(ScrollSpec::default())
+        .scroll_edge_fade(space::XL);
     for (index, place) in places.workspaces.iter().enumerate() {
         if index > 0 {
             list = list.child(el().w_full().h(1.0).fill(k.c.border_muted));

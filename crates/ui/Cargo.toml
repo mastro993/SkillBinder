@@ -12,6 +12,7 @@ native-test = ["skillbinder-design/native-test"]
 [dependencies]
 async-channel.workspace = true
 chrono.workspace = true
+log.workspace = true
 rune.workspace = true
 rune-kit.workspace = true
 skillbinder-client.workspace = true

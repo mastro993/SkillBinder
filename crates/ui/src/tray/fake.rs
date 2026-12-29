@@ -16,6 +16,8 @@ struct Seen {
     menu: Vec<TrayItem>,
     icon: Option<TrayIcon>,
     host: Option<bool>,
+    /// Whether the system refuses to show an icon.
+    refuses: bool,
     menu_on_primary_click: bool,
     events: Option<Arc<Events>>,
 }
@@ -29,6 +31,7 @@ impl Default for Seen {
             icon: None,
             // As on macOS, where the status item shows from the start.
             host: Some(true),
+            refuses: false,
             menu_on_primary_click: false,
             events: None,
         }
@@ -43,6 +46,11 @@ impl FakeTray {
         tray
     }
 
+    /// Whether the system refuses to show an icon from now on.
+    pub(crate) fn refuse(&self, refuses: bool) {
+        self.seen().refuses = refuses;
+    }
+
     fn seen(&self) -> MutexGuard<'_, Seen> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -51,6 +59,9 @@ impl FakeTray {
         let fake = self.clone();
         Box::new(move |spec: TraySpec, events| {
             let mut seen = fake.seen();
+            if seen.refuses {
+                return Err(TrayError::Unsupported);
+            }
             seen.up += 1;
             seen.sent += 1;
             seen.menu = spec.menu;

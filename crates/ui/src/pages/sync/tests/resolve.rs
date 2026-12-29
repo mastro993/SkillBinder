@@ -92,8 +92,11 @@ fn the_choices_still_count_when_a_check_fails_while_it_is_open() {
         let sync = &world.rt.state.snapshot.sync;
         window.pages.sync.choices.answers(&sync.conflicts)
     });
-    let choices = choices.map(|choices| choices.into_iter().collect::<Vec<_>>());
-    let expected = [("pdf", Side::Local), ("sql", Side::Remote)];
-    let expected = expected.map(|(slug, side)| (slug.to_owned(), side));
-    assert_eq!(choices, Some(expected.to_vec()));
+    // Each goes with the versions it was made between, which the engine compares with what it
+    // fetches.
+    let expected = [Side::Local, Side::Remote];
+    let conflicts = conflicted().sync.conflicts;
+    let expected = conflicts.iter().zip(expected);
+    let expected = expected.map(|(conflict, side)| (conflict.slug.clone(), conflict.keep(side)));
+    assert_eq!(choices, Some(expected.collect()));
 }

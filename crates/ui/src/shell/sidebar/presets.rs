@@ -76,6 +76,7 @@ pub(super) fn section(
         let name = shown.name(&preset.id, &preset.name);
         let row = preset_row(preset, name, active.as_ref(), count(&preset.id), drag, k)
             .offset(0.0, shown.order.offset(&preset.id, slot));
+        let row = shown.order.grabbed(&preset.id, row);
         preset_menu::wrap(s, preset, index, movable.len(), row, k, layer)
     };
     let stored = |name: &str| movable.iter().any(|preset| preset.name == name.trim());

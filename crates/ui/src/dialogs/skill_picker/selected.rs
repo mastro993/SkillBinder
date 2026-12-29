@@ -65,6 +65,7 @@ pub(super) fn view(s: &State, picker: &SkillPicker, place: &Resolved, k: &Kit) -
             .shrink()
             .min_h(0.0)
             .scroll(ScrollSpec::default())
+            .scroll_edge_fade(space::XL)
             .child(
                 col()
                     .w_full()

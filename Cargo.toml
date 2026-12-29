@@ -45,8 +45,8 @@ ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 minisign = { version = "0.10", default-features = false }
 minisign-verify = "0.3"
 rustix = { version = "1.1.5", features = ["fs", "process"] }
-# Tells a Windows quit at logoff or shutdown, which must not start an app update (spec rule 12),
-# and edits the user's PATH for the command line tool (ADR 0024).
+# Reads the Windows build number for the log, and edits the user's PATH for the command line tool
+# (ADR 0024).
 winsafe = { version = "0.0.29", default-features = false, features = ["advapi", "user"] }
 # Carries a command's requests, replies, and answers between the socket and the app (ADR 0022).
 async-channel = "2.5"

@@ -48,13 +48,13 @@ What drifts is named in each row.
 
 ## Reinvented
 
-Each of these is hand-built although GPUI Kit provides it.
+Each of these is hand-built although Kit provides it.
 
 | Hand-built | Kit | Absorbed by |
 | --- | --- | --- |
 | Round check on agent tiles: `onboarding/agents/tile.rs:63-90,133-155` | Checkbox | Checkbox. **Done** (#137) |
 | `empty_state` at `library_filters.rs:238` | Empty | EmptyState. **Done** (#138) |
-| Avatar overlap at `library_avatars.rs:84-137` | AvatarGroup | AvatarStack. **Done** (#139) on Kit's Avatar: AvatarGroup shows `⋯` rather than `+N`, and lays out with negative margins, which GPUI sizes as zero wide |
+| Avatar overlap at `library_avatars.rs:84-137` | AvatarGroup | AvatarStack. **Done** (#139) on Kit's Avatar: AvatarGroup shows `⋯` rather than `+N`, and lays out with negative margins, which take no width |
 | Dividers (see Scattered) | Separator | Separator |
 | `dot` at `sidebar_row.rs:255` | Badge dot | StatusGlyph / Count |
 | All agents switch at `place_popover/sections.rs:268-312` | Switch | Kit Switch at the call site (slice 4). Kept (#138) on Kit's base switch, which it already is: Kit's component switch makes its own focus handle, and the popover's arrow keys move through the handles it keys for each control |

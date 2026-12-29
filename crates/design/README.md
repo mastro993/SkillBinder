@@ -10,7 +10,7 @@ SkillBinder's design system: the tokens, the app's Rune kit, and feature metrics
 
 ## Catalog
 
-Components are rebuilt on Rune as pages are ported. Each rebuilt component adds its row: its story's path first, then its tier (atom, molecule, or organism), purpose, and main props. `cargo test -p skillbinder-design --features native-test` fails while a row names a story the playground lacks.
+Each component has a row: its story's path first, then its tier (atom, molecule, or organism), purpose, and main props. `cargo test -p skillbinder-design --features native-test` fails while a row names a story the playground lacks.
 
 | Story | Tier | Purpose | Main props |
 | --- | --- | --- | --- |

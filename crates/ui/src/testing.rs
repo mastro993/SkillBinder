@@ -9,7 +9,7 @@ use crate::commands::Commands;
 use crate::state::{Launch, State, app_on};
 use crate::tray::fake::FakeTray;
 use rune::rune_json::Value;
-use rune::{Env, Key, KeyEvent, Mods, Runtime};
+use rune::{Cursor, Env, Key, KeyEvent, Mods, Runtime};
 use skillbinder_client::Client;
 use skillbinder_engine::{Engine, EngineConfig, GitSearch, Logger};
 use skillbinder_proto::{AppSnapshot, PreviewState};
@@ -42,7 +42,12 @@ type Configure = fn(&mut EngineConfig);
 impl World {
     /// The app showing what its engine publishes.
     pub(crate) fn live() -> Self {
-        Self::new(None, Launch::Window, FakeTray::default())
+        Self::live_with(FakeTray::default())
+    }
+
+    /// [`World::live`], its icon shown by `tray`.
+    pub(crate) fn live_with(tray: FakeTray) -> Self {
+        Self::new(None, Launch::Window, tray)
     }
 
     /// The app showing what its engine publishes, on an engine `configure` changed.
@@ -178,6 +183,7 @@ impl World {
         let app = app_on(client, snapshots, launch, on_quit, tray.show_icon());
         let commands = Commands::new(app.handle());
         let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));
+        rt.enable_key_warnings();
         rt.frame(FRAME);
         Self {
             rt,
@@ -209,8 +215,12 @@ impl World {
         self.quits.load(Ordering::SeqCst)
     }
 
+    /// The next frame, which fails on siblings Rune can't tell apart: a page whose elements come
+    /// and go keys them, or the others lose their focus and state.
     pub(crate) fn frame(&mut self) {
         self.rt.frame(FRAME);
+        let warnings = self.rt.key_warnings().unwrap_or_default();
+        assert!(warnings.is_empty(), "{}", warnings.join("\n"));
     }
 
     /// Frames until `seconds` have passed on the window's clock.
@@ -250,6 +260,16 @@ impl World {
             mods: Mods::NONE,
         });
         self.frame();
+    }
+
+    /// The cursor with the pointer over the middle of the element keyed `key`.
+    pub(crate) fn cursor_over(&mut self, key: &str) -> Cursor {
+        let Some((x, y)) = self.rt.find(key) else {
+            panic!("{key} is not on screen");
+        };
+        self.rt.pointer_move(x, y);
+        self.frame();
+        self.rt.cursor()
     }
 
     /// Whether the element keyed `key` shows, and is not on its way out.

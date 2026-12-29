@@ -8,7 +8,7 @@ use crate::activity::Activity;
 use crate::presets::active_fill;
 use crate::state::Change;
 use crate::testing::World;
-use rune::Key;
+use rune::{Cursor, Key};
 use skillbinder_design::kit::kit;
 
 fn fill_of(world: &World, key: &str) -> Option<rune::Color> {
@@ -134,6 +134,24 @@ fn a_refused_rename_shows_the_stored_name_and_why() {
         "the stored name shows again"
     );
     assert!(world.shows_text("Preset names must be unique."));
+}
+
+#[test]
+fn a_dragged_preset_shows_a_closed_hand_until_it_is_released() {
+    let mut world = World::live();
+    let work = row_key(&create_preset(&mut world, "Work"));
+    assert_eq!(world.cursor_over(&work), Cursor::Pointer);
+    let Some((x, y)) = world.rt.find(&work) else {
+        panic!("the row is not on screen");
+    };
+    world.rt.pointer_down(x, y);
+    world.frame();
+    world.rt.pointer_move(x, y + 20.0);
+    world.frame();
+    assert_eq!(world.rt.cursor(), Cursor::Grabbing);
+    world.rt.pointer_up(x, y + 20.0);
+    world.frame();
+    assert_eq!(world.cursor_over(&work), Cursor::Pointer);
 }
 
 #[test]

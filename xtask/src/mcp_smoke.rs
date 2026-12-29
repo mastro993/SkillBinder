@@ -253,12 +253,14 @@ fn exercise(rpc: &mut Rpc, world: &Path) -> anyhow::Result<()> {
 }
 
 /// Runs `test-controls`' `hold-toast`. An action names the tree's revision, so on a screen that
-/// changed since it is refused as stale; it reads the tree again and retries once.
+/// changed since it is refused as stale; it reads the tree again and retries once. Unlike
+/// the inputs here, it waits for no new frame: the action changes only a description, and on
+/// Windows and Wayland Rune presents no frame whose pixels are the ones shown.
 fn hold_toast(rpc: &mut Rpc) -> anyhow::Result<()> {
     let mut attempts = 0;
     loop {
         let revision = rpc.tool("rune_tree", json!({}))?["revision"].clone();
-        let action = json!({"revision":revision,"key":"test-controls","action":"custom","customId":"hold-toast"});
+        let action = json!({"revision":revision,"key":"test-controls","action":"custom","customId":"hold-toast","awaitFrame":false});
         match rpc.call("rune_action", action)? {
             Ok(_) => return Ok(()),
             Err(error) if error.contains("stale") && attempts == 0 => attempts += 1,

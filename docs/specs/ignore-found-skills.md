@@ -87,7 +87,7 @@ The Import skills dialog changes as the prototype shows: [`docs/design/ignore-sk
 
 ## Design
 
-This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says where the Rune port realizes the dialog's part.
+This design shipped before the app moved to Rune ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says where the Rune port realizes the dialog's part.
 
 ```mermaid
 flowchart LR

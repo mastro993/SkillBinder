@@ -139,10 +139,16 @@ fn conflicted() -> AppSnapshot {
         changed("pdf", ChangeKind::Changed, Some(Reason::Updated)),
     ];
     sync.conflicts = ["pdf", "sql"]
-        .map(|slug| Conflict {
-            slug: slug.into(),
-            local: side(ChangeKind::Changed, None),
-            remote: side(ChangeKind::Removed, Some("Mac Studio")),
+        .map(|slug| {
+            let held = |side: ConflictSide, by: &str| ConflictSide {
+                version: format!("{slug} {by}"),
+                ..side
+            };
+            Conflict {
+                slug: slug.into(),
+                local: held(side(ChangeKind::Changed, None), "here"),
+                remote: held(side(ChangeKind::Removed, Some("Mac Studio")), "there"),
+            }
         })
         .to_vec();
     snapshot
@@ -208,10 +214,13 @@ fn resolve_needs_a_version_of_exactly_the_skills_changed_on_both_sides() {
     ) else {
         panic!("every conflict has a choice");
     };
+    let conflicts = &snapshot.sync.conflicts;
+    let expected = conflicts.iter().zip([Side::Local, Side::Remote]);
+    let expected = expected.map(|(conflict, side)| (conflict.slug.clone(), conflict.keep(side)));
     assert_eq!(
         chosen,
-        choices(&[("pdf", Side::Local), ("sql", Side::Remote)]),
-        "names compare ignoring case"
+        expected.collect(),
+        "names compare ignoring case, and each choice names the versions the last check found"
     );
     assert_eq!(
         planned(plan_resolve(&snapshot, &choices(&[("pdf", Side::Local)]))),

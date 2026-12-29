@@ -54,7 +54,10 @@ impl Client {
     /// Syncs a library both sides changed, keeping the side `chosen` for each skill changed on
     /// both, publishing it as a running Sync, then scans again, since it may rewrite your agents'
     /// copies.
-    pub async fn resolve_sync(&self, chosen: BTreeMap<String, Side>) -> AppResult<SyncSnapshot> {
+    pub async fn resolve_sync(
+        &self,
+        chosen: BTreeMap<String, VersionChoice>,
+    ) -> AppResult<SyncSnapshot> {
         self.publish_syncing(Some(SyncAction::Sync));
         let resolved = self.shared.engine.resolve_sync(chosen).await;
         self.spawn_scan();

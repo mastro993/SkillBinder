@@ -9,7 +9,7 @@ skills-lock.json linguist-generated
 /clippy.toml linguist-generated
 # Design tokens `cargo run -p xtask -- design-tokens` generates from DESIGN.md.
 crates/design/src/tokens.rs linguist-generated
-crates/design/themes/skillbinder.json linguist-generated
+crates/design/src/kit.rs linguist-generated
 fixtures/baseline/** linguist-generated
 # Prototype bundles the kit's inliner builds from docs/design/**/source/, and the icon block its
 # generator writes from assets/. Agents edit the sources, never these.
@@ -24,3 +24,4 @@ assets/**/*.json -linguist-vendored
 # The repository's own skill for running the app: agents write it, so the size check covers it.
 .agents/skills/skillbinder-dev/** -linguist-vendored
 LICENSE linguist-vendored
+THIRD_PARTY_LICENSES.txt linguist-vendored

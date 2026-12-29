@@ -1,5 +1,6 @@
+use super::State;
 use crate::testing::World;
-use rune::{CloseResponse, QuitReason};
+use rune::{CloseResponse, QuitReason, Tx};
 use skillbinder_proto::command_line::Request;
 
 #[test]
@@ -8,6 +9,30 @@ fn quitting_runs_the_quit_hook_once() {
     world.rt.request_quit(QuitReason::User);
     world.rt.request_quit(QuitReason::User);
     assert_eq!(world.quits(), 1);
+}
+
+// The headless runtime has no native window to fail, so these hand over what Rune would report.
+
+#[test]
+fn a_launch_window_that_cannot_open_quits_the_app_as_failed_once() {
+    let mut world = World::live();
+    world.rt.state.opening = true;
+    let failed = |s: &mut State, tx: &mut Tx| super::window_failed(s, "no display".into(), tx);
+    world.rt.update(move |s, tx| assert!(failed(s, tx)));
+    assert_eq!(world.quits(), 1);
+    assert_eq!(world.rt.state.open_failed(), Some("no display"));
+    world.rt.update(move |s, tx| assert!(!failed(s, tx)));
+    assert_eq!(world.quits(), 1);
+}
+
+#[test]
+fn a_window_that_cannot_open_after_launch_leaves_the_app_running() {
+    let mut world = World::background();
+    world.rt.update(|s, tx| {
+        assert!(!super::window_failed(s, "no display".to_owned(), tx));
+    });
+    assert_eq!(world.quits(), 0);
+    assert_eq!(world.rt.state.open_failed(), None);
 }
 
 #[test]

@@ -223,10 +223,12 @@ fn block(section: Section, groups: Vec<Group>, labeled: bool, k: &Kit) -> El {
                 k,
             ))
     });
-    let groups = groups
-        .into_iter()
-        .enumerate()
-        .map(|(index, group)| card(&format!("{key}-{index}"), group, k));
+    // Keyed by title, which one group of a section may lack: a search drops groups and the MCP
+    // server arrives late, and the others must keep their focus.
+    let groups = groups.into_iter().map(|group| {
+        let name = group.title.unwrap_or("rows");
+        card(&format!("{key}-group-{name}"), group, k)
+    });
     col()
         .key(key)
         .w_full()
@@ -241,8 +243,8 @@ fn block(section: Section, groups: Vec<Group>, labeled: bool, k: &Kit) -> El {
         )
 }
 
-/// A group keyed `key`: its title and description, then its rows in a card, or what it shows with
-/// none.
+/// A group keyed `key`: its title and description, then its rows in a card keyed `{key}-card`, or
+/// what it shows with none.
 fn card(key: &str, group: Group, k: &Kit) -> El {
     let Group {
         title,
@@ -264,8 +266,9 @@ fn card(key: &str, group: Group, k: &Kit) -> El {
         .map(|empty| col().w_full().padding(space::LG).child(empty));
     let rows = rows.into_iter().map(|row| row.build(k)).chain(empty);
     col()
+        .key(key)
         .w_full()
         .gap(space::SM)
         .children(head)
-        .child(card_list(rows, k).key(key))
+        .child(card_list(rows, k).key(format!("{key}-card")))
 }

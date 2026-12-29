@@ -89,6 +89,7 @@ fn ready(s: &State, dialog: &ImportSkills, found: &FoundImport, k: &Kit) -> El {
         .shrink()
         .min_h(0.0)
         .scroll(ScrollSpec::default())
+        .scroll_edge_fade(space::XL)
         .child(
             col()
                 .px(space::XL)

@@ -17,13 +17,10 @@ pub(crate) fn run(root: &Path, args: impl IntoIterator<Item = OsString>) -> anyh
     let name = parse(args)?;
     let socket = dev::inspector_socket(&dev::world(root, &name))?;
     // A client starts its servers before an agent launches a world, and the adapter connects
-    // on each call, so its tools answer once the world runs.
-    if !socket.exists() {
-        eprintln!(
-            "Nothing listens on {} yet; start the {name} world with `cargo run -p xtask -- dev {name} -- --mcp`.",
-            socket.display()
-        );
-    }
+    // on each call. Whether a world runs is not checked: a Windows named pipe has no file to see.
+    eprintln!(
+        "The tools answer while the {name} world runs; start it with `cargo run -p xtask -- dev {name} -- --mcp`."
+    );
     let status = adapter(&socket)?;
     if !status.success() {
         std::process::exit(status.code().unwrap_or(1));

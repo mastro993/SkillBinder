@@ -99,6 +99,7 @@ const POLICY: &[(&str, &[&str], &[&str])] = &[
         &[
             "async-channel",
             "chrono",
+            "log",
             "rune",
             "rune-kit",
             "skillbinder-client",

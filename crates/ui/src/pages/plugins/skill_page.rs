@@ -9,7 +9,7 @@ use crate::pages::library::reveal;
 use crate::shell::Page;
 use crate::snapshot_query::library_twin;
 use crate::state::{Route, State};
-use rune::{Cursor, El, Icon, Tx, col, el, icon, row, text};
+use rune::{El, Icon, Tx, col, el, icon, row, text};
 use rune_kit::Kit;
 use skillbinder_design::breadcrumb::{breadcrumb, crumb};
 use skillbinder_design::chip::{ChipTone, chip};
@@ -91,7 +91,6 @@ fn outline(key: &str, art: &'static Icon, label: String, k: &Kit) -> El {
         .label(label)
         .focusable(true)
         .press_on_return()
-        .cursor(Cursor::Pointer)
         .hover_fill(k.c.hover)
 }
 

@@ -4,7 +4,7 @@
 
 use crate::dialogs::copies_review::{self, open_skill};
 use crate::state::State;
-use rune::{Cursor, El};
+use rune::El;
 use rune_kit::Kit;
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::icons::{ALERT_CIRCLE, UPLOAD_CIRCLE};
@@ -88,7 +88,6 @@ pub(crate) fn unsettled(s: &State, id: &SkillId, k: &Kit) -> Option<El> {
     .role("button")
     .focusable(true)
     .press_on_return()
-    .cursor(Cursor::Pointer)
     .on_press(move |s: &mut State| open_skill(s, &skill));
     Some(glyph)
 }

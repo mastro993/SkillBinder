@@ -4,9 +4,9 @@
 
 use crate::place_popover::tile_group;
 use crate::state::State;
-use rune::{Color, Cursor, El};
+use rune::{Color, El};
+use rune_kit::Kit;
 use rune_kit::headless::Button;
-use rune_kit::{FocusRingMetrics, Kit};
 use skillbinder_proto::SkillId;
 
 pub(crate) struct Opener {
@@ -36,22 +36,14 @@ impl Opener {
             .expanded(self.open)
             .aria_disabled(self.inert)
             .on_press(press);
-        let ring = k
-            .metrics
-            .focus_ring
-            .unwrap_or_else(|| FocusRingMetrics::kit(k));
         let fill = match self.open {
             true => k.c.hover,
             false => k.c.page.alpha(0.0),
         };
-        let shown = k
-            .focus_ring(button.build(), ring.width, ring.offset)
+        let shown = button
+            .build()
             .radius(self.corners)
             .fill(fill)
-            .cursor(match self.inert {
-                true => Cursor::Default,
-                false => Cursor::Pointer,
-            })
             .key(self.key)
             .shrink()
             .min_w(0.0);

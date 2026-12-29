@@ -49,11 +49,15 @@ impl Engine {
         .await
     }
     /// Syncs a library both sides changed, keeping the side `chosen` for each skill changed on
-    /// both (ADR 0039); refuses unless every such skill has one.
-    pub async fn resolve_sync(&self, chosen: BTreeMap<String, Side>) -> AppResult<SyncSnapshot> {
+    /// both (ADR 0039); refuses unless every such skill has one, made for the versions both sides
+    /// still hold.
+    pub async fn resolve_sync(
+        &self,
+        chosen: BTreeMap<String, VersionChoice>,
+    ) -> AppResult<SyncSnapshot> {
         let subject = chosen
             .iter()
-            .map(|(slug, side)| ("choice", format!("{slug} {}", side.word())))
+            .map(|(slug, choice)| ("choice", format!("{slug} {}", choice.side.word())))
             .collect();
         self.action(Action::ResolveSync, subject, |engine| async move {
             engine
@@ -92,7 +96,7 @@ impl State {
     pub(crate) fn synchronize(
         &mut self,
         action: SyncAction,
-        chosen: &BTreeMap<String, Side>,
+        chosen: &BTreeMap<String, VersionChoice>,
     ) -> AppResult<SyncSnapshot> {
         self.require_recovered()?;
         let remote: Option<RemoteConfig> = self.setting("remote")?.flatten();

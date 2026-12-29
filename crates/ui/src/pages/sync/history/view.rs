@@ -46,7 +46,11 @@ pub(in crate::pages::sync) fn view(s: &State, history: &History, k: &Kit) -> Opt
             .child(row().px(space::XXS).child(heading))
             .child(card_list(changes, k))
     });
-    let days = col().w_full().gap(space::MD).children(days);
+    let days = col()
+        .key("sync-days")
+        .w_full()
+        .gap(space::MD)
+        .children(days);
     let more = history.next.as_ref().map(|_| {
         let button = match history.more {
             Some(_) => working("Show more", k),
@@ -58,7 +62,7 @@ pub(in crate::pages::sync) fn view(s: &State, history: &History, k: &Kit) -> Opt
             .on_press(show_more)
             .build(k)
             .key("sync-history-more");
-        row().pt(space::XXS).child(button)
+        row().key("sync-history-foot").pt(space::XXS).child(button)
     });
     let blocks = [days].into_iter().chain(more);
     Some(section("sync-history-title", "History", blocks, k).key("sync-history"))

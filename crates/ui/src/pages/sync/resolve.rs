@@ -3,7 +3,7 @@
 
 use super::page;
 use crate::state::State;
-use skillbinder_proto::{Conflict, Side};
+use skillbinder_proto::{Conflict, Side, VersionChoice};
 use std::collections::BTreeMap;
 
 /// The side chosen for each skill changed on both sides, by slug, for the conflicts it was made
@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 pub(super) struct Choices {
     /// Each conflict's slug and both sides' versions, as the choices were made for them.
     conflicts: Vec<(String, String, String)>,
-    chosen: BTreeMap<String, Side>,
+    chosen: BTreeMap<String, VersionChoice>,
 }
 
 impl Choices {
@@ -37,11 +37,13 @@ impl Choices {
     /// Chooses `side` for `slug`, one of the `conflicts` shown.
     fn choose(&mut self, conflicts: &[Conflict], slug: &str, side: Side) {
         self.follow(conflicts);
-        self.chosen.insert(slug.to_owned(), side);
+        if let Some(conflict) = conflicts.iter().find(|conflict| conflict.slug == slug) {
+            self.chosen.insert(slug.to_owned(), conflict.keep(side));
+        }
     }
 
     pub(super) fn of(&self, slug: &str) -> Option<Side> {
-        self.chosen.get(slug).copied()
+        self.chosen.get(slug).map(|choice| choice.side)
     }
 
     /// Whether every one of `conflicts` has a choice.
@@ -50,8 +52,11 @@ impl Choices {
     }
 
     /// What a Sync answers `conflicts` with, while there are any; the engine refuses one that
-    /// leaves a skill without a side.
-    pub(super) fn answers(&self, conflicts: &[Conflict]) -> Option<BTreeMap<String, Side>> {
+    /// leaves a skill without a side, or was chosen between versions that changed since.
+    pub(super) fn answers(
+        &self,
+        conflicts: &[Conflict],
+    ) -> Option<BTreeMap<String, VersionChoice>> {
         (!conflicts.is_empty()).then(|| self.chosen.clone())
     }
 }

@@ -77,7 +77,7 @@ Surfaces: the onboarding frame and its steps; the Import skills dialog with a Do
 
 ## Design
 
-This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says how the Rune port realizes it.
+This design shipped before the app moved to Rune ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says how the Rune port realizes it.
 
 ```mermaid
 flowchart LR

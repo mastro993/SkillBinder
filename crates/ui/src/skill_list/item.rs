@@ -4,7 +4,7 @@
 use super::{Fit, marks::marks};
 use crate::place_popover::tile_group;
 use crate::state::{Route, State};
-use rune::{Cursor, El, col, row, text};
+use rune::{El, col, row, text};
 use rune_kit::{Kit, ListRow};
 use skillbinder_design::chip::{ChipTone, chip};
 use skillbinder_design::library::NAME_CHIP_SHARE;
@@ -83,7 +83,6 @@ pub(crate) fn view(s: &State, item: Item, fit: Fit, k: &Kit) -> El {
             .label(skill.id.as_str())
             .focusable(true)
             .press_on_return()
-            .cursor(Cursor::Pointer)
             .hover_fill(k.c.hover)
             .hover_group_shared(tile_group(&skill.id))
             .on_press(open),

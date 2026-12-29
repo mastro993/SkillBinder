@@ -12,7 +12,7 @@ The log, `logs/skillbinder.log` in application data, doesn't say what happened o
 - Timestamps in Unix seconds, no level, no area, and no start-of-run line.
 - No trail: installs, updates, Sync, and copy writes leave no line, so what came before a failure cannot be rebuilt.
 - The UI's `Diagnostic <id>` points at a line that only repeats the message the user already saw. 245 sites discard the cause with `map_err(|_| …)`.
-- The desktop's own failures go to stderr, which is lost when the app starts from Finder or the menu bar, and GPUI's and Kit's `log` records are dropped.
+- The desktop's own failures go to stderr, which is lost when the app starts from Finder or the menu bar, and the UI toolkit's `log` records are dropped.
 
 ## Outcome
 

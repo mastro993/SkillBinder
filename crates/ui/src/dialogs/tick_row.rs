@@ -3,7 +3,7 @@
 //! does. The checkbox is what the keyboard and assistive technology reach.
 
 use crate::state::State;
-use rune::{Cursor, El, row};
+use rune::{El, row};
 use rune_kit::Kit;
 use skillbinder_design::library::{ROW_GAP, ROW_PADDING_X, ROW_PADDING_Y};
 use skillbinder_design::tokens::opacity;
@@ -23,9 +23,6 @@ pub(super) fn tick_row(
         .children(parts);
     match press {
         None => drawn.opacity(opacity::INACTIVE),
-        Some(press) => drawn
-            .cursor(Cursor::Pointer)
-            .hover_fill(k.c.hover)
-            .on_press(press),
+        Some(press) => drawn.hover_fill(k.c.hover).on_press(press),
     }
 }

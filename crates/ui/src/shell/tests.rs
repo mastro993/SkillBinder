@@ -1,7 +1,7 @@
 use crate::snapshot_query::fixture::Fixture;
 use crate::state::{Nav, Route};
 use crate::testing::World;
-use rune::ChromeInsets;
+use rune::{ChromeInsets, Cursor};
 use skillbinder_proto::{SkillId, WorkspaceId};
 
 /// The holds a native check runs exist only in `native-test` builds (ADR 0046).
@@ -68,4 +68,18 @@ fn a_long_error_reads_across_its_notice() {
         .find(|e| e.key.as_deref() == Some("global-error"));
     let width = notice.map(|notice| notice.rect[2]);
     assert_eq!(width, Some(skillbinder_design::page::NOTICE_WIDTH));
+}
+
+#[test]
+fn the_hand_shows_over_every_control_a_press_runs_and_the_arrow_over_a_disabled_one() {
+    let mut world = World::showing(Fixture::new().skill("pdf", "Read PDFs.", None).build());
+    for key in ["nav-library", "library-filter-all", "skill-row-pdf"] {
+        assert_eq!(world.cursor_over(key), Cursor::Pointer, "{key}");
+    }
+    let disabled = "library-check-updates-needs-git";
+    assert!(world.disabled(disabled));
+    assert_eq!(world.cursor_over(disabled), Cursor::Default);
+    world.rt.click("nav-settings");
+    world.frame();
+    assert_eq!(world.cursor_over("settings-search"), Cursor::Text);
 }
