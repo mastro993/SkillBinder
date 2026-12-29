@@ -175,7 +175,7 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
 ## Acceptance
 
 1. Each state in the States table shows the title, line, glyph, and main action of Y2. Last checked reads as relative time.
-2. Push, Pull, Sync, and Check now spin while running, make the rest of the page inactive, and end with Y7's toast.
+2. Push, Pull, Sync, and Check now spin while running, make the rest of the page inactive but for opening and closing History's rows, and end with Y7's toast.
 3. Disconnect asks first, and leaves the library and the remote unchanged.
 4. Rename this device changes the remote facts line and the device in the next commit. Change branch rechecks the remote.
 5. A Push of an import, an update, and a hand edit writes one commit that `git log` shows as `<device>: add …, update …, update …`, with a `SkillBinder-Device` trailer and three `SkillBinder-Skill` trailers.

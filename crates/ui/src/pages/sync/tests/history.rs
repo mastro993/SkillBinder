@@ -96,6 +96,19 @@ fn an_opened_change_offers_restore_or_bring_back_and_marks_the_current_version()
 }
 
 #[test]
+fn a_change_still_opens_while_an_action_runs_with_its_restore_inactive() {
+    let mut running = connected(SyncState::Synced);
+    running.syncing = Some(skillbinder_proto::SyncAction::Push);
+    let mut world = sync(running);
+    read(&mut world, page(two_days(), None));
+    click(&mut world, "sync-change-old-head");
+    assert!(world.has_state("sync-change-old-head", "expanded"));
+    assert!(world.disabled("sync-restore-old-pdf"));
+    click(&mut world, "sync-change-old-head");
+    assert!(!world.shows("sync-restore-old-pdf"), "it closes");
+}
+
+#[test]
 fn a_merge_says_what_it_kept_and_restores_the_version_it_did_not() {
     let mut merge = change("merge", Some(DEVICE), vec![edit("docx")]);
     let choice = |slug: &str, side, device: &str, unpicked: Option<&str>| Choice {
