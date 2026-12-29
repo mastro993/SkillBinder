@@ -67,7 +67,7 @@ The pages change as the prototype shows: [`docs/design/found-skills-on-pages/pro
 
 ## Design
 
-This design shipped in the frozen build, before the Rune migration ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says where its parts are now.
+This design shipped before the app moved to Rune ([ADR 0044](../adr/0044-the-rune-migration-rewrites-the-ui-in-place.md)). [The Rune build](#the-rune-build) says where its parts are now.
 
 ```mermaid
 flowchart LR

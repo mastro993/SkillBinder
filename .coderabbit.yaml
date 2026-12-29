@@ -101,7 +101,7 @@ reviews:
     - path: "crates/proto/**"
       instructions: |
         Shared IDs, typed inputs and results, immutable snapshots, and safe structured errors.
-        No I/O, SQLite, Git, or GPUI dependencies. Domain vocabulary must match
+        No I/O, SQLite, Git, or Rune dependencies. Domain vocabulary must match
         docs/agents/domain.md. Invariants are documented beside their owning types. Safe errors
         carry category, recovery action, retryability, and diagnostic identity without leaking
         home paths or credentials.
@@ -131,11 +131,12 @@ reviews:
         filesystem, SQLite, or Git access.
     - path: "crates/ui/**"
       instructions: |
-        GPUI rendering and interaction only.
+        Rune rendering and interaction only.
         - The UI calls typed client operations. Flag SQLite, filesystem mutation, hashing, Git, or
-          other blocking work on the GPUI thread.
-        - Use GPUI Kit public editing, focus, and overlay APIs through `gpui_kit`. Flag reimplemented
-          components that GPUI Kit already provides and any patched or forked dependency source.
+          other blocking work on the UI thread.
+        - Use rune-kit's components and Rune's public editing, focus, and overlay APIs. Flag
+          reimplemented components that rune-kit already provides and any patched or forked
+          dependency source.
         - Visible icons use retained Hugeicons artwork. Unknown icon paths must fail explicitly,
           never fall back to different artwork.
         - Visible wording follows fixtures/contracts/ui-copy.md.
@@ -145,14 +146,14 @@ reviews:
           unless they break function or accessibility.
     - path: "crates/design/**"
       instructions: |
-        The design system: tokens and generic components on GPUI Kit only. tokens.rs and
-        themes/skillbinder.json are generated from DESIGN.md by `cargo run -p xtask -- design-tokens`;
-        flag hand edits to them. No application logic or app imports.
+        The design system: tokens and generic components on rune and rune-kit only. tokens.rs and
+        kit.rs are generated from DESIGN.md by `cargo run -p xtask -- design-tokens`; flag hand
+        edits to them. No application logic or app imports.
     - path: "apps/desktop/**"
       instructions: |
         Native lifecycle, configuration, Tokio runtime, engine lifetime, process lock, and orderly
         shutdown. Quit paths must drain the engine and release the library lock before returning.
-        Test controls and the MCP bridge exist only behind the `native-test` feature; flag anything
+        Test controls and Rune's inspector exist only behind the `native-test` feature; flag anything
         that leaks them into ordinary builds.
     - path: "xtask/**"
       instructions: |
@@ -166,9 +167,8 @@ reviews:
     - path: "**/Cargo.toml"
       instructions: |
         Dependencies and lint policy are centralized in the root manifest. Flag new dependencies
-        that duplicate the standard library or an existing dependency, version changes to GPUI Kit
-        or the pinned `gpui-pre` patch without a stated dependency decision, and license-incompatible
-        crates.
+        that duplicate the standard library or an existing dependency, changes to the pinned
+        Rune revision without a stated dependency decision, and license-incompatible crates.
     - path: "docs/**"
       instructions: |
         Documentation must describe implemented behavior, not aspirational behavior, and use the

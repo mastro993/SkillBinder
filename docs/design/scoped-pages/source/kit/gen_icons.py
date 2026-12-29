@@ -44,7 +44,7 @@ icons = {}
 for name, file in HUGE.items():
     icons[name] = norm((repo / "assets/hugeicons" / f"{file}.svg").read_text())
 def mono(svg: str) -> str:
-    """A monochrome logo paints in the text color, as GPUI tints an SVG icon: black fills (or
+    """A monochrome logo paints in the text color, as the app tints an SVG icon: black fills (or
     none, which SVG draws black) become currentColor."""
     svg = re.sub(r'fill="(#000000|#000|black)"', 'fill="currentColor"', svg)
     head, rest = svg.split(">", 1)

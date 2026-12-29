@@ -338,7 +338,7 @@ Light values are the plain names; each color that changes in dark mode has a `-d
 
 ## Typography
 
-The system font (SF Pro through `.SystemUIFont`) everywhere, SF Mono for paths and commands. Every level uses a line box 1.4 times its size, tighter than GPUI's default, except `title-lg` and `micro`. The medium weight is 520, not 500: GPUI resolves 500 to SF Pro Regular.
+The system font (SF Pro through `.SystemUIFont`) everywhere, SF Mono for paths and commands. Every level uses a line box 1.4 times its size, except `title-lg` and `micro`. The medium weight is 520, not 500.
 
 - **title-lg** 20/600: onboarding step titles and page titles.
 - **title-md** 16/600: dialog titles and the page header's place name.
@@ -361,14 +361,14 @@ A 4 px rhythm with a 6 px half step for tight controls: `2xs` 2, `xs` 4, `sm` 6,
 
 ## Elevation & Depth
 
-Four levels, each a set of shadow layers in the `elevation` tokens. Raised and overlay surfaces get a hairline ring plus a soft drop shadow, never a heavy border. GPUI draws a blur about twice as wide as CSS, so blur values here are half the visual target.
+Four levels, each a set of shadow layers in the `elevation` tokens. Raised and overlay surfaces get a hairline ring plus a soft drop shadow, never a heavy border. Blur values here are half of the CSS blur they stand for; the generator doubles them for the kit.
 
 A level is `none` or a comma-separated list of layers, each `x y blur spread color` in px, drawn outside the surface. A ring is a layer with no offset or blur and a positive spread. The color is black at an alpha, `rgba(0,0,0,a)`, or a color token, optionally at an alpha: `{colors.foreground}/10%`.
 
 - **Flat**: rows, cards inside the page. A card has a 1 px `border` outline, drawn inside it so a scroll view never clips it, and no shadow.
 - **Raised**: the selected segment, the dragged row, a switch's thumb. Ring `rgba(0,0,0,0.08)` at 0.5 px, shadow 0 1 2 `rgba(0,0,0,0.08)`.
 - **Overlay**: menus, popovers, the progress pill. Ring `foreground` at 10%, shadows 0 10 15 -3 and 0 4 6 -4 at 10% black. A menu fades the whole set in as it opens.
-- **Modal**: dialogs and toasts, Kit's dialog shadow over the dimmed window. GPUI has no backdrop blur; the blocking wash is the page color at 70%.
+- **Modal**: dialogs and toasts, Kit's dialog shadow over the dimmed window. No surface blurs what is behind it; the blocking wash is the page color at 70%.
 
 Flat and raised surfaces fill with `background`, overlay and modal ones with `popover`; a raised surface may take another fill, such as the dragged sidebar row's `sidebar-accent`.
 
@@ -380,28 +380,28 @@ Radii scale with the object's size: `xs` 4 for image tiles, `sm` 6 for controls 
 
 ## Components
 
-- **Buttons**: Kit `Button`. Primary is blue, one per view; secondary is outlined; ghost for toolbar and row actions; danger only for an action that removes something. Labels use `label-md` (small buttons `label-sm`). Disabled buttons lose the hand cursor.
-- **Inputs and search**: Kit `Input` on a `muted` fill with a 14 px search glyph.
-- **Chips and tags**: Kit `Tag`, or Kit's base toggle for a chip a press turns on and off, fully rounded; neutral by default, `accent-soft` when it marks a highlighted state, and outlined on the page fill for a place something is saved to. An off toggle chip is outlined, or dashed while its choice is not applied yet.
+- **Buttons**: Kit `Button`. Primary is blue, one per view; secondary is outlined; ghost for toolbar and row actions; danger only for an action that removes something. Labels use `label-md` (small buttons `label-sm`). Every enabled control shows the hand cursor; a disabled one loses it.
+- **Inputs and search**: Kit `TextInput` on a `muted` fill with a 14 px search glyph.
+- **Chips and tags**: the design crate's `chip`, or its `ToggleChip` for a chip a press turns on and off, fully rounded; neutral by default, `accent-soft` when it marks a highlighted state, and outlined on the page fill for a place something is saved to. An off toggle chip is outlined, or dashed while its choice is not applied yet.
 - **Lists**: a card holding rows separated by inset `hairline` dividers; a row has an optional leading icon or logo, a title, a one-line description, and trailing marks. Hover fills `muted`; an inactive row is drawn at 50% opacity.
 - **Scroll views**: padding inside, so the `scrollbar-thumb` sits at the edge, never over content; content past an edge fades over `xl` into the fill behind it.
 - **Sidebar**: rows on the canvas; the selected row is a flat `sidebar-accent` fill, with no shadow. Section headers in `caption-sm`.
 - **Menus and popovers**: `popover` surface at overlay elevation, 8 px padding, rows 32 high with `sm` radius.
 - **Dialogs**: Kit `Dialog` with a `title-md` title, `body-sm` body, and a right-aligned footer: secondary then primary, gap 8.
-- **Notices**: an icon and caption text in the tone's `-text` color, on no fill; a blocking problem uses Kit `Alert`.
-- **Empty states**: Kit `Empty`: glyph, one line, optional action.
-- **Toasts**: Kit `Notification`, one bottom-right stack.
-- **Tooltips**: Kit `Tooltip`, wrapping past 240 px.
+- **Notices**: an icon and caption text in the tone's `-text` color, on no fill; an error over the page uses Kit `Callout`.
+- **Empty states**: the design crate's `EmptyState`: glyph, one line, optional action.
+- **Toasts**: Kit `Toast`, one bottom-right stack.
+- **Tooltips**: Rune's, drawn as the system draws its own.
 - **Checkboxes, switches, avatars, spinners, progress**: Kit's own, themed through the tokens.
 
 ## Do's and Don'ts
 
-- Do take every size, color, radius, and shadow from these tokens; a raw `px(13.)` or hex literal in UI code is a bug.
+- Do take every size, color, radius, and shadow from these tokens; a raw `13.0` or hex literal in UI code is a bug.
 - Do reach for a rune-kit component before building one; the app keeps no look-alike of a kit control.
 - Do keep color meaningful: the accent for primary, focus, and checked or highlighted state; status colors for status. Never color for decoration.
 - Don't separate the sidebar from the page with a shadow or a gap; the one `border` line does that.
 - Don't use more than one primary button in a view.
-- Don't use `FontWeight::MEDIUM`; use the 520 medium weight.
+- Don't use weight 500; use the 520 medium weight.
 - Don't dim text with ad hoc alphas; use `muted-foreground`, or 50% opacity for an inactive row.
 
 ## Implementation

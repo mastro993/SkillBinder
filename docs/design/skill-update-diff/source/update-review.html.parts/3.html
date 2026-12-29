@@ -153,7 +153,7 @@
 
   // ---- variant bar, states ------------------------------------------------------------------
   const bar = variantBar(document.getElementById('proto'), [
-    { id: 'a', label: 'Stacked files', desc: 'Every changed file in one scrolling list, as GPUI Kit\'s Diff draws them: a sticky header per file (status, path, +/−) that folds it, unified lines, unchanged stretches folded.' },
+    { id: 'a', label: 'Stacked files', desc: 'Every changed file in one scrolling list, as the kit\'s diff draws them: a sticky header per file (status, path, +/−) that folds it, unified lines, unchanged stretches folded.' },
     { id: 'b', label: 'File list + diff', desc: 'Changed files listed on the left with their status and +/−; the right shows the one you pick. Like the Explore detail dialog\'s sidebar.' },
     { id: 'c', label: 'Stacked + Split toggle', desc: 'As A, with a Unified / Split switch in the dialog header for side-by-side lines (Kit\'s DiffMode).' },
   ], (id) => { S.variant = id; if (id !== 'c') S.mode = 'unified'; if (ready) redraw(); });
