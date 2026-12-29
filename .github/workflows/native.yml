@@ -88,15 +88,12 @@ jobs:
           key: rune-cli-${{ steps.rune.outputs.rev }}-rust-1.100.0-${{ runner.os }}
       - name: Install the rune command
         if: ${{ !matrix.target && steps.rune-cache.outputs.cache-hit != 'true' }}
-        shell: bash
-        run: cargo install --git https://github.com/anomalyco/rune --rev ${{ steps.rune.outputs.rev }} --locked --root ~/.rune-cli rune-cli
+        # Not in Bash on Windows, whose own link.exe hides the MSVC linker.
+        run: cargo install --git https://github.com/anomalyco/rune --rev ${{ steps.rune.outputs.rev }} --locked --root "$HOME/.rune-cli" rune-cli
       - name: Drive the app through Rune's inspector
         if: ${{ !matrix.target && runner.os != 'Linux' }}
         timeout-minutes: 10
-        shell: bash
-        run: cargo run -p xtask --locked -- mcp-smoke "target/debug/skillbinder$EXE" "$HOME/.rune-cli/bin/rune$EXE"
-        env:
-          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: cargo run -p xtask --locked -- mcp-smoke target/debug/skillbinder "$HOME/.rune-cli/bin/rune"
       - name: Exercise Linux X11 and Wayland
         if: runner.os == 'Linux'
         run: |
