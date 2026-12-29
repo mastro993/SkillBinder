@@ -14,3 +14,4 @@ The workspace implements the shipped product journeys on a pinned revision of [R
 - [Recorded evidence, December 2026: Sync](native-gate/recorded-evidence-2026-12-sync.md)
 - [Recorded evidence, December 2026: Settings on Rune](native-gate/recorded-evidence-2026-12-settings.md)
 - [Recorded evidence, December 2026: Explore on Rune](native-gate/recorded-evidence-2026-12-explore.md)
+- [Recorded evidence, December 2026: the cut-over to Rune](native-gate/recorded-evidence-2026-12-cut-over.md)
