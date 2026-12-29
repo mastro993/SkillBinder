@@ -292,18 +292,18 @@ impl World {
     /// Whether the element keyed `key` reads to assistive technology as having `state`, such
     /// as `checked`.
     pub(crate) fn has_state(&self, key: &str, state: &str) -> bool {
-        fn find<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
-            if node["key"] == key {
-                return Some(node);
-            }
-            let children = node["children"].as_array()?;
-            children.iter().find_map(|child| find(child, key))
-        }
         let tree = self.rt.accessibility_json();
-        find(&tree, key).is_some_and(|node| {
+        accessible(&tree, key).is_some_and(|node| {
             let states = node["states"].as_array();
             states.is_some_and(|states| states.iter().any(|shown| shown == state))
         })
+    }
+
+    /// What assistive technology reads as the description of the element keyed `key`.
+    pub(crate) fn description_of(&self, key: &str) -> Option<String> {
+        let tree = self.rt.accessibility_json();
+        let node = accessible(&tree, key)?;
+        node["description"].as_str().map(str::to_owned)
     }
 
     /// What assistive technology names the element keyed `key`, such as a button's label.
@@ -334,6 +334,19 @@ impl World {
             .any(|element| element.disabled)
     }
 
+    /// Whether assistive technology reads the element with keyboard focus, if any, as focused:
+    /// false when focus sits in a subtree hidden from it.
+    pub(crate) fn focus_announced(&self) -> bool {
+        fn focused(node: &Value) -> bool {
+            let states = node["states"].as_array();
+            let children = node["children"].as_array();
+            states.is_some_and(|states| states.iter().any(|state| state == "focused"))
+                || children.is_some_and(|children| children.iter().any(focused))
+        }
+        let elements = self.rt.elements();
+        !elements.iter().any(|element| element.focused) || focused(&self.rt.accessibility_json())
+    }
+
     pub(crate) fn focus_within(&self, key: &str) -> bool {
         let elements = self.rt.elements();
         let Some(focused) = elements.iter().find(|element| element.focused) else {
@@ -353,6 +366,15 @@ impl World {
         let keys = shown.filter_map(|element| element.key);
         keys.filter(|key| key.starts_with(prefix)).collect()
     }
+}
+
+/// The node keyed `key` in accessibility tree `node`.
+fn accessible<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+    if node["key"] == key {
+        return Some(node);
+    }
+    let children = node["children"].as_array()?;
+    children.iter().find_map(|child| accessible(child, key))
 }
 
 fn folder() -> tempfile::TempDir {

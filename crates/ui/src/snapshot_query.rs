@@ -346,6 +346,36 @@ pub(crate) fn library_skills<'a>(
     shown
 }
 
+/// One entry of Library's list.
+#[derive(Debug)]
+pub(crate) enum LibraryEntry<'a> {
+    Skill(&'a Skill),
+    /// A skill a plugin ships, read-only (ADR 0041).
+    Plugin(PluginEntry<'a>),
+}
+
+/// Library's list: the library skills and the plugin skills `query` keeps, by slug as a place's
+/// list sorts them.
+pub(crate) fn library_list<'a>(
+    snapshot: &'a AppSnapshot,
+    places: &Places<'_>,
+    active: &PresetId,
+    query: Query<'_>,
+) -> Vec<LibraryEntry<'a>> {
+    let skills = library_skills(snapshot, places, active, query).into_iter();
+    let plugins = library_plugin_skills(snapshot, query).into_iter();
+    let mut entries: Vec<LibraryEntry<'a>> = skills
+        .map(LibraryEntry::Skill)
+        .chain(plugins.map(LibraryEntry::Plugin))
+        .collect();
+    // Stable, so the skill whose popover is open keeps its place.
+    entries.sort_by_cached_key(|entry| match entry {
+        LibraryEntry::Skill(skill) => PlaceEntry::Library(skill).order(),
+        LibraryEntry::Plugin(entry) => PlaceEntry::Plugin(*entry).order(),
+    });
+    entries
+}
+
 /// How many skills each filter would show, with the folder tab, the search, and the other
 /// filters applied: a segment's count applies Updates, and Updates' count applies the segment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -354,6 +384,18 @@ pub(crate) struct FilterCounts {
     pub active: usize,
     pub inactive: usize,
     pub updates: usize,
+}
+
+impl FilterCounts {
+    /// These counts and `other`'s together, as Library counts plugin skills beside library ones.
+    pub(crate) fn plus(self, other: Self) -> Self {
+        Self {
+            all: self.all + other.all,
+            active: self.active + other.active,
+            inactive: self.inactive + other.inactive,
+            updates: self.updates + other.updates,
+        }
+    }
 }
 
 pub(crate) fn filter_counts(
@@ -450,7 +492,10 @@ pub(crate) use found_here::{FoundRow, found_here};
 pub(crate) use place_list::{
     Blank, PlaceCounts, PlaceEntry, PlaceFilter, PlaceList, PlaceStatus, place_list,
 };
-pub(crate) use plugins::PluginEntry;
+pub(crate) use plugins::{
+    PluginEntry, agent_plugin_skills, library_plugin_skills, library_total, library_twin,
+    plugin_counts, plugin_entries, plugin_skills, plugins_sharing,
+};
 pub(crate) use scoped::{agent_skills, library_folders, searched, workspace_skills};
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use crate::pages::agents::skills::{split_universal, your_agents};
 use crate::snapshot_query::library_skill;
-use skillbinder_proto::{AgentOption, AppSnapshot, SkillId, WorkspaceId};
+use skillbinder_proto::{AgentOption, AppSnapshot, PluginId, SkillId, WorkspaceId};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Route {
@@ -8,6 +8,10 @@ pub(crate) enum Route {
     #[default]
     Library,
     Skill(SkillId),
+    /// A plugin's page, under Library's Plugins tab (ADR 0041).
+    Plugin(PluginId),
+    /// A plugin skill's page: its plugin and its slug.
+    PluginSkill(PluginId, String),
     Workspace(WorkspaceId),
     /// One of your agents' page, by registry id.
     Agent(String),
@@ -17,8 +21,16 @@ pub(crate) enum Route {
 }
 
 /// Where a page whose subject `snapshot` no longer has leads, or `route` itself. A skill's page
-/// stays while no library is loaded.
+/// stays while no library is loaded. A plugin no read lists opens Library, on its Plugins tab, and
+/// a skill its plugin no longer ships opens the plugin; while plugins are read, nothing is gone,
+/// so a page never bounces during a read.
 fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
+    let plugins = &snapshot.plugins;
+    let plugin_gone = |id: &PluginId| !plugins.reading && plugins.plugin(id).is_none();
+    let unshipped = |id: &PluginId, slug: &str| {
+        let plugin = plugins.plugin(id);
+        plugin.is_some_and(|plugin| !plugin.skills.iter().any(|skill| skill.slug == slug))
+    };
     match route {
         Route::Skill(id)
             if snapshot.library.is_some() && library_skill(snapshot, &id).is_none() =>
@@ -26,6 +38,8 @@ fn fallback(snapshot: &AppSnapshot, route: Route) -> Route {
             Route::Library
         }
         Route::Workspace(id) if !snapshot.workspaces.iter().any(|w| w.id == id) => Route::Library,
+        Route::Plugin(id) | Route::PluginSkill(id, _) if plugin_gone(&id) => Route::Library,
+        Route::PluginSkill(id, slug) if unshipped(&id, &slug) => Route::Plugin(id),
         route => agent_fallback(&snapshot.agents, &snapshot.home, route),
     }
 }
@@ -87,6 +101,12 @@ impl Nav {
     /// whether the page changed.
     pub(crate) fn follow(&mut self, snapshot: &AppSnapshot) -> bool {
         let route = fallback(snapshot, self.route.clone());
+        self.redirect(route)
+    }
+
+    /// Shows `route` in place of the current page, outside the history, as when a plugin's page
+    /// follows its plugin to a new id; returns whether the page changed.
+    pub(crate) fn redirect(&mut self, route: Route) -> bool {
         std::mem::replace(&mut self.route, route) != self.route
     }
 
@@ -124,7 +144,9 @@ impl History {
 mod tests {
     use super::{History, Nav, Route, agent_fallback, fallback};
     use crate::snapshot_query::fixture::Fixture;
-    use skillbinder_proto::{AgentOption, SameSlug, SkillId, WorkspaceId};
+    use skillbinder_proto::{
+        AgentOption, PluginId, PluginsSnapshot, SameSlug, SkillId, WorkspaceId,
+    };
 
     fn agent(id: &str, global: &str, yours: bool) -> AgentOption {
         AgentOption {
@@ -169,6 +191,28 @@ mod tests {
         assert_eq!(fallback(&snapshot, page("gone")), Route::Library);
         snapshot.library = None;
         assert_eq!(fallback(&snapshot, page("pdf")), page("pdf"));
+    }
+
+    #[test]
+    fn pages_whose_plugin_or_plugin_skill_is_gone_fall_back() {
+        let mut snapshot = Fixture::new().build();
+        let fstack = PluginId("fstack".to_owned());
+        let page = Route::Plugin(fstack.clone());
+        let skill = |slug: &str| Route::PluginSkill(fstack.clone(), slug.to_owned());
+        // Until the first read lands, nothing is known to be gone.
+        assert!(snapshot.plugins.reading);
+        assert_eq!(fallback(&snapshot, page.clone()), page);
+        assert_eq!(fallback(&snapshot, skill("tdd")), skill("tdd"));
+        snapshot.plugins = PluginsSnapshot {
+            reading: false,
+            ..PluginsSnapshot::default()
+        };
+        assert_eq!(fallback(&snapshot, page.clone()), Route::Library);
+        assert_eq!(fallback(&snapshot, skill("tdd")), Route::Library);
+        let listed = Fixture::new().plugin("fstack", &["tdd"], false).build();
+        assert_eq!(fallback(&listed, page.clone()), page);
+        assert_eq!(fallback(&listed, skill("tdd")), skill("tdd"));
+        assert_eq!(fallback(&listed, skill("gone")), page);
     }
 
     #[test]

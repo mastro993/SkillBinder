@@ -10,7 +10,7 @@ mod tests;
 
 use crate::dialogs::DialogState;
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
-use crate::pages::{explore, library, place, settings, skill};
+use crate::pages::{explore, library, place, plugins, settings, skill};
 use crate::place::Place;
 use crate::state::{Route, State, WindowState};
 use crate::{appearance, dialogs, notices, onboarding, strip, toasts};
@@ -145,6 +145,8 @@ fn page(
         Route::Explore => explore::view(s, window, k),
         Route::Library => library::view(s, window, k, cx, layer),
         Route::Skill(id) => skill::view(s, window, id, k, layer),
+        Route::Plugin(id) => plugins::view(s, id, k),
+        Route::PluginSkill(id, slug) => plugins::skill_view(s, id, slug, k),
         Route::Workspace(id) => place::view(s, window, &Place::Workspace(id.clone()), k, cx, layer),
         Route::Agent(id) => place::view(s, window, &Place::Agent(id.clone()), k, cx, layer),
         Route::Universal => place::view(s, window, &Place::Universal, k, cx, layer),
@@ -268,6 +270,10 @@ pub(crate) fn title(s: &State, route: &Route) -> String {
         Route::Explore => "Explore".to_owned(),
         Route::Library => "Library".to_owned(),
         Route::Skill(id) => id.to_string(),
+        Route::Plugin(id) => {
+            plugins::plugin(s, id).map_or_else(|| id.to_string(), |p| p.name.clone())
+        }
+        Route::PluginSkill(_, slug) => slug.clone(),
         Route::Workspace(id) => snapshot
             .workspaces
             .iter()

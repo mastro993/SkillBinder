@@ -162,7 +162,7 @@ impl PlaceFilter {
 impl PlaceEntry<'_> {
     /// What a list sorts by: the slug ignoring case, then a library skill before a plugin's or a
     /// found one of the same slug, and two plugins' skills by plugin name.
-    fn order(&self) -> (String, u8, String) {
+    pub(super) fn order(&self) -> (String, u8, String) {
         match self {
             Self::Library(skill) => (skill.id.as_str().to_lowercase(), 0, String::new()),
             Self::Plugin(entry) => {

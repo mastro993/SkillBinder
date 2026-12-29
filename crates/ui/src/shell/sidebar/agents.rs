@@ -1,6 +1,6 @@
 //! The Agents section: Universal first, then your other agents by name (scoped pages, General 4
-//! and D5), each with its monochrome logo and the number of library skills the active preset holds
-//! for it.
+//! and D5), each with its monochrome logo and the number of skills its page lists as on there:
+//! the library skills the active preset holds for it, and its plugin skills.
 //! A click opens its page. Without agents, the section does not show.
 
 use super::{go, section as titled};
@@ -8,7 +8,7 @@ use crate::logos::mono_reader_logo;
 use crate::pages::library::copies::{AgentRow, Reader, agent_rows};
 use crate::pages::library::targets::sharing;
 use crate::presets::active_preset;
-use crate::snapshot_query::agent_skills;
+use crate::snapshot_query::{agent_plugin_skills, agent_skills};
 use crate::state::{Route, State};
 use rune::El;
 use rune_kit::{Kit, SidebarRow, SidebarSection};
@@ -53,11 +53,15 @@ fn agent_row(
         .key(key)
 }
 
-/// The skills the row's page lists: those the active preset holds for its agents, or for any
-/// agent reading the same directory, which share them.
+/// The skills the row's page lists as on there: those the active preset holds for its agents, or
+/// for any agent reading the same directory, which share them, and an agent's plugin skills (A18).
 fn count(snapshot: &AppSnapshot, row: &AgentRow, rows: &[AgentRow]) -> usize {
-    let Some(active) = active_preset(snapshot) else {
-        return 0;
+    let loaded = match &row.reader {
+        Reader::Agent(id) => agent_plugin_skills(snapshot, id).len(),
+        Reader::Universal(_) => 0,
     };
-    agent_skills(snapshot, &active.id, &sharing(row, rows)).len()
+    let Some(active) = active_preset(snapshot) else {
+        return loaded;
+    };
+    agent_skills(snapshot, &active.id, &sharing(row, rows)).len() + loaded
 }

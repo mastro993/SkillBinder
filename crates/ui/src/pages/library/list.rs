@@ -1,20 +1,25 @@
-//! Library's list (ADR 0042): each skill's row or tile ends in its place trigger, or why the
-//! list shows none: an empty library or folder, or "No skills match" with Clear filters. Notes
-//! above it say when the active preset holds no skill and how the last Update all went.
+//! Library's list (ADR 0042): each skill's row or tile ends in its place trigger, among the
+//! plugins' read-only skills on All skills (ADR 0041), or why the list shows none: an empty
+//! library or folder, or "No skills match" with Clear filters. Notes above it say which plugin
+//! agents can't be read, when the active preset holds no skill, and how the last Update all went.
 
 use super::{clear_filters, reveal};
 use crate::dialogs::import_skills;
+use crate::pages::plugins;
 use crate::place_popover;
 use crate::skill_list::item::{self, Item, folder_name};
-use crate::skill_list::{self, Fit, skill_menu, unsettled};
-use crate::snapshot_query::Places;
+use crate::skill_list::{self, Fit, plugin_item, skill_menu, unsettled};
+use crate::snapshot_query::{LibraryEntry, Places, plugin_entries, plugins_sharing};
 use crate::state::State;
 use rune::{El, row};
 use rune_kit::Kit;
 use skillbinder_design::empty_state::EmptyState;
 use skillbinder_design::icons::{FOLDER, FOLDER_SEARCH};
 use skillbinder_design::tokens::space;
-use skillbinder_proto::{FolderId, LibrarySnapshot, LibraryView, Preset, PresetId, Skill, SkillId};
+use skillbinder_proto::{
+    FolderId, LibrarySnapshot, LibraryView, Plugin, Preset, PresetId, Skill, SkillId,
+};
+use std::collections::BTreeMap;
 
 /// What the list shows, worked out once per frame.
 pub(super) struct Listing<'a> {
@@ -30,6 +35,13 @@ pub(super) struct Listing<'a> {
     pub narrowed: bool,
 }
 
+/// The plugins shipping each library skill's slug too: every plugin skill Library lists with
+/// nothing narrowing it, so a folder tab, the search, and the filters keep the mark (L2).
+fn sharing<'a>(listing: &Listing<'a>) -> BTreeMap<&'a SkillId, Vec<&'a Plugin>> {
+    let snapshot = &listing.s.snapshot;
+    plugins_sharing(snapshot, plugin_entries(snapshot))
+}
+
 impl Listing<'_> {
     fn active_id(&self) -> &PresetId {
         self.active
@@ -37,9 +49,16 @@ impl Listing<'_> {
     }
 }
 
-/// The notes above the list: the active preset holds no skill, and the last Update all's
-/// outcome until the page changes.
+/// The notes above the list: on All skills each plugin agent whose records can't be read, then
+/// the active preset holds no skill, and the last Update all's outcome until the page changes.
 pub(super) fn notes(listing: &Listing, k: &Kit) -> Vec<El> {
+    let snapshot = &listing.s.snapshot;
+    let unread = snapshot
+        .plugins
+        .errors
+        .iter()
+        .filter(|_| listing.tab.is_none());
+    let unread = unread.map(|(agent, error)| plugins::read_error(*agent, error, k));
     let skills = &listing.library.library.skills;
     let empty = listing.active.filter(|preset| {
         !skills.is_empty()
@@ -52,14 +71,26 @@ pub(super) fn notes(listing: &Listing, k: &Kit) -> Vec<El> {
         skill_list::note("library-none-active", line, k)
     });
     let outcome = skill_list::update_outcome(listing.s, k);
-    none_active.into_iter().chain(outcome).collect()
+    unread.chain(none_active).chain(outcome).collect()
 }
 
-pub(super) fn view(listing: &Listing, skills: &[&Skill], k: &Kit, layer: &mut Vec<El>) -> El {
-    if skills.is_empty() {
+pub(super) fn view(
+    listing: &Listing,
+    entries: &[LibraryEntry],
+    k: &Kit,
+    layer: &mut Vec<El>,
+) -> El {
+    if entries.is_empty() {
         return nothing(listing, k);
     }
-    let items = skills.iter().map(|skill| item(listing, skill, k, layer));
+    let sharing = sharing(listing);
+    let items = entries.iter().map(|entry| match entry {
+        LibraryEntry::Skill(skill) => {
+            let plugins = sharing.get(&skill.id).map_or(&[][..], Vec::as_slice);
+            item(listing, skill, plugins, k, layer)
+        }
+        LibraryEntry::Plugin(entry) => plugin_item::view(entry, listing.fit.layout, k),
+    });
     skill_list::frame(listing.fit.layout, items.collect(), k)
 }
 
@@ -83,8 +114,9 @@ fn nothing(listing: &Listing, k: &Kit) -> El {
     empty.build(k)
 }
 
-/// A skill's row or tile, its text faded while it is on nowhere.
-fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
+/// A skill's row or tile, its text faded while it is on nowhere, marked "Also in <plugin>" when
+/// `plugins` ship its slug too.
+fn item(listing: &Listing, skill: &Skill, plugins: &[&Plugin], k: &Kit, layer: &mut Vec<El>) -> El {
     let (s, fit) = (listing.s, listing.fit);
     let places = listing.places.of(skill, listing.active_id());
     let open = listing.popover == Some(&skill.id);
@@ -102,10 +134,14 @@ fn item(listing: &Listing, skill: &Skill, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(trigger);
     let folder = folder_name(listing.library, skill.folder_id.as_ref())
         .filter(|_| listing.tab.is_none() && fit.tags);
+    let faded = !places.is_active();
     let shown = Item {
         skill,
-        faded: !places.is_active(),
-        marks: Vec::new(),
+        faded,
+        marks: plugin_item::also_in(&skill.id, plugins, faded, k)
+            .into_iter()
+            .collect(),
+        described: plugin_item::also_in_line(plugins),
         folder,
         end,
     };

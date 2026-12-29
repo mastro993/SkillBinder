@@ -1,7 +1,7 @@
 //! Show in Library: Library on All skills with its search and filters cleared, scrolled to one
 //! skill, whose row or tile flashes once, without opening the skill's page.
 
-use super::{clear_filters, page};
+use super::{LibraryTab, clear_filters, page};
 use crate::flash::Flash;
 use crate::shell::page_key;
 use crate::skill_list::item;
@@ -23,7 +23,7 @@ pub(crate) fn reveal(s: &mut State, skill: &SkillId, tx: &mut Tx) -> bool {
     let Some(page) = page(s) else {
         return false;
     };
-    page.tab = None;
+    page.tab = LibraryTab::All;
     page.flash = Some(Flash::after(page.flash.as_ref(), Some(skill.to_string())));
     let picked = s.window.as_ref().and_then(|w| w.pages.list.picked);
     let layout = picked.unwrap_or(s.snapshot.preferences.library_view);

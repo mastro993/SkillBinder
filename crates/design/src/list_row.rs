@@ -14,6 +14,7 @@ const TABULAR: &str = "'tnum' 1";
 pub struct ListRow {
     key: String,
     title: String,
+    title_help: Option<String>,
     line: Line,
     leading: Option<El>,
     under: Vec<El>,
@@ -44,10 +45,19 @@ impl ListRow {
         Self {
             key: key.into(),
             title: title.into(),
+            title_help: None,
             line: Line::None,
             leading: None,
             under: Vec::new(),
             end: End::None,
+        }
+    }
+
+    /// A tooltip on the title, such as what an agent calls a plugin.
+    pub fn title_help(self, help: impl Into<String>) -> Self {
+        Self {
+            title_help: Some(help.into()),
+            ..self
         }
     }
 
@@ -105,6 +115,7 @@ impl ListRow {
         let Self {
             key,
             title,
+            title_help,
             line,
             leading,
             under,
@@ -116,6 +127,10 @@ impl ListRow {
             .color(k.c.text_base)
             .truncate()
             .min_w(0.0);
+        let name = match title_help {
+            Some(help) => name.help(help),
+            None => name,
+        };
         let line = match line {
             Line::None => None,
             Line::Text(detail) => Some(
@@ -184,7 +199,9 @@ mod tests {
             .detail(DETAIL)
             .under([text("under").key("under")])
             .trailing(Button::new("Reveal").build(k).key("control"));
-        let own = ListRow::new("own", "Library folder").line(text("~/skills").key("path"));
+        let own = ListRow::new("own", "Library folder")
+            .title_help("Where your skills live")
+            .line(text("~/skills").key("path"));
         col()
             .w_full()
             .child(
@@ -225,6 +242,8 @@ mod tests {
                     .all(|e| e.key.as_deref() != Some("bare-detail"))
             );
             assert_eq!(shown("path").text.as_deref(), Some("~/skills"));
+            let help = shown("own-title").help;
+            assert_eq!(help.as_deref(), Some("Where your skills live"));
             let fact = shown("fact");
             assert_eq!(fact.text.as_deref(), Some("0.2.0"));
             assert_eq!(fact.text_color, Some(k.c.text_muted));

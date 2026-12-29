@@ -237,6 +237,8 @@ pub(crate) fn prompt(s: &mut State) -> bool {
         | DialogState::SkillPicker(_)
         | DialogState::UpdateReview(_)
         | DialogState::ImportSkills(_)
+        | DialogState::InstallPlugin(_)
+        | DialogState::UninstallPlugin(_)
         | DialogState::FirstImport => false,
     }
 }
