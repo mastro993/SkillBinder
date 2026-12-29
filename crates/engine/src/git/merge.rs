@@ -11,7 +11,9 @@ use super::note::{DEVICE, Note};
 use super::{Committer, Git, MANAGED, failure};
 use crate::{persistence::checkpoint, storage};
 use serde::{Deserialize, Serialize};
-use skillbinder_proto::{AppError, AppResult, ChangedSkill, Conflict, ConflictSide, Side};
+use skillbinder_proto::{
+    AppError, AppResult, ChangedSkill, Conflict, ConflictSide, Side, VersionChoice,
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
@@ -187,15 +189,23 @@ impl Git {
     /// keeping the side `chosen` for each skill changed on both, and moves the library to the
     /// merge. Refuses, committing nothing, unless `chosen` names exactly the skills changed on
     /// both sides, as `conflicts` lists them and as the files on disk show once pending records
-    /// are written.
+    /// are written, each chosen between the versions `conflicts` lists.
     pub(super) fn merge(
         &self,
         repo: &Path,
         incoming: &str,
-        (conflicts, chosen): (&[Conflict], &BTreeMap<String, Side>),
+        (conflicts, chosen): (&[Conflict], &BTreeMap<String, VersionChoice>),
         committer: &dyn Committer,
     ) -> AppResult<()> {
         require_choices(conflicts.iter().map(|c| c.slug.as_str()), chosen)?;
+        // `conflicts` holds what this Sync just fetched, which may be newer than what the user
+        // chose between. Checked before the pending records, which change this device's version.
+        let unseen = |conflict: &Conflict| {
+            (chosen.get(&conflict.slug)).is_some_and(|choice| *choice != conflict.keep(choice.side))
+        };
+        if conflicts.iter().any(unseen) {
+            return Err(choose_again());
+        }
         committer.prepare()?;
         // The records just written can make a skill changed on both sides, so the choices are
         // checked again against the files on disk before anything is committed.
@@ -228,14 +238,17 @@ impl Git {
         // changed on both to the same version is the remote's already.
         let taken: Vec<&str> = (ours.iter())
             .filter(|slug| match chosen.get(*slug) {
-                Some(side) => *side == Side::Local,
+                Some(choice) => choice.side == Side::Local,
                 None => !theirs.contains(*slug),
             })
             .map(String::as_str)
             .collect();
         let tree = self.merged_tree(repo, incoming, &local, &taken)?;
         self.validate_tree(repo, &tree)?;
-        let merged = self.merge_commit(repo, (base, incoming, &local, &tree), chosen, committer)?;
+        let sides = (chosen.iter())
+            .map(|(slug, choice)| (slug.clone(), choice.side))
+            .collect();
+        let merged = self.merge_commit(repo, (base, incoming, &local, &tree), &sides, committer)?;
         let merge = Merge { local, merged };
         committer.merging(&merge)?;
         checkpoint("merge_journaled")?;
@@ -374,7 +387,7 @@ fn range(base: Option<&str>, tip: &str) -> String {
 /// Refuses unless `chosen` names exactly the skills `conflicting` lists.
 fn require_choices<'a>(
     conflicting: impl Iterator<Item = &'a str>,
-    chosen: &BTreeMap<String, Side>,
+    chosen: &BTreeMap<String, VersionChoice>,
 ) -> AppResult<()> {
     let conflicting: BTreeSet<&str> = conflicting.collect();
     if conflicting.iter().any(|slug| !chosen.contains_key(*slug)) {
@@ -386,9 +399,11 @@ fn require_choices<'a>(
         .keys()
         .any(|slug| !conflicting.contains(slug.as_str()))
     {
-        return Err(AppError::validation(
-            "The skills changed on both sides changed. Choose again.",
-        ));
+        return Err(choose_again());
     }
     Ok(())
+}
+
+fn choose_again() -> AppError {
+    AppError::validation("The skills changed on both sides changed. Choose again.")
 }

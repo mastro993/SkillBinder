@@ -12,8 +12,8 @@ use crate::snapshot_query::Places;
 use skillbinder_proto::command_line::{Change, CommandError};
 use skillbinder_proto::{
     AddSkills, AppSnapshot, CopyChoice, LibrarySnapshot, ManagedCopy, OrganizationChange, Preset,
-    PresetId, PresetSwitch, RemoteConfig, Repository, Side, Skill, SkillId, SyncAction, Targets,
-    WorkspaceId,
+    PresetId, PresetSwitch, RemoteConfig, Repository, Skill, SkillId, SyncAction, Targets,
+    VersionChoice, WorkspaceId,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -80,7 +80,7 @@ pub(super) enum Plan {
     /// Undoing this device's change to a skill not pushed yet.
     Discard(SkillId),
     /// A Sync keeping the chosen side of each skill changed on both sides.
-    Resolve(BTreeMap<String, Side>),
+    Resolve(BTreeMap<String, VersionChoice>),
     /// Renaming this device.
     RenameDevice(String),
 }

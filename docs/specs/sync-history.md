@@ -105,8 +105,8 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
    - The engine computes them in `Git::status`. Local entries come from the porcelain status plus `diff base..HEAD`. Each entry's why comes from its slug's `pending_changes` row when there is one. Otherwise it comes from the latest `SkillBinder-Skill` trailer for that slug in `base..HEAD`, which covers unpushed commits, such as after a push that failed. Only with neither is it `outside`. Incoming entries come from `diff base..incoming`, with devices from the incoming commits' trailers. Conflicts are the slugs both lists hold whose `ls-tree` ids differ.
    - `SyncState` gains `NeedsResolve` and `Unreachable`. Existing values keep their wire names for the command's `status`.
 5. **Per-skill merge (ADR 0039).**
-   - `SyncAction::Sync` is unchanged when there are no conflicts. A new `Engine::resolve(choices: BTreeMap<String, Side>)` handles a Sync that needs choices.
-   - With divergence, the engine first refuses unless every conflict has a choice. It then:
+   - `SyncAction::Sync` is unchanged when there are no conflicts. `Engine::resolve_sync(chosen: BTreeMap<String, VersionChoice>)` handles a Sync that needs choices: a side for each conflict, with both sides' versions as they were shown.
+   - With divergence, the engine fetches, then refuses unless every conflict has a choice made between the versions both sides hold now. It then:
      1. commits the local changes as `<local>`, keeping the commit id it gets back (never a reflog entry such as `HEAD@{1}`, since the user's global `core.logAllRefUpdates=false` turns reflogs off);
      2. runs `read-tree <incoming>` into a temporary `GIT_INDEX_FILE`;
      3. for each local-only slug, and each conflict that chose local, takes this device's `skills/<slug>` and `records/<slug>.toml`, or removes them, with `update-index`;
@@ -184,7 +184,7 @@ Follow [docs/design/sync/decisions.md](../design/sync/decisions.md).
 8. Restore writes the skill and its record from that version, rewrites its managed copies, lists it under Not synced yet as "Restored to the version of <day>", and Undo discards it.
 9. Discarding a changed, removed, or added skill returns the library to the base for that slug, and the row leaves the list. Discarding an added skill leaves its agents' copies in place.
 10. Two devices that changed different skills both Sync without an error. Each gets the other's skills, and History shows the merge as one change.
-11. Two devices that changed the same skill to different trees show Conflict. Sync refuses until every conflict has a choice. After it, the library holds the chosen version, and History can restore the other: from the remote device's commit when local won, or from the merge row's second parent when remote won. On both devices, History lists each device's published commits, and the merge credited to the device that made it.
+11. Two devices that changed the same skill to different trees show Conflict. Sync refuses until every conflict has a choice. A choice made before either side's version changed again, such as by a newer push since the last check, is refused with nothing committed or pushed, and the current versions are shown to choose between. After it, the library holds the chosen version, and History can restore the other: from the remote device's commit when local won, or from the merge row's second parent when remote won. On both devices, History lists each device's published commits, and the merge credited to the device that made it.
 12. A merge never publishes a tree that a fetch would refuse.
 13. With the remote unreachable, the periodic check shows Unreachable without a toast, and Try again recovers.
 14. `skillbinder sync history`, `sync restore`, `sync discard`, `sync resolve`, and `device rename`, and the matching MCP actions, do what the page does. `skillbinder sync` during a conflict exits 2 with the message in Design 11.

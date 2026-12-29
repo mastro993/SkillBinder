@@ -9,7 +9,7 @@ mod history;
 mod reason;
 
 pub use change::{ChangeKind, ChangedSkill, Incoming};
-pub use conflict::{Choice, Conflict, ConflictSide, Side};
+pub use conflict::{Choice, Conflict, ConflictSide, Side, VersionChoice};
 pub use history::{SyncChange, SyncHistory};
 pub use reason::Reason;
 
