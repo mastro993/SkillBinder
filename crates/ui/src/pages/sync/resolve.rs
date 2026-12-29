@@ -49,8 +49,10 @@ impl Choices {
         !conflicts.is_empty() && conflicts.iter().all(|c| self.chosen.contains_key(&c.slug))
     }
 
-    pub(super) fn chosen(&self) -> BTreeMap<String, Side> {
-        self.chosen.clone()
+    /// What a Sync answers `conflicts` with, while there are any; the engine refuses one that
+    /// leaves a skill without a side.
+    pub(super) fn answers(&self, conflicts: &[Conflict]) -> Option<BTreeMap<String, Side>> {
+        (!conflicts.is_empty()).then(|| self.chosen.clone())
     }
 }
 

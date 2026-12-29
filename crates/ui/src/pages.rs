@@ -57,7 +57,8 @@ pub(crate) enum Menu {
 }
 
 impl Menu {
-    /// Whether what the menu acts on is gone: its skill, or the skill from the workspace.
+    /// Whether what the menu acts on is gone: its skill, the skill from the workspace, or the
+    /// remote, with Git.
     fn is_gone(&self, snapshot: &AppSnapshot) -> bool {
         match self {
             Self::Skill { id, .. } => library_skill(snapshot, id).is_none(),
@@ -65,7 +66,10 @@ impl Menu {
                 let mut workspaces = snapshot.workspaces.iter();
                 !workspaces.any(|w| &w.id == workspace && w.skills.contains_key(skill))
             }
-            Self::Folder(..) | Self::Filters | Self::Add | Self::Sync => false,
+            Self::Sync => {
+                snapshot.sync.remote.is_none() || snapshot.bootstrap.git_version.is_none()
+            }
+            Self::Folder(..) | Self::Filters | Self::Add => false,
         }
     }
 }

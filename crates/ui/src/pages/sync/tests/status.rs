@@ -229,3 +229,19 @@ fn in_the_smallest_window_a_long_state_leaves_its_actions_room() {
     assert!(right(rect("sync-line")) <= rect("sync-main")[0]);
     assert!(right(rect("sync-more")) <= right(rect("sync-status")));
 }
+
+#[test]
+fn the_menu_stays_shut_once_its_remote_went_and_came_back() {
+    let mut without_git = connected(SyncState::Synced);
+    without_git.bootstrap.git_version = None;
+    let mut disconnected = connected(SyncState::NotConfigured);
+    disconnected.sync.remote = None;
+    for gone in [disconnected, without_git] {
+        let mut world = sync(connected(SyncState::Synced));
+        click(&mut world, "sync-more");
+        assert!(world.shows("sync-disconnect"));
+        world.publish(gone);
+        world.publish(connected(SyncState::Synced));
+        assert!(!world.shows("sync-disconnect"));
+    }
+}

@@ -26,9 +26,7 @@ use rune::{El, col};
 use rune_kit::{Button, ButtonSkin, ButtonVariant, Kit, Spinner};
 use setup::Setup;
 use skillbinder_design::tokens::{icon as glyph, space};
-use skillbinder_proto::{
-    AppResult, AppSnapshot, RemoteConfig, Side, SkillId, SyncAction, SyncState,
-};
+use skillbinder_proto::{AppResult, AppSnapshot, RemoteConfig, Side, SkillId, SyncAction};
 
 /// Sync's part of the window. All of it outlives leaving the page, but what flashes in History.
 #[derive(Default)]
@@ -115,9 +113,9 @@ pub(crate) fn synchronize(
         return false;
     }
     let sync = &s.snapshot.sync;
-    let resolving = action == SyncAction::Sync && sync.state == SyncState::NeedsResolve;
-    let window = s.window.as_ref().filter(|_| resolving);
-    let chosen = window.map(|window| window.pages.sync.choices.chosen());
+    // The conflicts, not the state: a check that failed since keeps them and reads Unreachable.
+    let window = s.window.as_ref().filter(|_| action == SyncAction::Sync);
+    let chosen = window.and_then(|window| window.pages.sync.choices.answers(&sync.conflicts));
     let address = sync.remote.as_ref().map(RemoteConfig::address);
     let client = s.svc.client.clone();
     let synchronizing = async move {

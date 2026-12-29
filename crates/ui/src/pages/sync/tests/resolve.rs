@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::state::Route;
+use skillbinder_proto::Side;
 
 fn detail(world: &World, tile: &str) -> Option<String> {
     text(world, &format!("sync-resolve-{tile}-detail"))
@@ -75,4 +76,24 @@ fn it_closes_once_no_skill_is_changed_on_both_sides() {
     assert!(world.shows("sync-resolve-confirm"));
     world.publish(connected(SyncState::Synced));
     assert!(!world.shows("sync-resolve-confirm"));
+}
+
+#[test]
+fn the_choices_still_count_when_a_check_fails_while_it_is_open() {
+    let mut world = sync(conflicted());
+    click(&mut world, "sync-main");
+    let mut failed = conflicted();
+    failed.sync.state = SyncState::Unreachable;
+    world.publish(failed);
+    click(&mut world, "sync-resolve-pdf-local");
+    click(&mut world, "sync-resolve-sql-remote");
+    assert!(!world.disabled("sync-resolve-confirm"));
+    let choices = world.rt.state.window.as_ref().and_then(|window| {
+        let sync = &world.rt.state.snapshot.sync;
+        window.pages.sync.choices.answers(&sync.conflicts)
+    });
+    let choices = choices.map(|choices| choices.into_iter().collect::<Vec<_>>());
+    let expected = [("pdf", Side::Local), ("sql", Side::Remote)];
+    let expected = expected.map(|(slug, side)| (slug.to_owned(), side));
+    assert_eq!(choices, Some(expected.to_vec()));
 }
