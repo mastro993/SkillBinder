@@ -45,6 +45,7 @@ Source: "{#SourceDir}\bin\skillbinder.exe"; DestDir: "{app}\bin"; Flags: ignorev
 Source: "{#SourceDir}\skillbinder.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 ; No [UninstallDelete]: uninstalling removes only what setup installed (spec assumption A11).
 

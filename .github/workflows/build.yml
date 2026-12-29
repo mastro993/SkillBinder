@@ -25,8 +25,9 @@ on:
       - "packaging/macos/**"
       - "packaging/windows/**"
       - "xtask/src/version.rs"
-      # Every archive ships it.
+      # Every archive ships them.
       - "THIRD_PARTY_NOTICES.md"
+      - "THIRD_PARTY_LICENSES.txt"
 
 permissions:
   contents: read
