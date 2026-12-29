@@ -1,10 +1,11 @@
 //! The header's tabs and its search, which narrow the page to a section or to the rows they find.
 
-use super::settings;
+use super::{live, reads, settings};
 use crate::pages::settings::catalog::Section;
 use crate::pages::settings::shown_tab;
 use crate::snapshot_query::fixture::Fixture;
 use crate::testing::World;
+use skillbinder_proto::CommandLineState;
 
 const SECTIONS: [&str; 5] = [
     "settings-general",
@@ -66,6 +67,19 @@ fn the_search_keeps_matching_rows_and_turns_off_the_tabs_it_hides() {
     assert!(world.disabled("settings-updates-tab"));
     assert!(!world.disabled("settings-general-tab"));
     assert!(!world.disabled("settings-all-tab"));
+}
+
+#[test]
+fn clearing_the_search_puts_the_groups_before_a_match_back_apart_from_it() {
+    let mut world = live();
+    reads(&mut world, CommandLineState::NotInstalled, Vec::new());
+    search(&mut world, "other agents");
+    assert!(world.shows("settings-mcp-other"));
+    assert!(!world.shows("settings-agents-none"));
+    // Each frame fails on groups Rune can't tell apart.
+    search(&mut world, " ");
+    assert!(world.shows("settings-agents-none"));
+    assert!(world.shows("settings-mcp-other"));
 }
 
 #[test]

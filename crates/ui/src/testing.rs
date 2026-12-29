@@ -178,6 +178,7 @@ impl World {
         let app = app_on(client, snapshots, launch, on_quit, tray.show_icon());
         let commands = Commands::new(app.handle());
         let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));
+        rt.enable_key_warnings();
         rt.frame(FRAME);
         Self {
             rt,
@@ -209,8 +210,12 @@ impl World {
         self.quits.load(Ordering::SeqCst)
     }
 
+    /// The next frame, which fails on siblings Rune can't tell apart: a page whose elements come
+    /// and go keys them, or the others lose their focus and state.
     pub(crate) fn frame(&mut self) {
         self.rt.frame(FRAME);
+        let warnings = self.rt.key_warnings().unwrap_or_default();
+        assert!(warnings.is_empty(), "{}", warnings.join("\n"));
     }
 
     /// Frames until `seconds` have passed on the window's clock.
