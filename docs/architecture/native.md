@@ -15,7 +15,7 @@ The executable embeds one engine in its process. There is no daemon or network t
 | `crates/design` | The design system: tokens generated from `DESIGN.md` (the app's Rune kit and Rust scales) and generic components on rune-kit (ADR 0045) |
 | `xtask` | Verification, registry documentation, fixtures, packaging, and the catalog job (`catalog/README.md`), the only member besides the engine with an HTTP client (`ureq`) |
 
-The UI invokes typed client operations. It never accesses SQLite, mutates filesystem content, or starts Git processes. Domain adapters remain private to feature-oriented engine modules. The UI derives page state, such as where a skill is on, whether it is active, and what each skill list shows, through free functions over the snapshot in `crates/ui/src/snapshot_query.rs`, and view files keep layout. While pages are ported to Rune (ADR 0044), only Library is on Rune and every other route says its page is not on this build yet. Controls follow the approved prototypes' design with rune-kit's components, themed by the design system's kit; generic components move into `crates/design` as the pages that use them are ported (ADR 0045).
+The UI invokes typed client operations. It never accesses SQLite, mutates filesystem content, or starts Git processes. Domain adapters remain private to feature-oriented engine modules. The UI derives page state, such as where a skill is on, whether it is active, and what each skill list shows, through free functions over the snapshot in `crates/ui/src/snapshot_query.rs`, and view files keep layout. Controls follow the approved prototypes' design with rune-kit's components, themed by the design system's kit; generic components live in `crates/design` (ADR 0045).
 
 ## Execution and storage contract
 

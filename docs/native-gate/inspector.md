@@ -16,7 +16,7 @@ cargo run -p skillbinder --features native-test --locked -- \
 ```sh
 rune inspect --socket <path> tree
 rune inspect --socket <path> input '[{"type":"click","key":"nav-sync"}]'
-rune inspect --socket <path> wait --text "Sync is not on this build yet."
+rune inspect --socket <path> wait --text "Sync your library between computers"
 rune inspect --socket <path> snap /tmp/library.png
 rune inspect --socket <path> call quit '{"confirm":true}'
 ```
