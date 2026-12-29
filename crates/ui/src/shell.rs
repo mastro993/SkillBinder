@@ -13,10 +13,10 @@ use crate::pages::{explore, library, place, plugins, settings, skill, sync};
 use crate::place::Place;
 use crate::state::{Route, State, WindowState};
 use crate::{appearance, dialogs, notices, onboarding, strip, toasts};
-use rune::{Cx, El, ScrollSpec, col, el, row, text};
-use rune_kit::{Callout, Kit, SplitView, ToastRegion};
+use rune::{Cursor, Cx, El, ScrollSpec, col, el, row, text};
+use rune_kit::{Callout, FocusRingMetrics, Kit, SplitView, ToastRegion};
 use skillbinder_design::kit::kit;
-use skillbinder_design::tokens::text as style;
+use skillbinder_design::tokens::{space, text as style};
 use skillbinder_design::{HEADER_HEIGHT, page};
 
 pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
@@ -24,6 +24,14 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
         return el();
     };
     let k = kit(appearance::dark(s, cx.system_dark()));
+    // The hand over whatever a press runs, and the arrow over a disabled control.
+    cx.press_cursor(Cursor::Pointer);
+    // Kit's ring around the focused controls that aren't Kit's.
+    let ring = k
+        .metrics
+        .focus_ring
+        .unwrap_or_else(|| FocusRingMetrics::kit(&k));
+    cx.focus_ring(ring.width, ring.offset, k.c.border_focus);
     // Return presses a page's focused control; a dialog opens with its close button focused.
     if matches!(window.dialog, DialogState::None) {
         cx.press_on_return();
@@ -65,7 +73,8 @@ pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .min_h(0.0)
                 .pt(if has_toolbar { page::GAP } else { page::GUTTER })
                 .pb(page::GUTTER)
-                .scroll(ScrollSpec::default()),
+                .scroll(ScrollSpec::default())
+                .scroll_edge_fade(space::XL),
             content,
         ));
     let body = SplitView::new(column)

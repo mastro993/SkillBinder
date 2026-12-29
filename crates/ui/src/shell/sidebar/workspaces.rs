@@ -73,6 +73,7 @@ pub(super) fn section(
         let slot = cx.layout(&key(id)).map_or(0.0, |rect| rect[1]);
         let row = workspace_row(s, workspace, route, spans.clone(), k)
             .offset(0.0, shown.order.offset(id, slot));
+        let row = shown.order.grabbed(id, row);
         Some(workspace_menu::wrap(
             s,
             workspace,

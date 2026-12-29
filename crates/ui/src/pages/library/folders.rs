@@ -87,6 +87,7 @@ pub(super) fn tabs(
         let offset = folders.order.offset(&id, slot);
         let chosen = tab == &LibraryTab::Folder(id.clone());
         let drawn = folder_tab(folder, chosen, spans.clone(), k).offset(offset, 0.0);
+        let drawn = folders.order.grabbed(&id, drawn);
         Some(menu(
             s,
             library,

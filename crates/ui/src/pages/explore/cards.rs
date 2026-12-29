@@ -6,7 +6,7 @@ use super::{install, pick};
 use crate::dialogs::skill_detail;
 use crate::skill_list::{item::title, new_chip};
 use crate::state::State;
-use rune::{Cursor, El, IntoPressHandler, Tx, col, el, icon, row, text};
+use rune::{El, IntoPressHandler, Tx, col, el, icon, row, text};
 use rune_kit::{FocusRingMetrics, Kit, Skeleton};
 use skillbinder_design::avatar::avatar;
 use skillbinder_design::explore::{
@@ -37,7 +37,6 @@ pub(crate) fn pressable<M>(
         .label(name)
         .focusable(true)
         .press_on_return()
-        .cursor(Cursor::Pointer)
         .on_press(press)
 }
 

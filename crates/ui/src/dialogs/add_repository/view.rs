@@ -138,5 +138,6 @@ fn found_list(slugs: &[String], k: &Kit) -> El {
         .clip_rounded(radius::LG)
         .border(1.0, k.c.border_base)
         .scroll(ScrollSpec::default())
+        .scroll_edge_fade(space::XL)
         .children(lines)
 }

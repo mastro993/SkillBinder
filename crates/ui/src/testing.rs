@@ -9,7 +9,7 @@ use crate::commands::Commands;
 use crate::state::{Launch, State, app_on};
 use crate::tray::fake::FakeTray;
 use rune::rune_json::Value;
-use rune::{Env, Key, KeyEvent, Mods, Runtime};
+use rune::{Cursor, Env, Key, KeyEvent, Mods, Runtime};
 use skillbinder_client::Client;
 use skillbinder_engine::{Engine, EngineConfig, GitSearch, Logger};
 use skillbinder_proto::{AppSnapshot, PreviewState};
@@ -260,6 +260,16 @@ impl World {
             mods: Mods::NONE,
         });
         self.frame();
+    }
+
+    /// The cursor with the pointer over the middle of the element keyed `key`.
+    pub(crate) fn cursor_over(&mut self, key: &str) -> Cursor {
+        let Some((x, y)) = self.rt.find(key) else {
+            panic!("{key} is not on screen");
+        };
+        self.rt.pointer_move(x, y);
+        self.frame();
+        self.rt.cursor()
     }
 
     /// Whether the element keyed `key` shows, and is not on its way out.

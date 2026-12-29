@@ -4,6 +4,8 @@
 //! the save lands; a refused save, Escape, or a release where it started goes back to the stored
 //! order. Library's folder tabs and the sidebar's presets and workspaces use it.
 
+use rune::{Cursor, El};
+
 /// Where an item lies along the run's axis: where it starts and how long it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Span {
@@ -84,6 +86,14 @@ impl<K: Clone + PartialEq> Reorder<K> {
             .iter()
             .find_map(|(item, span)| (item == key).then_some(span.start));
         start.map_or(0.0, |start| start + drag.travel - slot)
+    }
+
+    /// `item`, the element of `key`, under a closed hand once the pointer drags it.
+    pub(crate) fn grabbed(&self, key: &K, item: El) -> El {
+        match &self.drag {
+            Some(drag) if &drag.key == key && drag.travel != 0.0 => item.cursor(Cursor::Grabbing),
+            _ => item,
+        }
     }
 
     /// The pointer pressed `key`, when the run's items lie at `spans`, in the stored order.
