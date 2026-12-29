@@ -253,8 +253,9 @@ fn exercise(rpc: &mut Rpc, world: &Path) -> anyhow::Result<()> {
 }
 
 /// Runs `test-controls`' `hold-toast`. An action names the tree's revision, so on a screen that
-/// changed since it is refused as stale; it reads the tree again and retries once. It waits for no
-/// frame: the action changes only a description, which draws nothing, so Windows presents none.
+/// changed since it is refused as stale; it reads the tree again and retries once. Unlike
+/// the inputs here, it waits for no new frame: the action changes only a description, and on
+/// Windows and Wayland Rune presents no frame whose pixels are the ones shown.
 fn hold_toast(rpc: &mut Rpc) -> anyhow::Result<()> {
     let mut attempts = 0;
     loop {
