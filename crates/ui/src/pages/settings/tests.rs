@@ -56,7 +56,6 @@ fn saved(world: &World) -> Appearance {
 #[test]
 fn settings_opens_on_every_section_in_order() {
     let world = settings(Fixture::new().build());
-    assert!(!world.shows("unported"));
     let sections = ["general", "agents", "library", "updates", "troubleshooting"];
     let titles = sections.map(|name| world.text_of(&format!("settings-{name}-title")));
     assert_eq!(

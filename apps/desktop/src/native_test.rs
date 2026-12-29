@@ -47,13 +47,13 @@ pub(crate) fn initialize_logging(bridge: Bridge, mode: NativeMode) -> anyhow::Re
 
 pub(crate) fn smoke(mode: NativeMode) -> Option<Smoke> {
     match mode {
-        NativeMode::Smoke { allow_unported, .. } => Some(Smoke::new(allow_unported)),
+        NativeMode::Smoke { .. } => Some(Smoke::default()),
         NativeMode::Interactive | NativeMode::Mcp => None,
     }
 }
 
 pub(crate) async fn prepare(engine: &Engine, mode: NativeMode) -> anyhow::Result<()> {
-    let NativeMode::Smoke { seed, .. } = mode else {
+    let NativeMode::Smoke { seed } = mode else {
         return Ok(());
     };
     if !engine.bootstrap().await?.onboarding.finished {

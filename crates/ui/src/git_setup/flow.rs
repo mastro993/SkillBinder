@@ -62,10 +62,11 @@ fn checks(s: &State) -> bool {
     s.snapshot.bootstrap.git_version.is_none() && (onboarding::shows_git(s) || page_waits(s))
 }
 
-/// Whether Settings or Explore shows and waits on Git after an action on its Install Git.
+/// Whether Settings, Explore, or Sync shows and waits on Git after an action on its Install Git.
 fn page_waits(s: &State) -> bool {
     let waits = s.window.as_ref().is_some_and(|window| {
-        let offers = matches!(window.nav.route(), Route::Settings | Route::Explore);
+        let route = window.nav.route();
+        let offers = matches!(route, Route::Settings | Route::Explore | Route::Sync);
         window.git.waiting.is_some() && offers
     });
     s.snapshot.bootstrap.onboarding.finished && waits

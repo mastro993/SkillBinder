@@ -25,7 +25,7 @@ const SKELETON_NARROW: (i32, i32) = (7, 10);
 
 /// `drawn` as a button keyed `key` and named `name`: a click, Enter, or Space on it runs `press`.
 /// The controls inside it keep their own clicks and keys.
-pub(super) fn pressable<M>(
+pub(crate) fn pressable<M>(
     drawn: El,
     key: impl Into<String>,
     name: &str,

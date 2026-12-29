@@ -1,8 +1,7 @@
 //! The window: the sidebar, and beside it the page's header over the page, with the open dialog
 //! on top. A page fills its header's title slot and actions, a toolbar that stays put, and the
-//! content that scrolls under it, at most [`page::COLUMN`] wide. Every route is matched here; one
-//! not ported to Rune yet shows a view naming its page (ADR 0044). Until onboarding finishes, it
-//! shows in place of all of them.
+//! content that scrolls under it, at most [`page::COLUMN`] wide. Every route is matched here. Until
+//! onboarding finishes, it shows in place of all of them.
 
 pub(crate) mod sidebar;
 #[cfg(test)]
@@ -10,7 +9,7 @@ mod tests;
 
 use crate::dialogs::DialogState;
 use crate::pages::agents::skills::{UNIVERSAL, agent_name};
-use crate::pages::{explore, library, place, plugins, settings, skill};
+use crate::pages::{explore, library, place, plugins, settings, skill, sync};
 use crate::place::Place;
 use crate::state::{Route, State, WindowState};
 use crate::{appearance, dialogs, notices, onboarding, strip, toasts};
@@ -151,7 +150,7 @@ fn page(
         Route::Agent(id) => place::view(s, window, &Place::Agent(id.clone()), k, cx, layer),
         Route::Universal => place::view(s, window, &Place::Universal, k, cx, layer),
         Route::Settings => settings::view(s, window, k, layer),
-        Route::Sync => Page::plain(unported(&title(s, route), k)),
+        Route::Sync => Page::plain(sync::view(s, window, k, layer)),
     }
 }
 
@@ -217,15 +216,8 @@ fn error_notice(s: &State, window: &WindowState, k: &Kit) -> Option<El> {
         ))
         .build(k)
         .key("global-error")
-        .max_w(page::NOTICE_WIDTH);
+        .w(page::NOTICE_WIDTH);
     Some(notice)
-}
-
-fn unported(name: &str, k: &Kit) -> El {
-    text(format!("{name} is not on this build yet."))
-        .key("unported")
-        .font(style::BODY_MD)
-        .color(k.c.text_muted)
 }
 
 /// The page's header: while the sidebar is hidden, its toggle, Back, and Forward; then its title

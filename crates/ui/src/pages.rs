@@ -1,5 +1,4 @@
-//! One module per page: its state, view, handlers, and the queries only it reads. A page not on
-//! this branch yet keeps only the queries other code reads, until it is ported (ADR 0044).
+//! One module per page: its state, view, handlers, and the queries only it reads.
 
 pub(crate) mod agents;
 pub(crate) mod explore;
@@ -29,6 +28,7 @@ pub(crate) struct Pages {
     pub(crate) plugins: plugins::PluginsPage,
     pub(crate) skill: skill::SkillPage,
     pub(crate) settings: settings::SettingsPage,
+    pub(crate) sync: sync::SyncPage,
     /// The skill whose place popover is open, on whichever page shows its trigger.
     pub(crate) popover: Option<SkillId>,
 }
@@ -52,16 +52,22 @@ pub(crate) enum Menu {
     },
     /// The ways to add a skill on a place's page.
     Add,
+    /// Sync's other remote actions.
+    Sync,
 }
 
 impl Menu {
-    /// Whether what the menu acts on is gone: its skill, or the skill from the workspace.
+    /// Whether what the menu acts on is gone: its skill, the skill from the workspace, or the
+    /// remote, with Git.
     fn is_gone(&self, snapshot: &AppSnapshot) -> bool {
         match self {
             Self::Skill { id, .. } => library_skill(snapshot, id).is_none(),
             Self::Agents { workspace, skill } => {
                 let mut workspaces = snapshot.workspaces.iter();
                 !workspaces.any(|w| &w.id == workspace && w.skills.contains_key(skill))
+            }
+            Self::Sync => {
+                snapshot.sync.remote.is_none() || snapshot.bootstrap.git_version.is_none()
             }
             Self::Folder(..) | Self::Filters | Self::Add => false,
         }
@@ -87,6 +93,7 @@ impl Pages {
         popover.take_if(|id| library_skill(snapshot, id).is_none());
         self.menu.take_if(|menu| menu.is_gone(snapshot));
         self.list.follow(snapshot);
+        self.sync.follow(snapshot);
     }
 
     /// The window left its page: what belongs to one page closes.
@@ -98,6 +105,7 @@ impl Pages {
         self.place.leave();
         self.plugins.leave();
         self.settings.leave();
+        self.sync.leave();
         self.skill = skill::SkillPage::default();
     }
 }

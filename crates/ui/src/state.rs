@@ -257,6 +257,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         crate::pages::skill::follow(s, &previous);
         crate::onboarding::follow(s, &previous);
         crate::git_setup::follow(s, &previous);
+        crate::pages::sync::follow(s, &previous);
         if let Some(outcome) = finished {
             crate::skill_updates::show_outcome(s, outcome);
         }
@@ -409,6 +410,7 @@ impl State {
             crate::pages::plugins::opened(self);
             crate::pages::settings::opened(self);
             crate::pages::explore::opened(self);
+            crate::pages::sync::opened(self);
         }
     }
 }

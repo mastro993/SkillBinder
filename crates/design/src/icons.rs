@@ -417,3 +417,48 @@ hugeicon!(
     UPDATES,
     "Refresh03Icon"
 );
+hugeicon!(
+    /// A clock: a change made before device names.
+    CLOCK,
+    "Clock01Icon"
+);
+hugeicon!(
+    /// A laptop: a device that syncs the library.
+    LAPTOP,
+    "LaptopIcon"
+);
+hugeicon!(
+    /// An arrow turning back: Discard, and Restore.
+    UNDO,
+    "ArrowTurnBackwardIcon"
+);
+hugeicon!(
+    /// Three dots: more actions.
+    MORE,
+    "MoreHorizontalIcon"
+);
+hugeicon!(
+    /// Two branches joined: changes on both sides, and a merge's choice.
+    GIT_MERGE,
+    "GitMergeIcon"
+);
+hugeicon!(
+    /// Two branches that clash: a skill changed on both sides.
+    GIT_MERGE_CONFLICT,
+    "GitMergeConflictIcon"
+);
+hugeicon!(
+    /// An arrow down to a line: changes to pull.
+    DOWNLOAD,
+    "Download01Icon"
+);
+hugeicon!(
+    /// An arrow up from a line: changes to push.
+    UPLOAD,
+    "Upload01Icon"
+);
+hugeicon!(
+    /// A plug pulled out: Disconnect.
+    UNPLUG,
+    "UnplugIcon"
+);

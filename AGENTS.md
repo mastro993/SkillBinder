@@ -1,6 +1,6 @@
 # Agent instructions
 
-SkillBinder is a native Rust desktop application using Rune. Its interface is being ported to Rune on the branch `chore/migrate-to-rune`, one page at a time (ADR 0044).
+SkillBinder is a native Rust desktop application using Rune. Its interface was ported to Rune on the branch `chore/migrate-to-rune`, which merges to `main` at cut-over (ADR 0044).
 
 ## Boundaries
 
